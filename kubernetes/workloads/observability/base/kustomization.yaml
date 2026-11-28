@@ -9,6 +9,8 @@ labels:
 resources:
   # Community dashboards (scripts/vendor-dashboards.sh) and our own.
   - dashboards
+  # SLO recording rules for Prometheus (scripts/generate-slos.sh, docs/adr/024).
+  - slos
 generatorOptions:
   disableNameSuffixHash: true
   labels:
@@ -38,3 +40,6 @@ configMapGenerator:
   - name: grafana-alert-rules-backup
     files:
       - alerts/backup.yaml
+  - name: grafana-alert-rules-slo
+    files:
+      - alerts/slo.yaml

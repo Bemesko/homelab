@@ -31,6 +31,8 @@ readonly VERSION_PINS=(
   "yannh/kubeconform ${SETUP} KUBECONFORM_VERSION"
   "stackrox/kube-linter ${SETUP} KUBE_LINTER_VERSION"
   "kubernetes-sigs/kustomize ${SETUP} KUSTOMIZE_VERSION"
+  "slok/sloth ${SETUP} SLOTH_VERSION"
+  "prometheus/prometheus ${SETUP} PROMTOOL_VERSION"
   "open-telemetry/opentelemetry-collector-releases ${GROUP_VARS} otel_host_agent_version"
   "syncthing/syncthing ${GROUP_VARS} nas_syncthing_version"
   "tailscale/tailscale ${TAILSCALE} control_node_tailscale_version"
@@ -171,6 +173,16 @@ update() {
       version="$(version_of "${SETUP}" KUSTOMIZE_VERSION)"
       release="${GITHUB}/kubernetes-sigs/kustomize/releases/download/kustomize%2F${version}"
       pin "${SETUP}" KUSTOMIZE_SHA256 "${release}/kustomize_${version}_linux_amd64.tar.gz" "${release}/checksums.txt"
+      ;;
+    slok/sloth)
+      version="$(version_of "${SETUP}" SLOTH_VERSION)"
+      release="${GITHUB}/slok/sloth/releases/download/${version}"
+      pin "${SETUP}" SLOTH_SHA256 "${release}/sloth-linux-amd64" "${release}/checksums.txt"
+      ;;
+    prometheus/prometheus)
+      version="$(version_of "${SETUP}" PROMTOOL_VERSION)"
+      release="${GITHUB}/prometheus/prometheus/releases/download/${version}"
+      pin "${SETUP}" PROMTOOL_SHA256 "${release}/prometheus-${version#v}.linux-amd64.tar.gz" "${release}/sha256sums.txt"
       ;;
     open-telemetry/opentelemetry-collector-releases)
       version="$(version_of "${GROUP_VARS}" otel_host_agent_version)"

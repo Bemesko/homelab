@@ -1,0 +1,20 @@
+# Journey: use bernats-finances (docs/adr/024).
+version: "prometheus/v1"
+service: "bernats-finances"
+labels:
+  tier: "journey"
+slos:
+  - name: "availability"
+    objective: 99
+    description: "bernats-finances answers from the control node over the tailnet"
+    sli:
+      raw:
+        error_ratio_query: |
+          max(
+            sum by (probe) (increase(probe_failures_total{probe=~"bernats-finances"}[{{.window}}]))
+            /
+            sum by (probe) (increase(probe_checks_total{probe=~"bernats-finances"}[{{.window}}]))
+          )
+    alerting:
+      page_alert: {disable: true}
+      ticket_alert: {disable: true}

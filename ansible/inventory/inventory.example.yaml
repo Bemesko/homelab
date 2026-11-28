@@ -39,6 +39,22 @@ all:
           ansible_user: <user>
           # Sends the Wake-on-LAN packets after a boot (issue #23, ADR 018).
           wol_sender_enabled: true
+          # Probes behind the SLOs (ADR 024). Keep the names: the SLO specs select on them.
+          # The https URLs need the full MagicDNS name (the certificate is issued for it).
+          # Apps with a database are probed on a read-only route that queries it, never on a
+          # health route that answers without it.
+          otel_host_agent_http_probes:
+            - {name: immich, url: "https://fotos.<your-tailnet>/api/server/config"}
+            # Basic auth in front of both Obsidian instances: a 401 means it is up.
+            - {name: obsidian, url: "https://borbsidian.<your-tailnet>/", status_class: 4xx}
+            - {name: natsidian, url: "https://natsidian.<your-tailnet>/", status_class: 4xx}
+            - {name: grocery-ops, url: "https://grocery-ops.<your-tailnet>/api/categorias"}
+            - {name: bernats-finances, url: "https://bernats-finances.<your-tailnet>/api/categorias"}
+            - {name: grafana, url: "https://grafana.<your-tailnet>/api/health"}
+          otel_host_agent_tcp_probes:
+            - {name: nas-nfs, endpoint: "<nas-lan-ip>:2049"}
+            - {name: laptop-lan, endpoint: "<laptop-lan-ip>:6443"}
+            - {name: laptop-tailnet, endpoint: "<laptop-magicdns-name>:6443"}
     # NAS: Ansible only manages Syncthing (ADR 011) and power (ADR 012); the rest is done in the OMV UI.
     nas:
       hosts:

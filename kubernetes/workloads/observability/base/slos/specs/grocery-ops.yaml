@@ -1,0 +1,20 @@
+# Journey: use grocery-ops (docs/adr/024).
+version: "prometheus/v1"
+service: "grocery-ops"
+labels:
+  tier: "journey"
+slos:
+  - name: "availability"
+    objective: 99
+    description: "grocery-ops answers from the control node over the tailnet"
+    sli:
+      raw:
+        error_ratio_query: |
+          max(
+            sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops"}[{{.window}}]))
+            /
+            sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops"}[{{.window}}]))
+          )
+    alerting:
+      page_alert: {disable: true}
+      ticket_alert: {disable: true}

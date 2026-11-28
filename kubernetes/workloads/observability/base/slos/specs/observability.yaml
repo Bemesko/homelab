@@ -1,0 +1,39 @@
+# Journey: I can see the cluster (docs/adr/024).
+version: "prometheus/v1"
+service: "observability"
+labels:
+  tier: "journey"
+slos:
+  - name: "grafana-availability"
+    objective: 99
+    description: "Grafana answers from the control node over the tailnet"
+    sli:
+      raw:
+        error_ratio_query: |
+          max(
+            sum by (probe) (increase(probe_failures_total{probe=~"grafana"}[{{.window}}]))
+            /
+            sum by (probe) (increase(probe_checks_total{probe=~"grafana"}[{{.window}}]))
+          )
+    alerting:
+      page_alert: {disable: true}
+      ticket_alert: {disable: true}
+  - name: "metrics-freshness"
+    objective: 99
+    description: "Cluster state metrics are present"
+    sli:
+      raw:
+        # A minute is bad when there is no kube_node_info although there was one a day (or a week) before,
+        # so a fresh install does not start with a spent budget. The query reads the raw data, so
+        # the minutes Prometheus itself was down count too, once it is back.
+        error_ratio_query: |
+          avg_over_time((
+            (
+              (count(kube_node_info offset 1d) or count(kube_node_info offset 7d)) * 0 + 1
+              unless on() count(kube_node_info)
+            )
+            or vector(0)
+          )[{{.window}}:1m])
+    alerting:
+      page_alert: {disable: true}
+      ticket_alert: {disable: true}

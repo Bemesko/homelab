@@ -220,7 +220,7 @@ Every Postgres (Immich, Home Assistant and the external apps) is backed up by Cl
   - `kubectl -n <ns> get cluster <cluster> -o jsonpath='{.status.conditions[?(@.type=="ContinuousArchiving")].message}'`
   - `kubectl -n <ns> get backups`
   - The recovery window is in `kubectl -n <ns> get objectstore <cluster>-backup -o jsonpath='{.status}'`.
-- **Alerts:** archiving failing for 15 min (critical) and a base backup older than 26 h (warning), in `base/alerts/backups.yaml`.
+- **Alerts:** archiving failing for 15 min and a base backup older than 26 h, in `base/alerts/backups.yaml` (UI only); the email comes from the `data-protection` SLO ([ADR 024](docs/adr/024-slo-based-alerting.md)).
 - **Restore into a new cluster:** create a `Cluster` in the same namespace with the source's spec (image, `postgresql`, storage) and, instead of the plugin:
   ```yaml
   bootstrap:
@@ -372,6 +372,9 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
   3. Under *Diagnostics → System Logs → Remote* (the name varies with the OMV version), send syslog to `127.0.0.1`, port `5140`, TCP.
   4. The NAS shows up in Grafana with `job="nas-host"` (metrics) and `service_name="nas-host"` (logs). After that, the OMV graphs (*System → Monitoring*) can be turned off: collectd/rrd would only write to the USB stick for nothing.
 - **Costs (OpenCost):** `https://opencost.<your-tailnet>` shows the cost per namespace, pod and node, and the Grafana dashboard *Costs → OpenCost / Overview* uses the same metrics. The UI has no login: only devices on the tailnet can reach it. Prices come from OpenCost's `default.json` (GCP us-central1 reference, in USD): what matters is the proportion between apps, not the absolute amount.
+- **SLOs and what sends email** ([ADR 024](docs/adr/024-slo-based-alerting.md)): email comes from the error budget of the journeys (photos, notes, own apps, data protection, observability) burning, plus a few hardware and "someone has to act" alerts; the other rules are `info`. The *Observability → SLOs* dashboard shows the budget left per journey and where the platform spends it.
+  - Specs in `kubernetes/workloads/observability/base/slos/specs/`; after editing one run `scripts/generate-slos.sh` (the rules in `slos/rules/` are generated). `scripts/test-slos.sh` runs the promtool tests. A new journey needs no new alert rule.
+  - The probes run on the control node: copy `otel_host_agent_http_probes` and `otel_host_agent_tcp_probes` from `inventory.example.yaml` to the Pi's `ansible/inventory/local.yaml`, then `make control-node`. Keep the probe names.
 - **Community dashboards and alerts:** Grafana comes with ready-made folders: *Hosts* (laptop and NAS), *Kubernetes* (namespaces and pods), *Costs* (OpenCost), *Apps* (ArgoCD, CloudNativePG and Immich), *Observability* (OTel collectors, Loki, Tempo and Prometheus), *Network* (CoreDNS) and *Logs*. They are versioned in `kubernetes/workloads/observability/base/dashboards/`, with version and sha256 in `dashboards.lock`; the community ones are adjusted to our metrics by jq patches. The alert rules (`base/alerts/`) derive from community rules, with `severity` `critical`, `warning` or `info`.
   ```bash
   scripts/vendor-dashboards.sh --check        # offline: what is versioned matches the lock

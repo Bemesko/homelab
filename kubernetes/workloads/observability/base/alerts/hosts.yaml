@@ -48,7 +48,7 @@ groups:
         for: 5m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.host_name }}: {{ $labels.device }} busy {{ humanizePercentage $values.A.Value }} of the time"
         data:
@@ -106,7 +106,7 @@ groups:
         for: 30m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.host_name }} {{ $labels.mountpoint }}: only {{ humanizePercentage $values.A.Value }} of inodes free"
         data:
@@ -135,7 +135,7 @@ groups:
         for: 30m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.host_name }}: CPU at {{ humanizePercentage $values.A.Value }} for 30 min"
         data:
@@ -164,7 +164,7 @@ groups:
         for: 30m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.host_name }}: swap at {{ humanizePercentage $values.A.Value }}"
         data:
@@ -193,7 +193,7 @@ groups:
         for: 0s
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "The laptop has not sent metrics for 10 minutes (the host collector stopped or the gateway does not answer)"
         data:
@@ -345,7 +345,7 @@ groups:
         for: 0s
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.service_name }}: the kernel killed processes for lack of memory in the last 10 min"
         data:

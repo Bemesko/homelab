@@ -17,7 +17,7 @@ groups:
         noDataState: OK
         execErrState: Error
         isPaused: true # until offsiteBackup.enabled (kubernetes/apps/values.yaml) is turned on, ADR 019
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: >-
             No restic backup finished in the last 26h: the NAS copy on the Storage Box is

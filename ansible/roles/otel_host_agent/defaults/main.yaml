@@ -15,5 +15,14 @@ otel_host_agent_endpoint: otel:4317
 otel_host_agent_collection_interval: 30s
 # Minimum priority read from journald (0=emerg ... 6=info).
 otel_host_agent_journald_priority: info
+# Synthetic probes that feed the SLOs (ADR 024); empty = none. The names are what the specs in
+# kubernetes/workloads/observability/base/slos/specs select on. The addresses live in the private
+# inventory (ansible/inventory/local.yaml).
+#   otel_host_agent_http_probes: [{name: immich, url: "https://...", status_class: 2xx}]
+#   otel_host_agent_tcp_probes: [{name: nas-nfs, endpoint: "host:2049"}]
+otel_host_agent_http_probes: []
+otel_host_agent_tcp_probes: []
+otel_host_agent_probe_interval: 30s
+otel_host_agent_probe_timeout: 10s
 # Process memory ceiling (memory_limiter) in MiB.
 otel_host_agent_memory_limit_mib: 200

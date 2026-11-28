@@ -109,6 +109,20 @@ repos:
         pass_filenames: false
         files: ^(kubernetes/workloads/observability/base/alerts/|scripts/check-alert-rules\.py)
 
+      - id: slo-rules-check
+        name: SLO recording rules match the specs (Sloth)
+        language: system
+        entry: scripts/generate-slos.sh --check
+        pass_filenames: false
+        files: ^(kubernetes/workloads/observability/base/slos/|scripts/generate-slos\.sh|scripts/setup-control-node\.sh)
+
+      - id: slo-rules-test
+        name: SLO recording rules (promtool check + unit tests)
+        language: system
+        entry: scripts/test-slos.sh
+        pass_filenames: false
+        files: ^(kubernetes/workloads/observability/base/slos/|scripts/test-slos\.sh|scripts/setup-control-node\.sh)
+
       - id: tofu-validate
         name: tofu fmt + validate (infra/)
         language: script

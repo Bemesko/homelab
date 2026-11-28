@@ -1,0 +1,88 @@
+# SLO burn-rate alerts (docs/adr/024): the symptoms that arrive by email. Two rules cover every
+# journey SLO, because Sloth gives them all the same series; a new SLO only needs a spec in
+# base/slos/specs. Platform SLOs (tier="platform") never alert.
+# Burn rate = error ratio / error budget: at 1x the budget lasts exactly the 30 days. Each
+# condition needs a long window (enough budget really spent) and a short one (still happening).
+# Source: Google SRE Workbook, "Alerting on SLOs" (multiwindow, multi-burn-rate).
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: slo
+    folder: Homelab
+    interval: 1m
+    rules:
+      # 14.4x for 1h spends 2% of the month; 6x for 6h spends 5%.
+      - uid: slo-fast-burn
+        title: SLO error budget burning fast
+        condition: B
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: >-
+            {{ $labels.sloth_service }} / {{ $labels.sloth_slo }}: burning the error budget at
+            {{ printf "%.0f" $values.A.Value }}x; at this pace the 30-day budget is gone within days
+          __dashboardUid__: slos
+          __panelId__: "2"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                max by (sloth_service, sloth_slo) (
+                (
+                (slo:sli_error:ratio_rate1h{tier="journey"} / on(sloth_id) group_left slo:error_budget:ratio > 14.4)
+                and on(sloth_id) (slo:sli_error:ratio_rate5m{tier="journey"} / on(sloth_id) group_left slo:error_budget:ratio > 14.4)
+                )
+                or (
+                (slo:sli_error:ratio_rate6h{tier="journey"} / on(sloth_id) group_left slo:error_budget:ratio > 6)
+                and on(sloth_id) (slo:sli_error:ratio_rate30m{tier="journey"} / on(sloth_id) group_left slo:error_budget:ratio > 6)
+                )
+                )
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+
+      # Above 1x for 3 days: the SLO will be missed if nothing changes. Not urgent.
+      - uid: slo-slow-burn
+        title: SLO error budget burning slowly
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: >-
+            {{ $labels.sloth_service }} / {{ $labels.sloth_slo }}: over budget for the last 3 days
+            ({{ printf "%.1f" $values.A.Value }}x); plan a fix
+          __dashboardUid__: slos
+          __panelId__: "2"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                max by (sloth_service, sloth_slo) (
+                (slo:sli_error:ratio_rate3d{tier="journey"} / on(sloth_id) group_left slo:error_budget:ratio > 1)
+                and on(sloth_id) (slo:sli_error:ratio_rate6h{tier="journey"} / on(sloth_id) group_left slo:error_budget:ratio > 1)
+                )
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}

@@ -18,7 +18,7 @@ groups:
         for: 15m
         noDataState: OK
         execErrState: Error
-        labels: {severity: critical}
+        labels: {severity: info}
         annotations:
           summary: >-
             {{ $labels.namespace }}: WAL archiving to RustFS has been failing for 15 min; the
@@ -51,7 +51,7 @@ groups:
         for: 0s
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: >-
             {{ $labels.namespace }}: the last base backup is {{ humanizeDuration $values.A.Value }}

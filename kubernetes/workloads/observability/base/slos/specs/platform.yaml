@@ -1,0 +1,49 @@
+# Platform SLOs (docs/adr/024): report only, nothing alerts on them.
+# They show where the error budget of the journeys goes. The objective is provisional.
+version: "prometheus/v1"
+service: "platform"
+labels:
+  tier: "platform"
+slos:
+  - name: "laptop-lan"
+    objective: 99
+    description: "The laptop accepts connections on the home network"
+    sli:
+      raw:
+        error_ratio_query: |
+          max(
+            sum by (probe) (increase(probe_failures_total{probe=~"laptop-lan"}[{{.window}}]))
+            /
+            sum by (probe) (increase(probe_checks_total{probe=~"laptop-lan"}[{{.window}}]))
+          )
+    alerting:
+      page_alert: {disable: true}
+      ticket_alert: {disable: true}
+  - name: "laptop-tailnet"
+    objective: 99
+    description: "The laptop accepts connections over the tailnet"
+    sli:
+      raw:
+        error_ratio_query: |
+          max(
+            sum by (probe) (increase(probe_failures_total{probe=~"laptop-tailnet"}[{{.window}}]))
+            /
+            sum by (probe) (increase(probe_checks_total{probe=~"laptop-tailnet"}[{{.window}}]))
+          )
+    alerting:
+      page_alert: {disable: true}
+      ticket_alert: {disable: true}
+  - name: "nas-nfs"
+    objective: 99
+    description: "The NAS accepts NFS connections on the home network"
+    sli:
+      raw:
+        error_ratio_query: |
+          max(
+            sum by (probe) (increase(probe_failures_total{probe=~"nas-nfs"}[{{.window}}]))
+            /
+            sum by (probe) (increase(probe_checks_total{probe=~"nas-nfs"}[{{.window}}]))
+          )
+    alerting:
+      page_alert: {disable: true}
+      ticket_alert: {disable: true}

@@ -32,6 +32,7 @@ profile_for() {
     scripts/kustomize-build.sh | scripts/render-manifests.sh | scripts/validate-manifests.sh) echo none ;;
     scripts/vendor-dashboards.sh | scripts/ksops-stub.py | .pre-commit-config.yaml | Makefile) echo none ;;
     scripts/check-chart-images.py | scripts/update-checksums.sh) echo none ;;
+    scripts/generate-slos.sh | scripts/test-slos.sh) echo none ;;
     # Everything else (ansible/, kubernetes/apps/, kubernetes/bootstrap/, tests/, the e2e scripts, the
     # CI definition, unknown paths) runs the bootstrap.
     *) echo lite ;;
