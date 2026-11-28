@@ -17,6 +17,9 @@ WorkingDirectory=%h/workspace
 # pin the ones that name this user.
 Environment=XDG_RUNTIME_DIR=%t
 Environment=HOME=%h
+Environment=XDG_CONFIG_HOME=%h/.config
+Environment=XDG_DATA_HOME=%h/.local/share
+Environment=XDG_CACHE_HOME=%h/.cache
 Environment=DISABLE_UPDATES=1
 Environment=DISABLE_AUTOUPDATER=1
 Environment=DOCKER_HOST=unix://%t/docker.sock

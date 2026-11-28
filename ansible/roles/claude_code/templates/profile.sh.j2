@@ -1,5 +1,6 @@
 export PATH="$HOME/.local/bin:/opt/claude-code/current:/opt/docker/current:$PATH"
 export DISABLE_UPDATES=1
 export DISABLE_AUTOUPDATER=1
+unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
 export DOCKER_HOST="unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/docker.sock"
 export KUBECONFIG="$HOME/.kube/config"
