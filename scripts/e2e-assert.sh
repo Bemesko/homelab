@@ -95,7 +95,7 @@ fi
 }
 must_fail "the claude user reads k3s.yaml" claude_as cat /etc/rancher/k3s/k3s.yaml
 must_fail "the claude user lists the home of the connection user" claude_as ls "${HOME}"
-[[ "$(stat -c %a /home/claude/.kube/config)" == "600" ]] || {
+[[ "$(sudo stat -c %a /home/claude/.kube/config)" == "600" ]] || {
   echo "ERROR: the claude kubeconfig is not 0600" >&2
   exit 1
 }
