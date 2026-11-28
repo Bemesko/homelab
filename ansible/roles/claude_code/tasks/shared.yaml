@@ -1,12 +1,10 @@
 # The only place both users write: files and ACLs for the claude user and the operator.
 # Nothing in it may be executed by the operator (the claude user can plant anything there).
+# Created once (owner and mode are not managed afterwards: the ACLs below change the reported mode).
 - name: Create the shared folder
-  ansible.builtin.file:
-    path: "{{ claude_code_shared_dir }}"
-    state: directory
-    owner: root
-    group: root
-    mode: "0770"
+  ansible.builtin.command:
+    argv: [install, -d, -m, "0770", -o, root, -g, root, "{{ claude_code_shared_dir }}"]
+    creates: "{{ claude_code_shared_dir }}"
 
 - name: Read the ACL of the shared folder
   ansible.builtin.command: getfacl --absolute-names --omit-header "{{ claude_code_shared_dir }}"
@@ -35,8 +33,6 @@
     src: "{{ claude_code_shared_dir }}"
     dest: "{{ claude_code_home }}/shared"
     state: link
-    owner: "{{ claude_code_user }}"
-    group: "{{ claude_code_user }}"
   when: claude_code_uid | length > 0
 
 # Files of the operator in the folder are not owned by claude (and the other way around): git would

@@ -47,11 +47,12 @@
   # In check mode the image of a first run does not exist yet.
   when: claude_code_image_stat.stat.exists
 
+# No owner or mode: once the image is mounted the directory is the root of its filesystem (the
+# user's home, below), and a second run must not flip it back.
 - name: Create the mount point
   ansible.builtin.file:
     path: "{{ claude_code_home }}"
     state: directory
-    mode: "0755"
 
 - name: Mount the home image
   ansible.builtin.template:
