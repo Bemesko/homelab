@@ -1,5 +1,6 @@
-# Email contact point and default policy (sidecar, label grafana_alert).
-# The recipient comes from the grafana-smtp Secret (env ALERT_EMAIL_TO): no email address in the repo.
+# Contact points and default policy (sidecar, label grafana_alert).
+# The email recipient comes from the grafana-smtp Secret (env ALERT_EMAIL_TO) and the heartbeat URL
+# from the grafana-heartbeat Secret (env HEARTBEAT_URL): neither is in clear text in the repo.
 apiVersion: 1
 contactPoints:
   - orgId: 1
@@ -10,6 +11,21 @@ contactPoints:
         settings:
           addresses: $ALERT_EMAIL_TO
           singleEmail: true
+  # Dead-man's switch (ADR 023): pings an external service while the rule in heartbeat.yaml fires.
+  - orgId: 1
+    name: heartbeat
+    receivers:
+      - uid: heartbeat-homelab
+        type: webhook
+        # A resolved message would be one more ping, exactly when the pings must stop.
+        disableResolveMessage: true
+        settings:
+          # grafana://noop sends nothing. Never leave it empty: Grafana would not start.
+          url: $HEARTBEAT_URL
+          httpMethod: POST
+          # The default body carries the Grafana URL, with the tailnet name: send a fixed word instead.
+          payload:
+            template: heartbeat
 # Interval covering the whole day: a route with mute_time_intervals: [always]
 # never notifies (the alert stays visible in the Grafana UI).
 muteTimes:
@@ -28,6 +44,14 @@ policies:
     repeat_interval: 12h
     # critical and warning arrive by email at different paces; info only shows in the UI.
     routes:
+      # First, so the severity routes below never catch it (the heartbeat rule is also "info").
+      # repeat_interval 4m with group_interval 1m gives a ping about every 5 minutes.
+      - receiver: heartbeat
+        object_matchers:
+          - ["heartbeat", "=", "true"]
+        group_wait: 30s
+        group_interval: 1m
+        repeat_interval: 4m
       - receiver: email
         object_matchers:
           - ["severity", "=", "critical"]

@@ -20,7 +20,7 @@ spec:
         valueFiles:
           - $values/kubernetes/values/grafana.yaml
         {{- if .Values.tailscaleOperator.enabled }}
-        # Laptop: "grafana" Ingress on the tailnet, admin and SMTP from the SOPS Secrets
+        # Laptop: "grafana" Ingress on the tailnet, admin, SMTP and heartbeat URL from the SOPS Secrets
         # (kubernetes/workloads/observability/overlays/tailscale). In CI the chart
         # generates the admin password and SMTP stays off.
         valuesObject:
@@ -40,6 +40,9 @@ spec:
           envFromSecrets:
             - name: grafana-public-url
               optional: true
+            # HEARTBEAT_URL of the dead-man's switch (ADR 023). Not optional: the contact point
+            # cannot be provisioned without it.
+            - name: grafana-heartbeat
         {{- end }}
     - repoURL: {{ .Values.repoURL }}
       targetRevision: {{ .Values.targetRevision }}
