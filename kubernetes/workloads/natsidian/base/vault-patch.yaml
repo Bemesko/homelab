@@ -1,5 +1,5 @@
 # Strategic merge over the obsidian base. volumeMounts merge by mountPath, so the old mount is
-# deleted explicitly and the new one added; the config claim stays obsidian-config (per namespace).
+# deleted explicitly and the new one added (so the readiness probe points at it); the config claim stays obsidian-config (per namespace).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -12,6 +12,9 @@ spec:
           env:
             - name: TITLE
               value: natsidian
+          readinessProbe:
+            exec:
+              command: [stat, -f, /vaults/natsidian]
           volumeMounts:
             - mountPath: /vaults/borbsidian
               $patch: delete
