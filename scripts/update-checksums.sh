@@ -211,11 +211,16 @@ update() {
       version="$(version_of "${GROUP_VARS}" claude_code_version)"
       release="https://downloads.claude.ai/claude-code-releases/${version}"
       # The manifest lists one checksum per platform. Read without jq (the Renovate image may lack it):
-      # strip the whitespace, then take the checksum inside the "linux-x64" object (not "linux-x64-musl").
+      # strip the whitespace, keep what follows the "linux-x64" key up to the next platform key
+      # (e.g. "linux-x64-musl"), and take the first sha256 in it.
       fetch "${release}/manifest.json" "${WORK}/manifest.json"
       tr -d ' \n\t\r' <"${WORK}/manifest.json" |
-        sed -nE 's/.*"linux-x64":\{[^}]*"checksum":"([0-9a-f]{64})".*/\1/p' >"${WORK}/claude.sha256"
-      [[ "$(wc -l <"${WORK}/claude.sha256")" -eq 1 ]] || die "claude ${version}: no linux-x64 checksum in manifest.json"
+        sed -nE 's/.*"linux-x64"(.*)/\1/p' | sed -E 's/"linux-[^"]*".*//' |
+        grep -oE '[0-9a-f]{64}' | head -n 1 >"${WORK}/claude.sha256" || true
+      if [[ "$(wc -l <"${WORK}/claude.sha256")" -ne 1 ]]; then
+        head -c 1500 "${WORK}/manifest.json" >&2
+        die "claude ${version}: no linux-x64 checksum in manifest.json"
+      fi
       pin "${GROUP_VARS}" claude_code_sha256 "${release}/linux-x64/claude" "file://${WORK}/claude.sha256"
       ;;
     moby/moby)
