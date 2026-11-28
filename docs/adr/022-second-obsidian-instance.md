@@ -11,7 +11,7 @@ Issue [Bemesko/homelab#71](https://github.com/Bemesko/homelab/issues/71) asks fo
 
 - **The same stack as ADR 006**: the `linuxserver/obsidian` image, the vault mounted over NFS from the NAS (a PV created by the `nas_storage` role), the app state (`/config`) on local-path on the laptop, and access only through the tailnet with basic auth.
 - **A separate namespace and Application** (`natsidian`), with its own user and password in a SOPS Secret of the `tailscale` overlay.
-- **Reuse of the workload through kustomize.** `kubernetes/workloads/natsidian/base` takes `obsidian/base` as a resource and a patch changes only the title (`TITLE`) and the vault (mount `/vaults/natsidian`, claim `natsidian-vault`). The image and its digest stay in one place, so Renovate updates both instances at once.
+- **Reuse of the workload through kustomize.** `kubernetes/workloads/natsidian/base` takes `obsidian/base` as a resource and a patch changes only the title (`TITLE`) and the vault (mount `/vaults/natsidian`, claim `natsidian-vault`, and the path the readiness probe checks, [ADR 025](025-storage-aware-readiness.md)). The image and its digest stay in one place, so Renovate updates both instances at once.
 - **Names inside the namespace stay as in the base** (Deployment and Service `obsidian`, config PVC `obsidian-config`). Only the vault PV and PVC are called `natsidian-vault`, because a PersistentVolume is cluster-scoped.
 - **Access only through the tailnet.** The device used for this vault has Tailscale. Access over the home LAN without Tailscale, and tunnels, are a follow-up issue.
 - **The `natsidian` namespace is excluded from external apps** in the `homelab-apps` AppProject, like the `obsidian` namespace.

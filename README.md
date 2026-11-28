@@ -247,6 +247,8 @@ The Obsidian desktop app runs in the cluster ([linuxserver/obsidian](https://doc
 | `borbsidian` | `https://borbsidian.<your-tailnet>` | `/vaults/borbsidian` | `obsidian` | [ADR 006](docs/adr/006-obsidian-nas-nfs.md) |
 | `natsidian` | `https://natsidian.<your-tailnet>` | `/vaults/natsidian` | `natsidian` | [ADR 022](docs/adr/022-second-obsidian-instance.md) |
 
+A pod is only ready while its vault answers over NFS ([ADR 025](docs/adr/025-storage-aware-readiness.md)): a page answering `502` with the pod `Running` but not ready means the NAS or the export is the problem, not Obsidian.
+
 The steps below set up `borbsidian`; the second vault is in its own subsection after them.
 
 1. **NAS (OMV UI):** create the vault's shared folder (it can point to an existing folder) and an NFS share, **Read/Write**, for `<laptop Tailscale IP>/32` with `subtree_check,all_squash,anonuid=<uid>,anongid=<gid>`, like `immich-data`. Put the path in `nas_storage_exports.obsidian` and run `make apply`.

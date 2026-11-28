@@ -45,9 +45,14 @@ spec:
               port: http
             periodSeconds: 10
             failureThreshold: 60
+          # Ready only while the vault answers (docs/adr/025): statfs asks the NFS server instead
+          # of the cache. A NAS failure takes the pod out of the Service, the Ingress answers an
+          # error and the notes SLO sees it. Liveness stays TCP: a restart cannot fix the NAS.
           readinessProbe:
-            tcpSocket:
-              port: http
+            exec:
+              command: [stat, -f, /vaults/borbsidian]
+            periodSeconds: 30
+            timeoutSeconds: 5
           livenessProbe:
             tcpSocket:
               port: http
