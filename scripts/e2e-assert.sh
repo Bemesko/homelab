@@ -108,6 +108,11 @@ for denied in "get secrets -A" "create pods/exec -n hello-world" "get nodes/prox
   answer="$(can_i ${denied} || true)"
   [[ "${answer}" == "no" ]] || {
     echo "ERROR: the claude user can: ${denied} (answer: '${answer}')" >&2
+    echo "--- what the claude user can do:" >&2
+    claude_kubectl auth can-i --list 2>&1 | grep -v 'level=warning' >&2 || true
+    echo "--- bindings that name the user or a group it belongs to:" >&2
+    kubectl get clusterrolebindings,rolebindings -A -o wide 2>&1 |
+      grep -E 'claude|system:authenticated|system:serviceaccounts|NAME' >&2 || true
     exit 1
   }
 done
