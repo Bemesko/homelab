@@ -5,7 +5,7 @@ metadata:
 type: Opaque
 stringData:
     #ENC[AES256_GCM,data:DYPxfvbqhcr2XX6QVjrVnhWwzYJ5v5gmIRKSuvsi2pbr0gbUBZeU+Xo6z8CAYkmujNs3+Ne3oysxp8sv8HU6mTkzmyLob5qY6pcHOuiwqfzt/JvGagzYynz1nGm0+tX9AQ==,iv:ZqyqRYupHM7wMnH9Ynor0xXsQ+zXS7DgLFcRZq/qsTg=,tag:oL5d/pbw8AfH1NP8mJH2rA==,type:comment]
-    HEARTBEAT_URL: ENC[AES256_GCM,data:2g4NqQG63KlMbgaAjTo=,iv:G9YxpapkdBgbQyDVTigCOzb/Rpj6lJtngzKyFlg/pbY=,tag:aqsTLCjvSnu+GLGkrso95w==,type:str]
+    HEARTBEAT_URL: ENC[AES256_GCM,data:CWemomeIcWeZfxDYYiuz1Wm0BoHDlMxftXPnkoU04d5YISz/y1Ry0tkduacVSO4ROkYIfhrOAms=,iv:wspxcvdOETGczw6zn588ql5YsZXQCcUjr/LGuYqW8t0=,tag:73rrrXNUDkQi+alcxrNwGg==,type:str]
 sops:
     age:
         - enc: |
@@ -35,7 +35,7 @@ sops:
             9FNVoRIJKLVpBRTQEcuBPUlGKgFy43b0wnHzkq7SjSMklM0BkuqsVQ==
             -----END AGE ENCRYPTED FILE-----
           recipient: age1kn09fr57m2vz4jhpw6e8k9qswm0sl702h6kecry5rn0kpjyyuf4sf33yde
-    lastmodified: "2026-11-28T14:31:33Z"
-    mac: ENC[AES256_GCM,data:JPWVAbOnAWXHLy0zK2zk0eX9bRKDvidXTF8ssHPrCyTCpIeTQQcjVyIshoMid1S3P4g0JpujqaDTIqcYIprdXI45p6/DHz5a2ZkthdgMKzoz287cIHMFSAba9vYRf3nPMtJtm+vjXpXHGrduY7//mDeC8nrXxYUB8YDrX4mCOSk=,iv:v8nTv3QRUHKAIQsd4FvccpPHRBjXHyHj4gKBnZXGMHA=,tag:muDHKXRwnzPoRGLc19U9uw==,type:str]
+    lastmodified: "2026-11-28T15:48:41Z"
+    mac: ENC[AES256_GCM,data:GWoB1ZlU2Mqzq1oA+Ww5qWUg8zKLK0VyX427FWTfKebdPjEY1hPfAyB6EDpsBJq+nVvNDWZdyVb4IXkVFk/nBxIciEkD6Ne5BxUwMf8FlzGyn/N9yiVaVrjm8ABQnXFhnQyEDfSx2GqQDy6nT/AOemWFBOjwJxVVAU+e9kJGQVU=,iv:CE9j9oSqxWyR0VyBsdQjIXJc5ciGq0hJSRSVrDPhWno=,tag:Yw8ecHJ8l4JnSUYazbsing==,type:str]
     unencrypted_regex: ^(apiVersion|metadata|kind|type)$
     version: 3.13.3
