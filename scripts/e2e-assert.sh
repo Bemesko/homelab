@@ -132,7 +132,7 @@ patch_app() { claude_kubectl -n argocd patch application root --dry-run=server -
 claude_kubectl -n argocd annotate application root argocd.argoproj.io/refresh=normal --overwrite --dry-run=server >/dev/null
 patch_app '{"operation":{"sync":{}}}' >/dev/null
 patch_app '{"operation":{"sync":{"prune":true},"initiatedBy":{"username":"claude"}}}' >/dev/null
-must_fail "a spec change was admitted" patch_app '{"spec":{"project":"default"}}'
+must_fail "a spec change was admitted" patch_app '{"spec":{"project":"claude-test"}}'
 must_fail "a sync with its own source was admitted" patch_app '{"operation":{"sync":{"source":{"targetRevision":"HEAD"}}}}'
 must_fail "a sync with a revision was admitted" patch_app '{"operation":{"sync":{"revision":"HEAD"}}}'
 must_fail "a sync with options was admitted" patch_app '{"operation":{"sync":{"syncOptions":["Replace=true"]}}}'
