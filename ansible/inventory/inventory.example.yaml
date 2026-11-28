@@ -31,6 +31,15 @@ all:
           # Wake-on-LAN (issue #23, ADR 018): the wired MAC and the LAN address the control node pings.
           wol_sender_mac: <wired-mac-aa:bb:cc:dd:ee:ff>
           wol_sender_address: <lan-ip>
+          # Claude Code in Remote Control mode as a service of the dedicated `claude` user (ADR 026).
+          claude_code_enabled: true
+          # Never reachable from that user's processes: the control node and the NAS, tailnet and LAN
+          # addresses (IPs or CIDRs). Required while tailscale_enabled is true.
+          claude_code_denied_addresses:
+            - <control-node-tailnet-ip>
+            - <control-node-lan-ip>
+            - <nas-tailnet-ip>
+            - <nas-lan-ip>
     # Control node (Raspberry Pi 3B, issue #32): runs `make control-node` by hand.
     control_node:
       hosts:

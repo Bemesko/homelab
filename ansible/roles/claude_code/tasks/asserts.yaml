@@ -1,0 +1,39 @@
+- name: Look up the claude user and the operator
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ item }}"
+    fail_key: false
+  loop: ["{{ claude_code_user }}", "{{ claude_code_operator }}"]
+  register: claude_code_lookup
+  check_mode: false
+
+- name: Ensure the claude user is not the user that connects to the host
+  ansible.builtin.assert:
+    that:
+      - claude_code_operator | length > 0
+      - claude_code_user != claude_code_operator
+      # The user may not exist yet (first run).
+      - >-
+        claude_code_lookup.results[0].ansible_facts.getent_passwd[claude_code_user] is none
+        or claude_code_lookup.results[0].ansible_facts.getent_passwd[claude_code_user][1]
+        != (claude_code_lookup.results[1].ansible_facts.getent_passwd[claude_code_operator] | default([0, 'none']))[1]
+    fail_msg: >-
+      The claude user ({{ claude_code_user }}) must not be the connection user ({{ claude_code_operator }}),
+      neither by name nor by UID: the network filter of its slice must never hit the operator's access.
+    quiet: true
+
+- name: Ensure the network deny list names the control node and the NAS
+  ansible.builtin.assert:
+    that:
+      - (claude_code_denied_addresses | length > 0) or not (tailscale_enabled | bool)
+      - claude_code_denied_addresses | select('match', '^[0-9a-fA-F:.]+(/[0-9]+)?$') | list | length == claude_code_denied_addresses | length
+    fail_msg: >-
+      claude_code_denied_addresses must list the addresses (tailnet and LAN) of the control node and
+      the NAS in the inventory, as plain IPs or CIDRs. Without it the user could reach them.
+    quiet: true
+
+- name: Remember the UID of the claude user, empty while it does not exist
+  ansible.builtin.set_fact:
+    claude_code_uid: >-
+      {{ (claude_code_lookup.results[0].ansible_facts.getent_passwd[claude_code_user] | default(none))[1]
+      if claude_code_lookup.results[0].ansible_facts.getent_passwd[claude_code_user] is not none else '' }}

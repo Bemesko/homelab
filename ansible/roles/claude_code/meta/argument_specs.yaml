@@ -1,0 +1,106 @@
+argument_specs:
+  main:
+    short_description: Claude Code in Remote Control mode, as a service of a dedicated user
+    options:
+      claude_code_version:
+        description: Claude Code release (npm dist-tag `stable` at the time of the pin)
+        type: str
+        required: true
+      claude_code_sha256:
+        type: str
+        required: true
+      claude_code_docker_version:
+        type: str
+        required: true
+      claude_code_docker_sha256:
+        description: sha256 of docker-<version>.tgz
+        type: str
+        required: true
+      claude_code_docker_rootless_sha256:
+        description: sha256 of docker-rootless-extras-<version>.tgz
+        type: str
+        required: true
+      claude_code_buildx_version:
+        type: str
+        required: true
+      claude_code_buildx_sha256:
+        type: str
+        required: true
+      claude_code_compose_version:
+        type: str
+        required: true
+      claude_code_compose_sha256:
+        type: str
+        required: true
+      tailscale_enabled:
+        type: bool
+        required: true
+      claude_code_user:
+        type: str
+        default: claude
+      claude_code_home:
+        type: str
+        default: /home/claude
+      claude_code_image:
+        type: str
+        default: /var/lib/claude-code/home.img
+      claude_code_image_size:
+        type: str
+        default: 20G
+      claude_code_subid_start:
+        type: int
+        default: 200000
+      claude_code_subid_count:
+        type: int
+        default: 65536
+      claude_code_operator:
+        description: The connection user. Defaults to ansible_user.
+        type: str
+      claude_code_shared_dir:
+        type: str
+        default: /srv/claude-shared
+      claude_code_session_name:
+        type: str
+        default: homelab
+      claude_code_capacity:
+        type: int
+        default: 3
+      claude_code_permission_mode:
+        type: str
+        default: auto
+      claude_code_memory_high:
+        type: str
+        default: 5G
+      claude_code_memory_max:
+        type: str
+        default: 6G
+      claude_code_memory_swap_max:
+        type: str
+        default: 2G
+      claude_code_cpu_weight:
+        type: int
+        default: 50
+      claude_code_denied_networks:
+        type: list
+        elements: str
+        default: [10.42.0.0/16, 10.43.0.0/16, "fe80::/10"]
+      claude_code_denied_addresses:
+        description: >-
+          Addresses the user slice may not reach (control node, NAS: tailnet and LAN).
+          Must not be empty when tailscale_enabled is true.
+        type: list
+        elements: str
+        default: []
+      claude_code_registry_mirrors:
+        type: list
+        elements: str
+        default: []
+      claude_code_namespace:
+        type: str
+        default: claude-access
+      claude_code_kubeconfig:
+        type: str
+        default: /etc/rancher/k3s/k3s.yaml
+      claude_code_api_server:
+        type: str
+        default: https://127.0.0.1:6443

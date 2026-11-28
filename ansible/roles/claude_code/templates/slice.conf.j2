@@ -1,0 +1,9 @@
+# Managed by Ansible (homelab), role claude_code.
+# Everything the {{ claude_code_user }} user runs (sessions, services, containers) lives in this slice.
+[Slice]
+MemoryHigh={{ claude_code_memory_high }}
+MemoryMax={{ claude_code_memory_max }}
+MemorySwapMax={{ claude_code_memory_swap_max }}
+CPUWeight={{ claude_code_cpu_weight }}
+# Scoped to this slice only: the operator's own access (SSH over the tailnet) is not in it.
+IPAddressDeny={{ (claude_code_denied_networks + claude_code_denied_addresses) | join(' ') }}

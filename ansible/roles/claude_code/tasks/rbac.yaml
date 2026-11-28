@@ -1,0 +1,205 @@
+# Read-only access to the cluster, restart of workloads (delete pods) and ArgoCD refresh/sync.
+# No Secrets, no exec, no nodes/proxy. The admission policy exists BEFORE the permissions it
+# restricts. This is a guard against accidents, not a security barrier (docs/adr/026).
+# Through env (not the `kubeconfig` parameter), as in cluster_bootstrap.
+- name: Cluster access of the claude user
+  when: not ansible_check_mode or k3s_installed_version | default('') | length > 0
+  environment:
+    K8S_AUTH_KUBECONFIG: "{{ claude_code_kubeconfig }}"
+    KUBECONFIG: "{{ claude_code_kubeconfig }}"
+  block:
+    - name: Create the namespace and the ServiceAccount
+      kubernetes.core.k8s:
+        state: present
+        definition: "{{ item }}"
+      loop:
+        - apiVersion: v1
+          kind: Namespace
+          metadata:
+            name: "{{ claude_code_namespace }}"
+        - apiVersion: v1
+          kind: ServiceAccount
+          metadata:
+            name: claude
+            namespace: "{{ claude_code_namespace }}"
+
+    # An Application update by this ServiceAccount may only ask for a refresh (annotation) or start a
+    # sync that carries no source, revision or options of its own: ArgoCD then syncs what Git says.
+    - name: Create the admission policy for the Applications
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: admissionregistration.k8s.io/v1
+          kind: ValidatingAdmissionPolicy
+          metadata:
+            name: claude-application-updates
+          spec:
+            failurePolicy: Fail
+            matchConstraints:
+              resourceRules:
+                - apiGroups: [argoproj.io]
+                  apiVersions: ["*"]
+                  operations: [UPDATE]
+                  resources: [applications]
+            matchConditions:
+              - name: only-the-claude-service-account
+                expression: "request.userInfo.username == 'system:serviceaccount:{{ claude_code_namespace }}:claude'"
+            variables:
+              - name: oldAnnotations
+                expression: "oldObject.metadata.?annotations.orValue({})"
+              - name: newAnnotations
+                expression: "object.metadata.?annotations.orValue({})"
+              - name: operation
+                expression: "object.?operation.orValue({})"
+            validations:
+              - message: "The claude user may only change the argocd.argoproj.io/refresh annotation or start a plain sync"
+                expression: >-
+                  object.spec == oldObject.spec &&
+                  object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) &&
+                  object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([]) &&
+                  object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) &&
+                  object.?status.orValue({}) == oldObject.?status.orValue({}) &&
+                  variables.newAnnotations.all(k, k == 'argocd.argoproj.io/refresh' ||
+                    (k in variables.oldAnnotations && variables.oldAnnotations[k] == variables.newAnnotations[k])) &&
+                  variables.oldAnnotations.all(k, k == 'argocd.argoproj.io/refresh' || k in variables.newAnnotations) &&
+                  (variables.operation == oldObject.?operation.orValue({}) ||
+                    (variables.operation.all(k, k in ['sync', 'initiatedBy']) &&
+                      object.?operation.sync.orValue({}).all(k, k == 'prune')))
+
+    - name: Bind the admission policy
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: admissionregistration.k8s.io/v1
+          kind: ValidatingAdmissionPolicyBinding
+          metadata:
+            name: claude-application-updates
+          spec:
+            policyName: claude-application-updates
+            validationActions: [Deny]
+
+    - name: Create the roles
+      kubernetes.core.k8s:
+        state: present
+        definition: "{{ item }}"
+      loop:
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRole
+          metadata:
+            name: claude-read
+          rules:
+            - apiGroups: [""]
+              resources: [nodes, persistentvolumes]
+              verbs: [get, list, watch]
+            - apiGroups: [storage.k8s.io]
+              resources: [storageclasses, csidrivers, csinodes]
+              verbs: [get, list, watch]
+            - apiGroups: [apiextensions.k8s.io]
+              resources: [customresourcedefinitions]
+              verbs: [get, list, watch]
+            - apiGroups: [metrics.k8s.io]
+              resources: ["*"]
+              verbs: [get, list, watch]
+            - apiGroups:
+                - argoproj.io
+                - postgresql.cnpg.io
+                - barmancloud.cnpg.io
+                - cert-manager.io
+                - acme.cert-manager.io
+                - tailscale.com
+              resources: ["*"]
+              verbs: [get, list, watch]
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRole
+          metadata:
+            name: claude-restart
+          rules:
+            # Restarting a workload is deleting its pods: patching a Deployment would allow much more.
+            - apiGroups: [""]
+              resources: [pods]
+              verbs: [delete]
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: Role
+          metadata:
+            name: claude-sync
+            namespace: argocd
+          rules:
+            - apiGroups: [argoproj.io]
+              resources: [applications]
+              verbs: [patch]
+
+    - name: Bind the roles to the ServiceAccount
+      kubernetes.core.k8s:
+        state: present
+        definition: "{{ item }}"
+      loop:
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRoleBinding
+          metadata:
+            name: claude-view
+          roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view}
+          subjects: &claude_subjects
+            - {kind: ServiceAccount, name: claude, namespace: "{{ claude_code_namespace }}"}
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRoleBinding
+          metadata:
+            name: claude-read
+          roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: claude-read}
+          subjects: *claude_subjects
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRoleBinding
+          metadata:
+            name: claude-restart
+          roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: claude-restart}
+          subjects: *claude_subjects
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: RoleBinding
+          metadata:
+            name: claude-sync
+            namespace: argocd
+          roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: claude-sync}
+          subjects: *claude_subjects
+
+    - name: Create the long-lived token of the ServiceAccount
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: claude-token
+            namespace: "{{ claude_code_namespace }}"
+            annotations:
+              kubernetes.io/service-account.name: claude
+          type: kubernetes.io/service-account-token
+      no_log: true
+
+    - name: Read the token
+      kubernetes.core.k8s_info:
+        api_version: v1
+        kind: Secret
+        name: claude-token
+        namespace: "{{ claude_code_namespace }}"
+      register: claude_code_token_secret
+      when: not ansible_check_mode
+      until: claude_code_token_secret.resources | length > 0 and (claude_code_token_secret.resources[0].data.token | default('')) | length > 0
+      retries: 30
+      delay: 2
+      no_log: true
+
+    - name: Remember the token and the CA
+      ansible.builtin.set_fact:
+        claude_code_token: "{{ claude_code_token_secret.resources[0].data.token | b64decode }}"
+        claude_code_ca: "{{ claude_code_token_secret.resources[0].data['ca.crt'] }}"
+      no_log: true
+      when: not ansible_check_mode
+
+    - name: Write the kubeconfig of the claude user
+      ansible.builtin.template:
+        src: cluster-client.yaml.j2
+        dest: "{{ claude_code_home }}/.kube/config"
+        owner: "{{ claude_code_user }}"
+        group: "{{ claude_code_user }}"
+        mode: "0600"
+      no_log: true
+      when: claude_code_uid | length > 0 and not ansible_check_mode

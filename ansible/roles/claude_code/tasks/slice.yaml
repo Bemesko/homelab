@@ -1,0 +1,29 @@
+# Before the user manager (linger) and any service of the user: the limits and the network filter
+# apply to everything that runs in the slice from its first process.
+- name: Create the directory of the slice drop-in
+  ansible.builtin.file:
+    path: "/etc/systemd/system/user-{{ claude_code_uid }}.slice.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: claude_code_uid | length > 0
+
+- name: Limit and filter the user slice
+  ansible.builtin.template:
+    src: slice.conf.j2
+    dest: "/etc/systemd/system/user-{{ claude_code_uid }}.slice.d/50-claude-code.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  when: claude_code_uid | length > 0
+  notify: Reload systemd
+
+- name: Apply the slice settings before anything starts
+  ansible.builtin.meta: flush_handlers
+
+- name: Keep the user manager running (linger)
+  ansible.builtin.command: "loginctl enable-linger {{ claude_code_user }}"
+  args:
+    creates: "/var/lib/systemd/linger/{{ claude_code_user }}"
+  when: claude_code_uid | length > 0

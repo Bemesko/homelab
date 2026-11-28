@@ -1,0 +1,12 @@
+# Managed by Ansible (homelab), role claude_code.
+[Unit]
+Description=Weekly Docker cleanup of the {{ claude_code_user }} user
+ConditionUser={{ claude_code_user }}
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

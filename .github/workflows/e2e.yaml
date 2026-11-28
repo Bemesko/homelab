@@ -61,6 +61,11 @@ jobs:
           -e git_revision=${{ github.event.pull_request.head.sha || github.sha }}
           -e git_repo_url=https://github.com/${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
+      # Ubuntu creates home directories as 0750; the runner image leaves its own 0755. The claude user
+      # must not read the connection user's home (docs/adr/026), so the check needs the Ubuntu default.
+      - name: Private home, as on a real Ubuntu host
+        run: chmod 0750 "${HOME}"
+
       - name: Cluster assertions (${{ inputs.profile }})
         env:
           E2E_PROFILE: ${{ inputs.profile }}
@@ -76,6 +81,15 @@ jobs:
           sudo k3s kubectl -n immich logs deploy/immich-server --tail=100 || true
           sudo k3s kubectl -n k8s-app-smoke get all -o wide || true
           sudo journalctl -u k3s --no-pager -n 200 || true
+          # Claude Code (docs/adr/026): the user units, the home mount, the slice and the AppArmor profile
+          sudo systemctl --user --machine=claude@.host status docker.service claude-remote-control.service --no-pager || true
+          sudo journalctl --user-unit=docker.service --user-unit=claude-remote-control.service --no-pager -n 100 || true
+          sudo journalctl _UID="$(id -u claude)" --no-pager -n 100 || true
+          sudo systemctl status home-claude.mount --no-pager || true
+          sudo systemctl show "user-$(id -u claude).slice" -p MemoryHigh -p MemoryMax -p IPAddressDeny || true
+          sudo aa-status 2>/dev/null | grep -i -A2 rootlesskit || true
+          sudo dmesg 2>/dev/null | grep -i apparmor | tail -20 || true
+          sudo k3s kubectl get validatingadmissionpolicy,validatingadmissionpolicybinding -o wide || true
 
       - name: Reset removes k3s
         working-directory: ansible

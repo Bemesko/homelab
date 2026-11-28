@@ -62,6 +62,112 @@ if [[ "${message}" != "hello from KSOPS" ]]; then
   exit 1
 fi
 
+# --- Claude Code (docs/adr/026): the role runs in the CI inventory ---------------------------------
+# claude_as <command...>: runs as the claude user from a directory it can read. NOT through the user
+# slice: `sudo -u` escapes the network filter, so the filter is tested with systemd-run below.
+claude_as() { (cd / && sudo -u claude "$@"); }
+claude_kubectl() { claude_as /usr/local/bin/k3s kubectl --kubeconfig /home/claude/.kube/config "$@"; }
+claude_uid="$(id -u claude)"
+# in_claude_slice <command...>: runs as claude in the user slice, where the limits and the IP deny list live.
+in_claude_slice() {
+  sudo systemd-run --quiet --pipe --wait --collect --uid=claude --slice="user-${claude_uid}.slice" \
+    --setenv=DOCKER_HOST="unix:///run/user/${claude_uid}/docker.sock" "$@"
+}
+# must_fail <description> <command...>
+must_fail() {
+  local what="$1"
+  shift
+  if "$@" >/dev/null 2>&1; then
+    echo "ERROR: ${what}" >&2
+    exit 1
+  fi
+}
+
+echo "==> Claude Code: no sudo, no privileged groups, no access to k3s.yaml nor to the operator's home"
+must_fail "the claude user can run sudo" claude_as sudo -n true
+if id -nG claude | tr ' ' '\n' | grep -Exq 'docker|adm|lxd|sudo|root'; then
+  echo "ERROR: claude is in a privileged group: $(id -nG claude)" >&2
+  exit 1
+fi
+[[ "$(id -u claude)" != "$(id -u)" ]] || {
+  echo "ERROR: claude has the UID of the connection user" >&2
+  exit 1
+}
+must_fail "the claude user reads k3s.yaml" claude_as cat /etc/rancher/k3s/k3s.yaml
+must_fail "the claude user lists the home of the connection user" claude_as ls "${HOME}"
+[[ "$(stat -c %a /home/claude/.kube/config)" == "600" ]] || {
+  echo "ERROR: the claude kubeconfig is not 0600" >&2
+  exit 1
+}
+
+echo "==> Claude Code: cluster permissions"
+can_i() { claude_kubectl auth can-i "$@" 2>/dev/null; }
+for denied in "get secrets -A" "create pods/exec -n hello-world" "get nodes/proxy" "patch deployments -n hello-world" \
+  "create pods -n hello-world" "delete deployments -n hello-world" "patch applications.argoproj.io -n argocd --subresource=status"; do
+  # shellcheck disable=SC2086 # the words are the arguments of can-i
+  [[ "$(can_i ${denied} || true)" == "no" ]] || {
+    echo "ERROR: the claude user can: ${denied}" >&2
+    exit 1
+  }
+done
+for allowed in "get pods -A" "get nodes" "get applications.argoproj.io -n argocd" "delete pods -n hello-world" \
+  "patch applications.argoproj.io -n argocd"; do
+  # shellcheck disable=SC2086
+  [[ "$(can_i ${allowed} || true)" == "yes" ]] || {
+    echo "ERROR: the claude user cannot: ${allowed}" >&2
+    exit 1
+  }
+done
+
+echo "==> Claude Code: the admission policy lets through only a refresh or a plain sync (dry-run on the server)"
+patch_app() { claude_kubectl -n argocd patch application root --dry-run=server --type merge -p "$1"; }
+claude_kubectl -n argocd annotate application root argocd.argoproj.io/refresh=normal --overwrite --dry-run=server >/dev/null
+patch_app '{"operation":{"sync":{}}}' >/dev/null
+patch_app '{"operation":{"sync":{"prune":true},"initiatedBy":{"username":"claude"}}}' >/dev/null
+must_fail "a spec change was admitted" patch_app '{"spec":{"project":"default"}}'
+must_fail "a sync with its own source was admitted" patch_app '{"operation":{"sync":{"source":{"targetRevision":"HEAD"}}}}'
+must_fail "a sync with a revision was admitted" patch_app '{"operation":{"sync":{"revision":"HEAD"}}}'
+must_fail "a sync with options was admitted" patch_app '{"operation":{"sync":{"syncOptions":["Replace=true"]}}}'
+must_fail "another annotation was admitted" patch_app '{"metadata":{"annotations":{"claude":"x"}}}'
+must_fail "a finalizer was admitted" patch_app '{"metadata":{"finalizers":["x"]}}'
+must_fail "a label was admitted" patch_app '{"metadata":{"labels":{"claude":"x"}}}'
+
+echo "==> Claude Code: the user services (rootless Docker up, Remote Control waiting for the login)"
+user_systemctl() { sudo systemctl --user --machine=claude@.host "$@"; }
+[[ "$(user_systemctl is-active docker.service)" == "active" ]] || {
+  echo "ERROR: the rootless Docker is not running" >&2
+  exit 1
+}
+user_systemctl is-enabled claude-remote-control.service >/dev/null
+# No credentials in CI: the unit is condition-skipped (not failed, not running).
+[[ "$(user_systemctl is-active claude-remote-control.service || true)" == "inactive" ]] || {
+  echo "ERROR: claude-remote-control should be inactive without credentials" >&2
+  exit 1
+}
+/opt/claude-code/current/claude --version >/dev/null
+
+echo "==> Claude Code: docker run works as the claude user (rootless)"
+in_claude_slice /opt/docker/current/docker run --rm busybox:stable true
+in_claude_slice /opt/docker/current/docker compose version >/dev/null
+in_claude_slice /opt/docker/current/docker buildx version >/dev/null
+
+echo "==> Claude Code: pod IP and ClusterIP are unreachable from the user slice (and from a container in it)"
+pod_ip="$(kubectl -n hello-world get pods -o jsonpath='{.items[0].status.podIP}')"
+cluster_ip="$(kubectl -n hello-world get service hello-world -o jsonpath='{.spec.clusterIP}')"
+[[ -n "${pod_ip}" && -n "${cluster_ip}" ]] || {
+  echo "ERROR: no hello-world pod IP or ClusterIP" >&2
+  exit 1
+}
+# Control: from outside the slice (the operator, as in the real access) both answer.
+curl -fsS --max-time 10 "http://${pod_ip}:8080/" >/dev/null
+curl -fsS --max-time 10 "http://${cluster_ip}:80/" >/dev/null
+must_fail "the pod IP is reachable from the user slice" in_claude_slice curl -fsS --max-time 10 "http://${pod_ip}:8080/"
+must_fail "the ClusterIP is reachable from the user slice" in_claude_slice curl -fsS --max-time 10 "http://${cluster_ip}:80/"
+# The API server on the loopback is what the kubeconfig uses: it stays reachable.
+in_claude_slice curl -ksS --max-time 10 -o /dev/null https://127.0.0.1:6443/healthz
+must_fail "the pod IP is reachable from a container of the claude user" \
+  in_claude_slice /opt/docker/current/docker run --rm busybox:stable wget -q -T 10 -O /dev/null "http://${pod_ip}:8080/"
+
 if [[ "${profile}" == "lite" ]]; then
   echo "OK: e2e (lite) passed."
   exit 0

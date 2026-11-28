@@ -36,6 +36,10 @@ readonly VERSION_PINS=(
   "open-telemetry/opentelemetry-collector-releases ${GROUP_VARS} otel_host_agent_version"
   "syncthing/syncthing ${GROUP_VARS} nas_syncthing_version"
   "tailscale/tailscale ${TAILSCALE} control_node_tailscale_version"
+  "@anthropic-ai/claude-code ${GROUP_VARS} claude_code_version"
+  "moby/moby ${GROUP_VARS} claude_code_docker_version"
+  "docker/buildx ${GROUP_VARS} claude_code_buildx_version"
+  "docker/compose ${GROUP_VARS} claude_code_compose_version"
 )
 
 WORK="$(mktemp -d)"
@@ -202,6 +206,34 @@ update() {
       version="$(version_of "${TAILSCALE}" control_node_tailscale_version)"
       url="https://pkgs.tailscale.com/stable/tailscale_${version}_arm64.tgz"
       pin "${TAILSCALE}" control_node_tailscale_arm64_sha256 "${url}" "${url}.sha256"
+      ;;
+    @anthropic-ai/claude-code)
+      version="$(version_of "${GROUP_VARS}" claude_code_version)"
+      release="https://downloads.claude.ai/claude-code-releases/${version}"
+      # The manifest lists one checksum per platform. Read without jq (the Renovate image may lack it):
+      # strip the whitespace, then take the checksum inside the "linux-x64" object (not "linux-x64-musl").
+      fetch "${release}/manifest.json" "${WORK}/manifest.json"
+      tr -d ' \n\t\r' <"${WORK}/manifest.json" |
+        sed -nE 's/.*"linux-x64":\{[^}]*"checksum":"([0-9a-f]{64})".*/\1/p' >"${WORK}/claude.sha256"
+      [[ "$(wc -l <"${WORK}/claude.sha256")" -eq 1 ]] || die "claude ${version}: no linux-x64 checksum in manifest.json"
+      pin "${GROUP_VARS}" claude_code_sha256 "${release}/linux-x64/claude" "file://${WORK}/claude.sha256"
+      ;;
+    moby/moby)
+      version="$(version_of "${GROUP_VARS}" claude_code_docker_version)"
+      release="https://download.docker.com/linux/static/stable/x86_64"
+      pin "${GROUP_VARS}" claude_code_docker_sha256 "${release}/docker-${version}.tgz" "${release}/docker-${version}.tgz.sha256"
+      pin "${GROUP_VARS}" claude_code_docker_rootless_sha256 "${release}/docker-rootless-extras-${version}.tgz" \
+        "${release}/docker-rootless-extras-${version}.tgz.sha256"
+      ;;
+    docker/buildx)
+      version="$(version_of "${GROUP_VARS}" claude_code_buildx_version)"
+      release="${GITHUB}/docker/buildx/releases/download/${version}"
+      pin "${GROUP_VARS}" claude_code_buildx_sha256 "${release}/buildx-${version}.linux-amd64" "${release}/checksums.txt"
+      ;;
+    docker/compose)
+      version="$(version_of "${GROUP_VARS}" claude_code_compose_version)"
+      release="${GITHUB}/docker/compose/releases/download/${version}"
+      pin "${GROUP_VARS}" claude_code_compose_sha256 "${release}/docker-compose-linux-x86_64" "${release}/checksums.txt"
       ;;
     *)
       die "no sha256 pin is known for '$1' (known: $(all_dependencies | tr '\n' ' '))"

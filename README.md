@@ -171,6 +171,20 @@ Then run `make control-node` on the Pi from `main` (`make` applies the checked-o
 1. Cold start, one host at a time: switch it off **through the operating system** (`sudo systemctl poweroff`; never from the BIOS setup or by holding the power button, which leaves the network card unarmed), then on the Pi run `/usr/local/sbin/homelab-wol` (the same script as at boot). The NAS came back within 2 to 6 minutes, and the laptop's node was `Ready` in about 3, with all pods ready about 9 minutes after its boot.
 2. Full power cut: switch both hosts off through the operating system (the laptop first, because it mounts the NAS over NFS), remove the NAS battery so it is a real no-power case, shut the Pi down cleanly, cut the mains for about 3 minutes and bring it back. The Pi boots, `homelab-wol` starts, and both hosts return with nobody touching them (`journalctl -t homelab-wol` on the Pi shows the packets). Put the NAS battery back afterwards.
 
+## Claude Code on the laptop (Remote Control)
+
+Claude Code runs on the cluster laptop in Remote Control mode, as a service of a dedicated `claude` user (no sudo, rootless Docker, limited cluster access), so the apps and this repo can be worked on from the claude.ai app. Design, limits and the **accepted risk** (the owner's token can merge to `main`, so the limits are guards against accidents, not a security barrier): [ADR 026](docs/adr/026-claude-code-remote-control.md). Off by default.
+
+1. On the Pi, in `ansible/inventory/local.yaml` (laptop host): `claude_code_enabled: true` and `claude_code_denied_addresses` (tailnet and LAN addresses of the control node and the NAS; see `inventory.example.yaml`). Then `make plan` and `make apply`.
+2. On the laptop: `sudo machinectl shell claude@`, `cd ~/workspace`, `claude auth login`.
+3. Run `claude remote-control` once (accept the workspace trust and the enable prompts), stop it with Ctrl+C, then `systemctl --user start claude-remote-control`.
+4. One fine-grained GitHub token per owner (`Bemesko` and `bernats-homelab`) with only Contents, Pull requests and Issues. Configure `gh` and git, clone the repositories into `~/workspace`; in the homelab clone run `SETUP_SKIP_APT=1 ./scripts/setup-control-node.sh --full`.
+5. When the `homelab` environment shows on claude.ai, close any `claude remote-control` you started by hand.
+
+Never execute anything from `/srv/claude-shared` (the folder the two users share): the other user can put anything there. Read the diff since the last apply before every `make apply`.
+
+**Turning it off:** `sudo systemctl --user -M claude@ disable --now claude-remote-control` and revoke the tokens. `claude_code_enabled: false` neither uninstalls nor stops anything; the full removal is in the ADR.
+
 ## Immich (photos from the NAS)
 
 Immich shows the NAS photos and videos **read-only** as an External Library. The data it generates (thumbnails, previews, transcodes and daily database dumps) lives in its own folder on the NAS. Postgres lives on the laptop disk. See [ADR 005](docs/adr/005-immich-nas-nfs.md).
@@ -527,6 +541,7 @@ Renovate runs from [renovate.yaml](.github/workflows/renovate.yaml) and opens gr
 - **Firewall enabled on the laptop.** The preflight warns but changes nothing. If pods cannot reach the API, open the k3s ranges manually (`10.42.0.0/16` pods, `10.43.0.0/16` services).
 - **ArgoCD does not open at `https://argocd.<tailnet>`.** Check the Tailscale policy and tags and run `kubectl -n tailscale logs deploy/operator`.
 - **Postgres hangs on startup, "too many clients" or a pod stuck in `Terminating`** (Ubuntu 26.04, kernel 7.0.0-42+). `dmesg` shows `apparmor="DENIED" operation="signal" ... peer="cri-containerd.apparmor.d//&unconfined"`. The `base` role installs a fixed AppArmor profile for the containers (workaround for [containerd#14485](https://github.com/containerd/containerd/issues/14485)). Run `make apply`; the profile is replaced in the kernel and also applies to running containers.
+- **Rootless Docker does not start for `claude`.** `sudo systemctl --user -M claude@ status docker` and `journalctl _UID=$(id -u claude)`; on Ubuntu look for `apparmor="DENIED"` mentioning rootlesskit (the profile is `claude-code-rootlesskit`). The host needs the `iptables` binary on its PATH (it comes with `ufw`): Docker runs it inside its own namespace.
 - **Ansible ignores `ansible.cfg`.** Use the `make` targets, or export `ANSIBLE_CONFIG=$PWD/ansible/ansible.cfg`.
 
 ## Layout

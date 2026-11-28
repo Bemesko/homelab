@@ -1,0 +1,45 @@
+# Enabling is system-wide (the units only run for the claude user, ConditionUser). Docker and the
+# prune timer start now; Claude only when `claude auth login` has been done: until then
+# its unit stays condition-skipped and the owner starts it by hand (README).
+- name: Apply the pending handlers before the services start
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the user services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: global
+    enabled: true
+  loop: [docker.service, docker-prune.timer, claude-remote-control.service]
+  when: not ansible_check_mode
+
+- name: Wait for the user manager
+  ansible.builtin.wait_for:
+    path: "/run/user/{{ claude_code_uid }}/bus"
+    timeout: 60
+  when: claude_code_uid | length > 0 and not ansible_check_mode
+
+- name: Check the credentials of Claude Code
+  ansible.builtin.stat:
+    path: "{{ claude_code_home }}/.claude/.credentials.json"
+  register: claude_code_credentials
+
+- name: Check which user services are running
+  ansible.builtin.command: "systemctl --user --machine={{ claude_code_user }}@.host is-active {{ item }}" # noqa: command-instead-of-module
+  register: claude_code_active
+  loop: [docker.service, docker-prune.timer, claude-remote-control.service]
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: claude_code_uid | length > 0 and not ansible_check_mode
+
+- name: Start the user services
+  ansible.builtin.command: "systemctl --user --machine={{ claude_code_user }}@.host start {{ item.item }}" # noqa: command-instead-of-module
+  loop: "{{ claude_code_active.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - not ansible_check_mode
+    - claude_code_uid | length > 0
+    - item.stdout != 'active'
+    - item.item != 'claude-remote-control.service' or claude_code_credentials.stat.exists
+  changed_when: true

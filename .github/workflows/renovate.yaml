@@ -84,7 +84,7 @@ jobs:
           RENOVATE_REQUIRE_CONFIG: required
           RENOVATE_PLATFORM_COMMIT: enabled
           # The only command Renovate may run after an update (renovate.json, postUpgradeTasks).
-          RENOVATE_ALLOWED_COMMANDS: '["^scripts/update-checksums\\.sh [A-Za-z0-9._/-]+$"]'
+          RENOVATE_ALLOWED_COMMANDS: '["^scripts/update-checksums\\.sh [A-Za-z0-9._/@-]+$"]'
           LOG_LEVEL: ${{ inputs.log_level || 'info' }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |

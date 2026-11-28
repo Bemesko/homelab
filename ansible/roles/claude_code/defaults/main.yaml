@@ -1,0 +1,40 @@
+# The `claude` user, its home and where the binaries live
+claude_code_user: claude
+claude_code_home: /home/claude
+# Sparse image mounted on the home: keeps Docker's images and build cache away from the root
+# filesystem, so the kubelet's image garbage collection (85% usage) is never triggered by it.
+claude_code_image: /var/lib/claude-code/home.img
+claude_code_image_size: 20G
+# Range of subordinate UIDs/GIDs for rootless Docker, used only when the user has none yet
+claude_code_subid_start: 200000
+claude_code_subid_count: 65536
+
+# The connection user (the operator): the only other user of the shared folder.
+claude_code_operator: "{{ ansible_user | default(lookup('ansible.builtin.env', 'USER')) }}"
+claude_code_shared_dir: /srv/claude-shared
+
+# Remote Control
+claude_code_session_name: homelab
+claude_code_capacity: 3
+claude_code_permission_mode: auto
+
+# Limits of the whole user slice (everything `claude` runs, containers included)
+claude_code_memory_high: 5G
+claude_code_memory_max: 6G
+claude_code_memory_swap_max: 2G
+claude_code_cpu_weight: 50
+# Always denied to the slice: the k3s pod and service networks and the link-local range.
+claude_code_denied_networks:
+  - 10.42.0.0/16
+  - 10.43.0.0/16
+  - fe80::/10
+# From the inventory: the control node, the NAS and the home network (tailnet and LAN addresses).
+# Everything else, tailnet apps included, stays reachable.
+claude_code_denied_addresses: []
+# Registry mirrors of the rootless Docker daemon (CI only)
+claude_code_registry_mirrors: []
+
+# Cluster access
+claude_code_namespace: claude-access
+claude_code_kubeconfig: /etc/rancher/k3s/k3s.yaml
+claude_code_api_server: https://127.0.0.1:6443

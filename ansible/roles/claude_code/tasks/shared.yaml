@@ -1,0 +1,59 @@
+# The only place both users write: files and ACLs for the claude user and the operator.
+# Nothing in it may be executed by the operator (the claude user can plant anything there).
+- name: Create the shared folder
+  ansible.builtin.file:
+    path: "{{ claude_code_shared_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0770"
+
+- name: Read the ACL of the shared folder
+  ansible.builtin.command: getfacl --absolute-names --omit-header "{{ claude_code_shared_dir }}"
+  register: claude_code_acl
+  changed_when: false
+  check_mode: false
+
+- name: Set the ACLs of the shared folder (access and default)
+  ansible.builtin.command:
+    argv:
+      - setfacl
+      - --modify
+      - "u:{{ claude_code_user }}:rwx,u:{{ claude_code_operator }}:rwx,d:u:{{ claude_code_user }}:rwx,d:u:{{ claude_code_operator }}:rwx"
+      - "{{ claude_code_shared_dir }}"
+  vars:
+    claude_code_acl_wanted:
+      - "user:{{ claude_code_user }}:rwx"
+      - "user:{{ claude_code_operator }}:rwx"
+      - "default:user:{{ claude_code_user }}:rwx"
+      - "default:user:{{ claude_code_operator }}:rwx"
+  when: claude_code_acl_wanted | difference(claude_code_acl.stdout_lines) | length > 0
+  changed_when: true
+
+- name: Link the shared folder into the home of the claude user
+  ansible.builtin.file:
+    src: "{{ claude_code_shared_dir }}"
+    dest: "{{ claude_code_home }}/shared"
+    state: link
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+  when: claude_code_uid | length > 0
+
+# Files of the operator in the folder are not owned by claude (and the other way around): git would
+# refuse them. Only this exact path, only for claude: the operator does not get the exception.
+- name: Trust the shared folder in the git config of the claude user
+  community.general.git_config:
+    scope: file
+    file: "{{ claude_code_home }}/.gitconfig"
+    name: safe.directory
+    value: "{{ claude_code_shared_dir }}"
+    add_mode: add
+  when: claude_code_uid | length > 0
+
+- name: Own the git config of the claude user
+  ansible.builtin.file:
+    path: "{{ claude_code_home }}/.gitconfig"
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0644"
+  when: claude_code_uid | length > 0 and not ansible_check_mode
