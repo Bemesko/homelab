@@ -407,7 +407,7 @@ tests:
           value: 6.6.6
         template: templates/grafana.yaml
 
-  - it: Grafana with Tailscale has an Ingress and uses the admin and SMTP SOPS Secrets
+  - it: Grafana with Tailscale has an Ingress and uses the admin, SMTP and heartbeat SOPS Secrets
     template: templates/grafana.yaml
     asserts:
       - equal:
@@ -422,6 +422,10 @@ tests:
       - equal:
           path: spec.sources[0].helm.valuesObject.envFromSecrets[0].name
           value: grafana-public-url
+      - equal:
+          path: spec.sources[0].helm.valuesObject.envFromSecrets[1]
+          value:
+            name: grafana-heartbeat
 
   - it: the OpenCost chart version comes from values (single source) and it runs in its own namespace
     template: templates/opencost.yaml

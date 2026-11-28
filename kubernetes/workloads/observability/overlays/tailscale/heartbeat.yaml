@@ -1,0 +1,40 @@
+# Dead-man's switch (ADR 023). This rule always fires, and the "heartbeat" contact point
+# (contact-points.yaml) turns it into a ping every few minutes. An external service emails when the
+# pings stop, which covers what Grafana cannot report itself: the laptop, its network or Grafana down.
+# It lives in the overlay, next to its contact point, so CI never fires it.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: heartbeat
+    folder: Homelab
+    interval: 1m
+    rules:
+      - uid: heartbeat
+        title: Heartbeat (always firing)
+        condition: B
+        for: 0s
+        # OK on purpose, unlike the other rules: if Prometheus stops answering, the alert resolves and
+        # the pings stop. "Error" would keep notifying the same route, and so keep the switch happy.
+        noDataState: OK
+        execErrState: OK
+        # The "heartbeat" label picks the route in contact-points.yaml.
+        labels: {severity: info, heartbeat: "true"}
+        annotations:
+          summary: "Expected to fire all the time: it feeds the external dead-man's switch (ADR 023)"
+        data:
+          # A query on Prometheus, not a constant: the ping also proves the alert datasource answers.
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: vector(1)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
