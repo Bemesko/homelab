@@ -25,6 +25,8 @@
 
 - name: Check which user services are running
   ansible.builtin.command: "systemctl --user --machine={{ claude_code_user }}@.host is-active {{ item }}" # noqa: command-instead-of-module
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ claude_code_uid }}"
   register: claude_code_active
   loop: [docker.service, docker-prune.timer, claude-remote-control.service]
   changed_when: false
@@ -34,6 +36,8 @@
 
 - name: Start the user services
   ansible.builtin.command: "systemctl --user --machine={{ claude_code_user }}@.host start {{ item.item }}" # noqa: command-instead-of-module
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ claude_code_uid }}"
   loop: "{{ claude_code_active.results | default([]) }}"
   loop_control:
     label: "{{ item.item }}"

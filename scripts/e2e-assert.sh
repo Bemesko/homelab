@@ -133,7 +133,7 @@ must_fail "a finalizer was admitted" patch_app '{"metadata":{"finalizers":["x"]}
 must_fail "a label was admitted" patch_app '{"metadata":{"labels":{"claude":"x"}}}'
 
 echo "==> Claude Code: the user services (rootless Docker up, Remote Control waiting for the login)"
-user_systemctl() { sudo systemctl --user --machine=claude@.host "$@"; }
+user_systemctl() { sudo env "XDG_RUNTIME_DIR=/run/user/${claude_uid}" systemctl --user --machine=claude@.host "$@"; }
 [[ "$(user_systemctl is-active docker.service)" == "active" ]] || {
   echo "ERROR: the rootless Docker is not running" >&2
   exit 1

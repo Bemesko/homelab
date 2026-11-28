@@ -13,6 +13,10 @@ Type=simple
 WorkingDirectory=%h/workspace
 # The auto-updater is off: the version is the pinned one (/opt/claude-code/current).
 # CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC must not be set: it disables Remote Control.
+# The user manager can inherit the environment of whoever activated it (the operator's session):
+# pin the ones that name this user.
+Environment=XDG_RUNTIME_DIR=%t
+Environment=HOME=%h
 Environment=DISABLE_UPDATES=1
 Environment=DISABLE_AUTOUPDATER=1
 Environment=DOCKER_HOST=unix://%t/docker.sock

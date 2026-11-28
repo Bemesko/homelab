@@ -6,6 +6,10 @@ Description=Docker (rootless) of the {{ claude_code_user }} user
 ConditionUser={{ claude_code_user }}
 
 [Service]
+# The user manager can inherit the environment of whoever activated it (the operator's session):
+# pin the ones that name this user.
+Environment=XDG_RUNTIME_DIR=%t
+Environment=HOME=%h
 Environment=PATH=/opt/docker/current:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns
 Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_PORT_DRIVER=builtin

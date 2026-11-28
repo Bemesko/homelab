@@ -9,6 +9,8 @@
 
 - name: Reload the user manager of the claude user
   ansible.builtin.command: "systemctl --user --machine={{ claude_code_user }}@.host daemon-reload" # noqa: command-instead-of-module
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ claude_code_uid }}"
   changed_when: true
   # Without a user manager (check mode, or first run before the linger) there is nothing to reload.
   failed_when: false
@@ -16,10 +18,14 @@
 # try-restart: only what is running. A restart drops the containers and the active sessions.
 - name: Restart the rootless Docker
   ansible.builtin.command: "systemctl --user --machine={{ claude_code_user }}@.host try-restart docker.service" # noqa: command-instead-of-module
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ claude_code_uid }}"
   changed_when: true
   failed_when: false
 
 - name: Restart Claude Remote Control
   ansible.builtin.command: "systemctl --user --machine={{ claude_code_user }}@.host try-restart claude-remote-control.service" # noqa: command-instead-of-module
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ claude_code_uid }}"
   changed_when: true
   failed_when: false
