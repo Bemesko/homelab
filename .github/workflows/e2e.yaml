@@ -82,7 +82,8 @@ jobs:
           sudo k3s kubectl -n k8s-app-smoke get all -o wide || true
           sudo journalctl -u k3s --no-pager -n 200 || true
           # Claude Code (docs/adr/026): the user units, the home mount, the slice and the AppArmor profile
-          sudo env "XDG_RUNTIME_DIR=/run/user/$(id -u claude)" systemctl --user --machine=claude@.host status docker.service claude-remote-control.service --no-pager || true
+          export XDG_RUNTIME_DIR="/run/user/$(id -u claude)"
+          sudo --preserve-env=XDG_RUNTIME_DIR systemctl --user --machine=claude@.host status docker.service claude-remote-control.service --no-pager || true
           sudo journalctl --user-unit=docker.service --user-unit=claude-remote-control.service --no-pager -n 100 || true
           sudo journalctl _UID="$(id -u claude)" --no-pager -n 100 || true
           sudo systemctl status home-claude.mount --no-pager || true
