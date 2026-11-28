@@ -1,0 +1,103 @@
+# yamllint disable rule:line-length
+# promtool unit tests of the SLI queries (scripts/test-slos.sh): the cases the design relies on.
+rule_files:
+  - ../rules/photos.yaml
+  - ../rules/data-protection.yaml
+  - ../rules/observability.yaml
+evaluation_interval: 1m
+fuzzy_compare: true
+
+tests:
+  # Immich stops answering for an hour while the cluster is up: the short windows see it at once.
+  - name: app outage
+    interval: 1m
+    input_series:
+      - series: 'probe_checks_total{probe="immich"}'
+        values: "0+2x120"
+      - series: 'probe_failures_total{probe="immich"}'
+        values: "0x60 2+2x59"
+      - series: 'probe_checks_total{probe="nas-nfs"}'
+        values: "0+2x120"
+      - series: 'probe_failures_total{probe="nas-nfs"}'
+        values: "0x120"
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate1h{sloth_service="photos"}
+        eval_time: 60m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate1h{sloth_id="photos-availability", sloth_service="photos", sloth_slo="availability", sloth_window="1h", tier="journey"}'
+            value: 0
+      - expr: slo:sli_error:ratio_rate1h{sloth_service="photos"}
+        eval_time: 120m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate1h{sloth_id="photos-availability", sloth_service="photos", sloth_slo="availability", sloth_window="1h", tier="journey"}'
+            value: 1
+
+  # The laptop is off for 3h: nothing reaches Prometheus, then the counters arrive with the
+  # 360 failures accumulated on the control node. The long window pays for them; the 5m one,
+  # which only sees samples after the recovery, does not raise an alarm about the past.
+  - name: cluster unreachable
+    interval: 1m
+    input_series:
+      - series: 'probe_checks_total{probe="immich"}'
+        values: "0+2x60 _x179 480+2x30"
+      - series: 'probe_failures_total{probe="immich"}'
+        values: "0x60 _x179 360+0x30"
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_service="photos"}
+        eval_time: 250m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{sloth_id="photos-availability", sloth_service="photos", sloth_slo="availability", sloth_window="5m", tier="journey"}'
+            value: 0
+      - expr: slo:sli_error:ratio_rate6h{sloth_service="photos"}
+        eval_time: 250m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate6h{sloth_id="photos-availability", sloth_service="photos", sloth_slo="availability", sloth_window="6h", tier="journey"}'
+            value: 0.72
+
+  # The base backup turns 26h old at minute 1561: fine before, every minute bad after.
+  - name: stale base backup
+    interval: 1m
+    input_series:
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="immich"}'
+        values: "1x1700"
+      - series: 'cnpg_pg_stat_archiver_last_failed_time{namespace="immich"}'
+        values: "0x1700"
+      - series: 'cnpg_pg_stat_archiver_last_archived_time{namespace="immich"}'
+        values: "1x1700"
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate1h{sloth_service="data-protection"}
+        eval_time: 1500m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate1h{sloth_id="data-protection-backup-freshness", sloth_service="data-protection", sloth_slo="backup-freshness", sloth_window="1h", tier="journey"}'
+            value: 0
+      - expr: slo:sli_error:ratio_rate1h{sloth_service="data-protection"}
+        eval_time: 1680m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate1h{sloth_id="data-protection-backup-freshness", sloth_service="data-protection", sloth_slo="backup-freshness", sloth_window="1h", tier="journey"}'
+            value: 1
+
+  # Cluster metrics stop for 29 minutes after more than a day of history.
+  - name: metrics gap
+    interval: 1m
+    input_series:
+      - series: 'kube_node_info{node="notebook"}'
+        values: "1x1500 stale _x28 1x30"
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate1h{sloth_slo="metrics-freshness"}
+        eval_time: 1530m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate1h{sloth_id="observability-metrics-freshness", sloth_service="observability", sloth_slo="metrics-freshness", sloth_window="1h", tier="journey"}'
+            value: 0.48333333333333334
+
+  # A fresh install has no history: the missing past does not spend the budget.
+  - name: fresh install
+    interval: 1m
+    input_series:
+      - series: 'kube_node_info{node="notebook"}'
+        values: "_x60 1x60"
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate6h{sloth_slo="metrics-freshness"}
+        eval_time: 120m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate6h{sloth_id="observability-metrics-freshness", sloth_service="observability", sloth_slo="metrics-freshness", sloth_window="6h", tier="journey"}'
+            value: 0

@@ -52,5 +52,6 @@ Dashboards and alert rules come from community projects, **without** installing 
 - **Two dashboards of our own** (cluster and Immich), because none from the community used the `k8s_cluster` metrics or the current Immich ones.
 - **Alerts converted to Grafana**, not to Prometheus: a single path to email, with no Alertmanager. Each rule cites its origin (kubernetes-mixin, awesome-prometheus-alerts, CloudNativePG rules) and was rewritten for our names. The set is curated for a single node: HA, replicas, lag, PVC disk and backups were left out.
 - **New scrapes, all over OTLP.** The `otel-agent` now scrapes Loki, Tempo, Prometheus and CoreDNS (with a series allowlist and `cluster=homelab`) and sends the collectors' own telemetry. That leaves out, for now, Grafana and Tailscale: the proxies need a `ProxyClass` with metrics, which is left for a later step.
+- **Since [ADR 024](024-slo-based-alerting.md)** email is mostly SLO burn rate, and Prometheus evaluates the SLO recording rules.
 - **Routing by `severity`:** `critical` and `warning` arrive by email; `info` only shows in the UI.
 - **Verification.** `make test` checks the lock (`--check`) and the rules (`scripts/check-alert-rules.py`); the e2e checks that the Grafana sidecar loaded every file. `scripts/check-dashboard-metrics.py` runs by hand against the laptop's Prometheus and lists the missing metrics.

@@ -17,7 +17,7 @@ groups:
         for: 5m
         noDataState: OK
         execErrState: Error
-        labels: {severity: critical}
+        labels: {severity: info}
         annotations:
           summary: "Node {{ $labels.node }} is NotReady"
         data:
@@ -45,7 +45,7 @@ groups:
         for: 15m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.pod }} has been Pending/Unknown for 15 min"
         data:
@@ -73,7 +73,7 @@ groups:
         for: 15m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) has been waiting for 15 min: {{ $labels.reason }}"
         data:
@@ -101,7 +101,7 @@ groups:
         for: 15m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.deployment }}: {{ $values.A.Value }} replica(s) unavailable"
         data:
@@ -130,7 +130,7 @@ groups:
         for: 15m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.statefulset }}: {{ $values.A.Value }} replica(s) not ready"
         data:
@@ -159,7 +159,7 @@ groups:
         for: 15m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.daemonset }}: {{ $values.A.Value }} node(s) without a ready pod"
         data:
@@ -216,7 +216,7 @@ groups:
         for: 15m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.pod }} ({{ $labels.container }}) uses {{ humanizePercentage $values.A.Value }} of its limit"
         data:

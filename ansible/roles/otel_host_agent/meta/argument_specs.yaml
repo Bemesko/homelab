@@ -41,6 +41,44 @@ argument_specs:
         type: str
         choices: [emerg, alert, crit, err, warning, notice, info, debug]
         default: info
+      otel_host_agent_http_probes:
+        description: HTTP GET probes counted for the SLOs (ADR 024)
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description: value of the `probe` label the SLO specs select on
+            type: str
+            required: true
+          url:
+            type: str
+            required: true
+          status_class:
+            description: status class that counts as success (401 behind basic auth is 4xx)
+            type: str
+            choices: [2xx, 3xx, 4xx]
+            default: 2xx
+      otel_host_agent_tcp_probes:
+        description: TCP connect probes counted for the SLOs (ADR 024)
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description: value of the `probe` label the SLO specs select on
+            type: str
+            required: true
+          endpoint:
+            description: host:port
+            type: str
+            required: true
+      otel_host_agent_probe_interval:
+        type: str
+        default: 30s
+      otel_host_agent_probe_timeout:
+        type: str
+        default: 10s
       otel_host_agent_memory_limit_mib:
         type: int
         default: 200

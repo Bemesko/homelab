@@ -144,6 +144,7 @@
         "docker.io/grafana/tempo",
         "quay.io/kiwigrid/k8s-sidecar",
         "quay.io/prometheus/prometheus",
+        "prometheus/prometheus",
         "quay.io/prometheus-operator/prometheus-config-reloader",
         "registry.k8s.io/kube-state-metrics/kube-state-metrics"
       ],
@@ -202,6 +203,8 @@
         "yannh/kubeconform",
         "stackrox/kube-linter",
         "kubernetes-sigs/kustomize",
+        "slok/sloth",
+        "prometheus/prometheus",
         "open-telemetry/opentelemetry-collector-releases",
         "syncthing/syncthing",
         "tailscale/tailscale"
@@ -240,6 +243,11 @@
       "description": "The CI runs without Tailscale: neither the operator nor the control node's client is exercised",
       "matchDepNames": ["tailscale-operator", "tailscale/tailscale"],
       "groupName": "tailscale",
+      "automerge": false
+    },
+    {
+      "description": "A new Sloth changes the generated SLO rules: run scripts/generate-slos.sh in the same PR (the lint job fails until then)",
+      "matchDepNames": ["slok/sloth"],
       "automerge": false
     },
     {

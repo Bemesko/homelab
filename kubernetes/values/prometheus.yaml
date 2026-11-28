@@ -1,6 +1,8 @@
 # Values for the prometheus chart (prometheus-community), version in kubernetes/apps/values.yaml.
-# TSDB only: metrics arrive over OTLP from the otel-gateway (Prometheus does no scraping
-# at all) and the alert rules live in Grafana. See docs/adr/008.
+# Metrics arrive over OTLP from the otel-gateway (Prometheus does no scraping at all) and
+# the alert rules live in Grafana (docs/adr/008). The only rules evaluated here are the
+# recording rules of the SLOs, generated from kubernetes/workloads/observability/base/slos
+# (docs/adr/024).
 server:
   image:
     # renovate: image=quay.io/prometheus/prometheus
@@ -37,6 +39,13 @@ server:
   # Laptop disk: whichever comes first (time or size) deletes old blocks.
   retention: 30d
   retentionSize: 6GB
+  # ConfigMap created by the observability Application.
+  extraConfigmapMounts:
+    - name: slo-rules
+      mountPath: /etc/slo-rules
+      subPath: ""
+      configMap: prometheus-slo-rules
+      readOnly: true
   persistentVolume:
     enabled: true
     size: 8Gi
@@ -64,6 +73,20 @@ configmapReload:
       readOnlyRootFilesystem: true
       capabilities:
         drop: [ALL]
+    # Reload when the SLO rules change, not only the chart's own ConfigMap.
+    extraVolumeDirs:
+      - /etc/slo-rules
+    extraVolumeMounts:
+      - name: server-slo-rules
+        mountPath: /etc/slo-rules
+        readOnly: true
+
+serverFiles:
+  prometheus.yml:
+    rule_files:
+      - /etc/config/recording_rules.yml
+      - /etc/config/alerting_rules.yml
+      - /etc/slo-rules/*.yaml
 
 # No scraping: everything comes in over OTLP through the collector (including the apps' /metrics).
 scrapeConfigs:

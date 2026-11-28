@@ -1,0 +1,21 @@
+# Journey: open and edit notes (docs/adr/024). Both Obsidian instances count.
+# The vaults live on the NAS, so its NFS port counts too.
+version: "prometheus/v1"
+service: "notes"
+labels:
+  tier: "journey"
+slos:
+  - name: "availability"
+    objective: 99
+    description: "Both Obsidian instances answer and the NAS that holds the vaults accepts NFS connections"
+    sli:
+      raw:
+        error_ratio_query: |
+          max(
+            sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|nas-nfs"}[{{.window}}]))
+            /
+            sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|nas-nfs"}[{{.window}}]))
+          )
+    alerting:
+      page_alert: {disable: true}
+      ticket_alert: {disable: true}

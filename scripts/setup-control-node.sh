@@ -7,7 +7,7 @@
 #
 # Runtime = what `make plan/apply/kubeconfig` needs: ansible-core, sops, age, helm, kubectl, tofu
 # (`make tofu-plan/tofu-apply`) and the collections. Dev/test tools (pre-commit, ansible-lint, kubeconform, kube-linter, kustomize,
-# helm-unittest) stay on x86_64 and in the CI.
+# sloth, promtool, helm-unittest) stay on x86_64 and in the CI.
 # SETUP_SKIP_APT=1 skips the apt step (the Ansible role control_node_toolchain installs the packages).
 set -euo pipefail
 
@@ -60,6 +60,14 @@ readonly KUBE_LINTER_SHA256="1a6d8419b11971372971fdbc22682b684ebfb7cf1c39591662d
 # renovate: datasource=github-releases depName=kubernetes-sigs/kustomize extractVersion=^kustomize/(?<version>.+)$
 readonly KUSTOMIZE_VERSION="v5.8.3"
 readonly KUSTOMIZE_SHA256="cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61"
+# SLO recording rules (scripts/generate-slos.sh) and their tests (scripts/test-slos.sh), ADR 024.
+# renovate: datasource=github-releases depName=slok/sloth
+readonly SLOTH_VERSION="v0.16.0"
+readonly SLOTH_SHA256="1cecaa50853abbb3669a928612b523df8174d258ea6f2a3c8f048e5fc5af90b2"
+# promtool only; the server image is pinned in kubernetes/values/prometheus.yaml.
+# renovate: datasource=github-releases depName=prometheus/prometheus
+readonly PROMTOOL_VERSION="v3.16.0"
+readonly PROMTOOL_SHA256="68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34"
 # renovate: datasource=github-releases depName=helm-unittest/helm-unittest
 readonly HELM_UNITTEST_VERSION="v1.2.1"
 # ---------------------------------------------------------------------------------------------
@@ -211,6 +219,12 @@ main() {
     install_bin kustomize "${KUSTOMIZE_VERSION}" \
       "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" \
       "${KUSTOMIZE_SHA256}" kustomize
+    install_bin sloth "${SLOTH_VERSION}" \
+      "https://github.com/slok/sloth/releases/download/${SLOTH_VERSION}/sloth-linux-amd64" \
+      "${SLOTH_SHA256}"
+    install_bin promtool "${PROMTOOL_VERSION}" \
+      "https://github.com/prometheus/prometheus/releases/download/${PROMTOOL_VERSION}/prometheus-${PROMTOOL_VERSION#v}.linux-amd64.tar.gz" \
+      "${PROMTOOL_SHA256}" "prometheus-${PROMTOOL_VERSION#v}.linux-amd64/promtool"
 
     if ! helm plugin list 2>/dev/null | grep -q "^unittest[[:space:]]\+${HELM_UNITTEST_VERSION#v}"; then
       log "helm-unittest ${HELM_UNITTEST_VERSION}"

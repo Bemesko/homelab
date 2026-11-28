@@ -77,7 +77,7 @@ groups:
         for: 10m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "Target {{ $labels.job }} ({{ $labels.instance }}) does not answer the otel-agent scrape"
         data:
@@ -105,7 +105,7 @@ groups:
         for: 15m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.job }}: exporter {{ $labels.exporter }} is failing"
         data:
@@ -137,7 +137,7 @@ groups:
         for: 5m
         noDataState: OK
         execErrState: Error
-        labels: {severity: critical}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.job }}: the queue of exporter {{ $labels.exporter }} is dropping data"
         data:
@@ -169,7 +169,7 @@ groups:
         for: 10m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.job }}: the queue of exporter {{ $labels.exporter }} is at {{ humanizePercentage $values.A.Value }}"
         data:
@@ -197,7 +197,7 @@ groups:
         for: 15m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.job }}: receiver {{ $labels.receiver }} refuses data (memory_limiter?)"
         data:
@@ -229,7 +229,7 @@ groups:
         for: 0s
         noDataState: OK
         execErrState: Error
-        labels: {severity: critical}
+        labels: {severity: warning}
         annotations:
           summary: "Prometheus logged {{ $values.A.Value }} compaction, WAL or truncation failure(s) in the last hour"
         data:
@@ -260,7 +260,7 @@ groups:
         for: 15m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ humanizePercentage $values.A.Value }} of the Loki requests return 5xx"
         data:
@@ -289,7 +289,7 @@ groups:
         for: 0s
         noDataState: OK
         execErrState: Error
-        labels: {severity: critical}
+        labels: {severity: warning}
         annotations:
           summary: "Loki logged {{ $values.A.Value }} panic(s) in the last 10 min"
         data:
@@ -317,7 +317,7 @@ groups:
         for: 1h
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "Tempo failed compaction {{ $values.A.Value }}x in the last hour"
         data:

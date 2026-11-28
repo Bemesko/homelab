@@ -116,6 +116,14 @@ configMapGenerator:
         grafana_dashboard: "1"
       annotations:
         grafana_folder: Observability
+  - name: grafana-dashboard-slos
+    files:
+      - Observability/slos.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      annotations:
+        grafana_folder: Observability
   - name: grafana-dashboard-tempo-operational
     files:
       - Observability/tempo-operational.json

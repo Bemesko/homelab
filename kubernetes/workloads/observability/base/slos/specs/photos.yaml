@@ -1,0 +1,20 @@
+# Journey: view and upload photos (docs/adr/024). The photos live on the NAS, so its NFS port counts too.
+version: "prometheus/v1"
+service: "photos"
+labels:
+  tier: "journey"
+slos:
+  - name: "availability"
+    objective: 99
+    description: "Immich answers and the NAS that holds the photos accepts NFS connections"
+    sli:
+      raw:
+        error_ratio_query: |
+          max(
+            sum by (probe) (increase(probe_failures_total{probe=~"immich|nas-nfs"}[{{.window}}]))
+            /
+            sum by (probe) (increase(probe_checks_total{probe=~"immich|nas-nfs"}[{{.window}}]))
+          )
+    alerting:
+      page_alert: {disable: true}
+      ticket_alert: {disable: true}

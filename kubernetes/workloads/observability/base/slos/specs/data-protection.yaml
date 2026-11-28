@@ -1,0 +1,27 @@
+# Journey: the data is protected (docs/adr/024). A minute is bad while any backup is overdue or
+# failing: CNPG base backup older than 26h, WAL archiving failing, or the off-site restic CronJob
+# without a success in 26h. The NAS Rsync tasks only reach Loki and stay cause alerts.
+version: "prometheus/v1"
+service: "data-protection"
+labels:
+  tier: "journey"
+slos:
+  - name: "backup-freshness"
+    objective: 99.5
+    description: "Every backup that runs from the cluster is recent and the WAL archiving works"
+    sli:
+      raw:
+        # `and on()`: minutes without any CNPG metric are skipped, not counted as protected.
+        error_ratio_query: |
+          avg_over_time((
+            clamp_max(
+              (count(time() - (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0) > 93600) or vector(0))
+              + (count(cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time > 0) or vector(0))
+              + (count(time() - kube_cronjob_status_last_successful_time{namespace="backup"} > 93600) or vector(0)),
+              1
+            )
+            and on() count(cnpg_pg_stat_archiver_last_archived_time)
+          )[{{.window}}:1m])
+    alerting:
+      page_alert: {disable: true}
+      ticket_alert: {disable: true}

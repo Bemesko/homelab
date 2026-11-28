@@ -1,5 +1,6 @@
 # {{ ansible_managed }}
 # journald logs and host metrics -> cluster OTLP gateway (over the tailnet).
+{% set probing = (otel_host_agent_http_probes + otel_host_agent_tcp_probes) | length > 0 %}
 receivers:
   journald:
     priority: {{ otel_host_agent_journald_priority }}
@@ -32,8 +33,83 @@ receivers:
       grpc:
         endpoint: {{ otel_host_agent_otlp_receiver_endpoint }}
 {% endif %}
+{% if otel_host_agent_http_probes | length > 0 %}
+  http_check:
+    collection_interval: {{ otel_host_agent_probe_interval }}
+    targets:
+{% for probe in otel_host_agent_http_probes %}
+      - endpoint: {{ probe.url | to_json }}
+        method: GET
+        timeout: {{ otel_host_agent_probe_timeout }}
+{% endfor %}
+{% endif %}
+{% if otel_host_agent_tcp_probes | length > 0 %}
+  tcp_check:
+    collection_interval: {{ otel_host_agent_probe_interval }}
+    targets:
+{% for probe in otel_host_agent_tcp_probes %}
+      - endpoint: {{ probe.endpoint | to_json }}
+        dialer:
+          timeout: {{ otel_host_agent_probe_timeout }}
+{% endfor %}
+{% endif %}
+{% if probing %}
+
+connectors:
+  # One check and zero or one failure per probe run, summed into the counters the SLOs read.
+  # Both are emitted on every run, so the series never go quiet.
+  sum/probes:
+    datapoints:
+      probe.checks:
+        source_attribute: probe.check
+        conditions:
+          - datapoint.attributes["probe"] != nil
+        attributes:
+          - key: probe
+      probe.failures:
+        source_attribute: probe.failure
+        conditions:
+          - datapoint.attributes["probe"] != nil
+        attributes:
+          - key: probe
+{% endif %}
 
 processors:
+{% if probing %}
+  # Marks exactly one data point per probe run with the probe name. http_check emits one point
+  # per status class, valued 1 for the class of the answer: the expected class is the one marked.
+  # No answer (timeout, refused, DNS) leaves every class at 0, which is a failure.
+  transform/probes:
+    error_mode: propagate
+    metric_statements:
+{% for probe in otel_host_agent_http_probes %}
+      - context: datapoint
+        conditions:
+          - >-
+            metric.name == "httpcheck.status"
+            and datapoint.attributes["http.url"] == {{ probe.url | to_json }}
+            and datapoint.attributes["http.status_class"] == "{{ probe.status_class | default('2xx') }}"
+        statements:
+          - set(datapoint.attributes["probe"], {{ probe.name | to_json }})
+          - set(datapoint.attributes["probe.check"], 1)
+          - set(datapoint.attributes["probe.failure"], 1 - datapoint.value_int)
+{% endfor %}
+{% for probe in otel_host_agent_tcp_probes %}
+      - context: datapoint
+        conditions:
+          - >-
+            metric.name == "tcpcheck.status"
+            and datapoint.attributes["tcpcheck.endpoint"] == {{ probe.endpoint | to_json }}
+        statements:
+          - set(datapoint.attributes["probe"], {{ probe.name | to_json }})
+          - set(datapoint.attributes["probe.check"], 1)
+          - set(datapoint.attributes["probe.failure"], 1 - datapoint.value_int)
+{% endfor %}
+  # Counters, so that what failed while the cluster was unreachable arrives once it is back.
+  # max_stale: the default (5m) would restart them on any longer gap.
+  delta_to_cumulative/probes:
+    max_stale: 8760h
+{% endif %}
   memory_limiter:
     check_interval: 5s
     limit_mib: {{ otel_host_agent_memory_limit_mib }}
@@ -72,6 +148,23 @@ service:
       receivers: [hostmetrics]
       processors: [memory_limiter, resourcedetection, resource, batch]
       exporters: [otlp]
+{% if probing %}
+    metrics/probes:
+      receivers:
+{% if otel_host_agent_http_probes | length > 0 %}
+        - http_check
+{% endif %}
+{% if otel_host_agent_tcp_probes | length > 0 %}
+        - tcp_check
+{% endif %}
+      processors: [memory_limiter, transform/probes]
+      exporters: [sum/probes]
+    # Same job (service.name) and host.name as the host metrics.
+    metrics/probe_counters:
+      receivers: [sum/probes]
+      processors: [memory_limiter, delta_to_cumulative/probes, resourcedetection, resource, batch]
+      exporters: [otlp]
+{% endif %}
 {% if otel_host_agent_otlp_receiver_enabled | bool %}
     # Traces keep the service.name of their producer (the `resource` processor would overwrite it).
     traces:

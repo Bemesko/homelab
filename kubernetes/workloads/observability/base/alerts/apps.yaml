@@ -17,7 +17,7 @@ groups:
         for: 30m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "Application {{ $labels.name }} has been {{ $labels.sync_status }} for 30 min"
         data:
@@ -45,7 +45,7 @@ groups:
         for: 5m
         noDataState: OK
         execErrState: Error
-        labels: {severity: critical}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.pod }}: Postgres does not answer the CNPG exporter"
         data:
@@ -73,7 +73,7 @@ groups:
         for: 10m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.datname }}: XID age at {{ $values.A.Value }} (wraparound is near)"
         data:
@@ -101,7 +101,7 @@ groups:
         for: 10m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.datname }}: {{ $values.A.Value }} deadlocks in 10 min"
         data:

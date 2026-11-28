@@ -51,7 +51,7 @@ groups:
         for: 1h
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: >-
             Replica at {{ humanizePercentage $values.A.Value }}: time to buy the larger backup disk
@@ -144,7 +144,7 @@ groups:
         for: 1h
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "Primary at {{ humanizePercentage $values.A.Value }}: time to buy the HDD and the UltraBay caddy"
         data:
@@ -270,7 +270,7 @@ groups:
         for: 0s
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: >-
             {{ $values.A.Value }} USB errors (error -71) on the NAS in the last 10 min: replace the cable or the
@@ -517,7 +517,7 @@ groups:
         for: 30m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning}
+        labels: {severity: info}
         annotations:
           summary: "{{ $labels.model_name }} ({{ $labels.serial_number }}): {{ $values.A.Value }} °C for 30 min"
         data:
