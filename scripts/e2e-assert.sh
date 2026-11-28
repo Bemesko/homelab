@@ -101,20 +101,22 @@ must_fail "the claude user lists the home of the connection user" claude_as ls "
 }
 
 echo "==> Claude Code: cluster permissions"
-can_i() { claude_kubectl auth can-i "$@" 2>/dev/null; }
+can_i() { claude_kubectl auth can-i "$@" 2>&1 | grep -v "^Warning:"; }
 for denied in "get secrets -A" "create pods/exec -n hello-world" "get nodes/proxy" "patch deployments -n hello-world" \
   "create pods -n hello-world" "delete deployments -n hello-world" "patch applications.argoproj.io -n argocd --subresource=status"; do
   # shellcheck disable=SC2086 # the words are the arguments of can-i
-  [[ "$(can_i ${denied} || true)" == "no" ]] || {
-    echo "ERROR: the claude user can: ${denied}" >&2
+  answer="$(can_i ${denied} || true)"
+  [[ "${answer}" == "no" ]] || {
+    echo "ERROR: the claude user can: ${denied} (answer: '${answer}')" >&2
     exit 1
   }
 done
 for allowed in "get pods -A" "get nodes" "get applications.argoproj.io -n argocd" "delete pods -n hello-world" \
   "patch applications.argoproj.io -n argocd"; do
   # shellcheck disable=SC2086
-  [[ "$(can_i ${allowed} || true)" == "yes" ]] || {
-    echo "ERROR: the claude user cannot: ${allowed}" >&2
+  answer="$(can_i ${allowed} || true)"
+  [[ "${answer}" == "yes" ]] || {
+    echo "ERROR: the claude user cannot: ${allowed} (answer: '${answer}')" >&2
     exit 1
   }
 done
