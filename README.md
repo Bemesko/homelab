@@ -353,6 +353,18 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
   sops edit kubernetes/workloads/observability/overlays/tailscale/grafana-smtp.sops.yaml
   ```
   Push. Then, under *Alerting → Contact points → email*, use *Test* to confirm. The rules live in `kubernetes/workloads/observability/base/alerts/`.
+- **Dead-man's switch ([ADR 023](docs/adr/023-dead-mans-switch.md)):** Grafana pings an external service every 5 minutes, and the service emails when the pings stop. To turn it on:
+  1. In [Healthchecks.io](https://healthchecks.io), create a check with a period of 5 minutes and a grace time of 10 minutes, with your email as its notification. Copy its ping URL.
+  2. On the control node, in a branch, put the URL in `HEARTBEAT_URL` and open a PR. Never leave the value empty (`grafana://noop` turns the switch off): Grafana would not start.
+     ```bash
+     sops edit kubernetes/workloads/observability/overlays/tailscale/grafana-heartbeat.sops.yaml
+     ```
+  3. After ArgoCD syncs the merge, restart Grafana so it reads the new value. The check turns green within a few minutes.
+     ```bash
+     kubectl -n observability rollout restart deployment grafana
+     ```
+
+  **When the email arrives**, the cluster can no longer warn you: check that the house has power and internet, then that the laptop answers on the LAN, then Grafana and Prometheus (`kubectl -n observability get pods`). The alert *Heartbeat (always firing)* is expected to be firing.
 - **Laptop (journald and host metrics):** the `otel_host_agent` role installs `otelcol-contrib` as a service. Enable it in `local.yaml`, as a host var, with `otel_host_agent_enabled: true` and `otel_host_agent_endpoint: otel:4317`, and run `make apply`.
 - **NAS (through the OMV UI, once):**
   1. Install omv-extras and the `openmediavault-compose` plugin. Under *Services → Compose → Settings*, point *Compose Files* and the *Docker storage* to folders on the SSD, **not** on the system USB stick.
