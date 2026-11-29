@@ -181,6 +181,8 @@ Claude Code runs on the cluster laptop in Remote Control mode, as a service of a
 4. One fine-grained GitHub token per owner (`Bemesko` and `bernats-homelab`) with only Contents, Pull requests and Issues. Configure `gh` and git, clone the repositories into `~/workspace`; in the homelab clone run `SETUP_SKIP_APT=1 ./scripts/setup-control-node.sh --full`.
 5. When the `homelab` environment shows on claude.ai, close any `claude remote-control` you started by hand.
 
+Containers resolve names through `claude_code_docker_dns` (MagicDNS and Cloudflare with the tailnet, Cloudflare only without it: public lookups from containers go to Cloudflare); `100.100.100.100` needs the tailnet range in `claude_code_allowed_addresses`. Published ports (`-p`) listen on loopback only, on every network Docker creates; Docker networks that existed before this setting must be recreated, and an explicit `-p 0.0.0.0:...` still exposes the port. Any process of the `claude` user that listens on all interfaces is reachable from the allowed ranges and from public IPv6.
+
 Never execute anything from `/srv/claude-shared` (the folder the two users share): the other user can put anything there. Read the diff since the last apply before every `make apply`.
 
 **Turning it off:** `sudo systemctl --user -M claude@ disable --now claude-remote-control` and revoke the tokens. `claude_code_enabled: false` neither uninstalls nor stops anything; the full removal is in the ADR.

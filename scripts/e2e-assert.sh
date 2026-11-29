@@ -222,6 +222,81 @@ if dock run --rm --network host busybox:stable wget -q -T 10 -O /dev/null http:/
 else
   echo "RESULT: --network host does NOT reach a published port on 127.0.0.1"
 fi
+# DNS: the containers use the servers of daemon.json, not the host's upstream resolver (a private LAN address
+# that the filter denies), and they resolve names with a musl and a glibc image, on the default bridge, on a
+# user-defined network and during a build.
+configured_dns="$(sudo jq -r '.dns[]' /home/claude/.config/docker/daemon.json)"
+host_upstream="$(sed -nE 's/^nameserver[[:space:]]+([^[:space:]]+).*/\1/p' /run/systemd/resolve/resolv.conf 2>/dev/null || true)"
+[[ -n "${configured_dns}" ]] || {
+  echo "ERROR: daemon.json has no dns servers" >&2
+  exit 1
+}
+for network in bridge e2e-net; do
+  resolv="$(dock run --rm --network "${network}" busybox:stable cat /etc/resolv.conf)"
+  for server in ${configured_dns}; do
+    if grep -qwF "${server}" <<<"${resolv}"; then
+      echo "OK: ${network}: the container uses the configured DNS server ${server}"
+    else
+      echo "FAILED: ${network}: the configured DNS server ${server} is not in the container's resolv.conf:" >&2
+      echo "${resolv}" >&2
+      net_failures=$((net_failures + 1))
+    fi
+  done
+  for upstream in ${host_upstream}; do
+    if ! grep -qxF "${upstream}" <<<"${configured_dns}" && grep -qwF "${upstream}" <<<"${resolv}"; then
+      echo "FAILED: ${network}: the container uses the host's upstream resolver ${upstream}" >&2
+      net_failures=$((net_failures + 1))
+    fi
+  done
+  net_check "${network}: a musl image resolves a public name" dock run --rm --network "${network}" alpine:3 nslookup github.com
+  net_check "${network}: a glibc image resolves a public name" \
+    dock run --rm --network "${network}" debian:stable-slim getent hosts github.com
+done
+build_dir="$(mktemp -d)"
+chmod 0755 "${build_dir}"
+printf 'FROM debian:stable-slim\nRUN getent hosts github.com\n' >"${build_dir}/Dockerfile"
+chmod 0644 "${build_dir}/Dockerfile"
+net_check "a name resolves during docker build" dock build --no-cache -t e2e-dns "${build_dir}"
+
+# Published ports listen on loopback only: on the default bridge, on a created network and in a compose
+# project (a user-defined network too). No 0.0.0.0, no [::]: such a listener answers on the tailnet address and,
+# through the filter's public IPv6 range, from the internet.
+compose_dir="$(mktemp -d)"
+chmod 0755 "${compose_dir}"
+cat >"${compose_dir}/compose.yaml" <<'YAML'
+services:
+  web:
+    image: busybox:stable
+    command: httpd -f -p 8080 -h /
+    ports:
+      - "18083:8080"
+YAML
+chmod 0644 "${compose_dir}/compose.yaml"
+dock run -d --name e2e-port-default -p 18081:8080 busybox:stable httpd -f -p 8080 -h / >/dev/null
+dock run -d --name e2e-port-net --network e2e-net -p 18082:8080 busybox:stable httpd -f -p 8080 -h / >/dev/null
+dock compose -f "${compose_dir}/compose.yaml" -p e2eports up -d >/dev/null 2>&1 ||
+  dock compose -f "${compose_dir}/compose.yaml" -p e2eports up -d
+sleep 3
+for entry in "18081 default bridge" "18082 created network" "18083 compose project"; do
+  port="${entry%% *}"
+  what="${entry#* }"
+  listeners="$(ss -Hltn "sport = :${port}" | awk '{print $4}')"
+  if [[ -z "${listeners}" ]]; then
+    echo "FAILED: nothing listens on the port published on the ${what} (${port})" >&2
+    net_failures=$((net_failures + 1))
+  elif grep -vE '^(127\.0\.0\.1|\[::1\]):' <<<"${listeners}" >/dev/null; then
+    echo "FAILED: the port published on the ${what} listens beyond the loopback:" >&2
+    echo "${listeners}" >&2
+    net_failures=$((net_failures + 1))
+  else
+    echo "OK: the port published on the ${what} listens on the loopback only ($(tr '\n' ' ' <<<"${listeners}"))"
+  fi
+done
+net_check "the port published on a created network answers on 127.0.0.1" \
+  in_claude_slice curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:18082/etc/hostname
+dock compose -f "${compose_dir}/compose.yaml" -p e2eports down >/dev/null 2>&1 || true
+dock rm -f e2e-port-default e2e-port-net >/dev/null 2>&1 || true
+
 dock rm -f e2e-srv e2e-pub >/dev/null 2>&1 || true
 dock network rm e2e-net >/dev/null 2>&1 || true
 [[ "${net_failures}" -eq 0 ]] || {
