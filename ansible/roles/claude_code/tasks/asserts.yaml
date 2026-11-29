@@ -26,10 +26,13 @@
   ansible.builtin.assert:
     that:
       - (claude_code_denied_addresses | length > 0) or not (tailscale_enabled | bool)
-      - claude_code_denied_addresses | select('match', '^[0-9a-fA-F:.]+(/[0-9]+)?$') | list | length == claude_code_denied_addresses | length
+      - >-
+        (claude_code_denied_addresses + claude_code_allowed_addresses) | reject('match', '^[0-9a-fA-F:.]+(/[0-9]+)?$') | list
+        | length == 0
     fail_msg: >-
       claude_code_denied_addresses must list the addresses (tailnet and LAN) of the control node and
-      the NAS in the inventory, as plain IPs or CIDRs. Without it the user could reach them.
+      the NAS in the inventory, as plain IPs or CIDRs, and the allowed ones must be plain IPs or CIDRs too.
+      Without the first, allowing a whole range (the tailnet's) would open them to the user.
     quiet: true
 
 - name: Remember the UID of the claude user, empty while it does not exist

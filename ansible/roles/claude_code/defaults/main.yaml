@@ -23,13 +23,18 @@ claude_code_memory_high: 5G
 claude_code_memory_max: 6G
 claude_code_memory_swap_max: 2G
 claude_code_cpu_weight: 50
-# Always denied to the slice: the k3s pod and service networks and the link-local range.
+# The user slice is default-deny (IPAddressDeny=any). It may reach the loopback, the public internet
+# (not a list: systemd filters by address, and GitHub, Anthropic, npm and the registries sit behind
+# changing CDN addresses) and what is listed here on purpose, for instance the tailnet apps. Address
+# ranges are plain IPs or CIDRs. Keep it short: a private range listed here is reachable.
+claude_code_allowed_addresses: []
+# Carved out of everything above, always: the k3s pod and service networks and the link-local range.
 claude_code_denied_networks:
   - 10.42.0.0/16
   - 10.43.0.0/16
   - fe80::/10
-# From the inventory: the control node, the NAS and the home network (tailnet and LAN addresses).
-# Everything else, tailnet apps included, stays reachable.
+# Also carved out, from the inventory: the control node and the NAS (tailnet and LAN addresses), so that
+# allowing a whole range, such as the tailnet's, never opens them.
 claude_code_denied_addresses: []
 # Registry mirrors of the rootless Docker daemon (CI only)
 claude_code_registry_mirrors: []

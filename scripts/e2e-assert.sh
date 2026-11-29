@@ -171,6 +171,18 @@ curl -fsS --max-time 10 "http://${pod_ip}:8080/" >/dev/null
 curl -fsS --max-time 10 "http://${cluster_ip}:80/" >/dev/null
 must_fail "the pod IP is reachable from the user slice" in_claude_slice curl -fsS --max-time 10 "http://${pod_ip}:8080/"
 must_fail "the ClusterIP is reachable from the user slice" in_claude_slice curl -fsS --max-time 10 "http://${cluster_ip}:80/"
+# Default deny: an address nobody listed is unreachable too. The runner's own private address is one (the
+# slice may only reach loopback, the public internet and what the inventory lists; CI lists nothing).
+host_ip="$(ip -4 route get 1.1.1.1 | sed -nE 's/.* src ([0-9.]+).*/\1/p')"
+[[ -n "${host_ip}" ]] || {
+  echo "ERROR: no host address found" >&2
+  exit 1
+}
+curl -ksS --max-time 10 -o /dev/null "https://${host_ip}:6443/healthz"
+must_fail "an unlisted private address (${host_ip}) is reachable from the user slice" \
+  in_claude_slice curl -ksS --max-time 10 -o /dev/null "https://${host_ip}:6443/healthz"
+# ... while the public internet (DNS through the loopback stub included) is open.
+in_claude_slice curl -fsS --max-time 20 -o /dev/null https://github.com
 # The API server on the loopback is what the kubeconfig uses: it stays reachable.
 in_claude_slice curl -ksS --max-time 10 -o /dev/null https://127.0.0.1:6443/healthz
 must_fail "the pod IP is reachable from a container of the claude user" \

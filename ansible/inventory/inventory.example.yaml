@@ -33,7 +33,12 @@ all:
           wol_sender_address: <lan-ip>
           # Claude Code in Remote Control mode as a service of the dedicated `claude` user (ADR 026).
           claude_code_enabled: true
-          # Never reachable from that user's processes: the control node and the NAS, tailnet and LAN
+          # The user's processes can reach the loopback, the public internet and what is listed here;
+          # every other network is denied by default. Typically the tailnet ranges (the apps are on it).
+          claude_code_allowed_addresses:
+            - 100.64.0.0/10
+            - fd7a:115c:a1e0::/48
+          # Carved out of the allowed ranges, always: the control node and the NAS, tailnet and LAN
           # addresses (IPs or CIDRs). Required while tailscale_enabled is true.
           claude_code_denied_addresses:
             - <control-node-tailnet-ip>

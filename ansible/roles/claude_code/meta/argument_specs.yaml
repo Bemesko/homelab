@@ -80,13 +80,21 @@ argument_specs:
       claude_code_cpu_weight:
         type: int
         default: 50
+      claude_code_allowed_addresses:
+        description: >-
+          Private destinations the user slice may reach besides loopback and the public internet
+          (everything else is denied): for instance the tailnet ranges or the addresses of the tailnet apps.
+        type: list
+        elements: str
+        default: []
       claude_code_denied_networks:
+        description: Carved out of every allowed range, always.
         type: list
         elements: str
         default: [10.42.0.0/16, 10.43.0.0/16, "fe80::/10"]
       claude_code_denied_addresses:
         description: >-
-          Addresses the user slice may not reach (control node, NAS: tailnet and LAN).
+          Carved out of every allowed range too: the control node and the NAS (tailnet and LAN addresses).
           Must not be empty when tailscale_enabled is true.
         type: list
         elements: str
