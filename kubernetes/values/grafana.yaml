@@ -36,6 +36,14 @@ grafana.ini:
     wal: true
   users:
     allow_sign_up: false
+  # Alert states also go to Prometheus as GRAFANA_ALERTS, which the wallboard dashboard reads for
+  # its status and alert counts. The state history of the UI stays in the annotations.
+  unified_alerting.state_history:
+    enabled: true
+    backend: multiple
+    primary: annotations
+    secondaries: prometheus
+    prometheus_target_datasource_uid: prometheus
 
 sidecar:
   image:
@@ -64,6 +72,8 @@ datasources:
         isDefault: true
         jsonData:
           httpMethod: POST
+          # Without it Grafana assumes Mimir and writes GRAFANA_ALERTS to a path that answers 404.
+          prometheusType: Prometheus
           # Collection every 30-60 s: without this $__rate_interval leaves rate() empty.
           timeInterval: 60s
           exemplarTraceIdDestinations:

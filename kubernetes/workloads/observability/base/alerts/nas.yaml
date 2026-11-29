@@ -449,6 +449,8 @@ groups:
                 - evaluator: {type: gt, params: [0]}
 
       # CRC goes up because of a problem in the path (SATA connector, cable, USB bridge), not the media.
+      # Small rises are noise: on the primary SSD the raw value also goes DOWN, and it rose by up
+      # to ~16 at once (dashboard, data from 2026-11-09 to 2026-11-29). Only more than 50 in 24h alerts.
       - uid: nas-smart-crc-growing
         title: CRC errors increasing on a NAS disk
         condition: B
@@ -479,7 +481,7 @@ groups:
               type: threshold
               expression: A
               conditions:
-                - evaluator: {type: gt, params: [0]}
+                - evaluator: {type: gt, params: [50]}
 
       # Normalized remaining life (100 = new). 20% = 80% wear: time to replace it.
       - uid: nas-ssd-wear

@@ -403,6 +403,15 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
 - **Retention:** metrics for 30 days (or 6 GB), logs for 14 days and traces for 7 days, all on the laptop disk.
 - **Instrumenting an app:** send OTLP to `otel-agent.observability.svc:4317` (gRPC) or `:4318` (HTTP).
 
+### Wallboard (always-on screen)
+
+*Overview → Homelab wallboard* is a single pane of glass for a 1920x1080 screen: overall status, journeys and error budgets, firing alerts, hosts, cluster, backups, and aggregated logs and traces. It lives in `kubernetes/workloads/observability/base/dashboards/Overview/wallboard.json`.
+
+- **Open it:** on a device on the tailnet, with the browser in full screen, `https://grafana.<your-tailnet>/d/homelab-wallboard?kiosk&refresh=1m`. Anonymous access is off: log in once with a user that only has the Viewer role (create it in *Administration → Users*), not with the admin. Grafana ends sessions after a while, so expect to log in again from time to time.
+- **Reading it:** colour appears only on problems. *Data missing* means the metrics, the SLOs or the alert states are not arriving, so do not trust the rest of the screen.
+- **Alert states:** the status and the counts read `GRAFANA_ALERTS`, which Grafana writes to Prometheus (`unified_alerting.state_history` in `kubernetes/values/grafana.yaml`). The always-firing heartbeat rule doubles as the sign that this works.
+- **Limit:** Grafana runs on the laptop, so the screen cannot report that the laptop is down. That is the dead-man's switch above.
+
 ## App secrets (KSOPS)
 
 1. Create the Secret in plain text next to the app, for example `kubernetes/workloads/<app>/base/<name>.sops.yaml`, and encrypt it **in place**:
