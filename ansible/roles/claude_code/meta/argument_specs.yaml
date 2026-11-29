@@ -117,6 +117,12 @@ argument_specs:
         description: Prefix length of each user-defined network.
         type: int
         default: 24
+      claude_code_docker_dns:
+        description: >-
+          DNS servers of the containers (daemon.json `dns`). Default: MagicDNS then Cloudflare with the
+          tailnet, Cloudflare only without it. Every server must be reachable under the slice filter.
+        type: list
+        elements: str
       claude_code_registry_mirrors:
         type: list
         elements: str
