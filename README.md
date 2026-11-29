@@ -185,6 +185,8 @@ Containers resolve names through `claude_code_docker_dns` (MagicDNS and Cloudfla
 
 Never execute anything from `/srv/claude-shared` (the folder the two users share): the other user can put anything there. Read the diff since the last apply before every `make apply`.
 
+**Status and errors:** `sudo systemctl --user -M claude@ status claude-remote-control` for the unit, and `sudo journalctl _SYSTEMD_USER_UNIT=claude-remote-control.service -e` for the log. The log holds only the timestamped events and errors (the status screen redraws, which come in bursts of about 6 lines a second, are filtered out: [ADR 026](docs/adr/026-claude-code-remote-control.md#the-journal-of-remote-control)), so a silent log is normal when idle. If the unit is active but the `homelab` environment does not show up on claude.ai, stop the service and run `claude remote-control` by hand to see the screen.
+
 **Turning it off:** `sudo systemctl --user -M claude@ disable --now claude-remote-control` and revoke the tokens. `claude_code_enabled: false` neither uninstalls nor stops anything; the full removal is in the ADR.
 
 ## Immich (photos from the NAS)
