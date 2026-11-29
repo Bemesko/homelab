@@ -176,27 +176,35 @@ dock() { in_claude_slice /opt/docker/current/docker "$@"; }
 dock rm -f e2e-srv e2e-pub >/dev/null 2>&1 || true
 dock network rm e2e-net >/dev/null 2>&1 || true
 dock network create e2e-net >/dev/null
-wait_http() { # wait_http <description> <command...>: the server of a container takes a moment
-  local what="$1" _
+# net_check <description> <command...>: retries for a few seconds (a container's server takes a moment), shows
+# the last output when it never works, and lets the remaining checks run: the failures are counted at the end.
+net_failures=0
+net_check() {
+  local what="$1" out="" _
   shift
-  for _ in $(seq 1 15); do
-    if "$@" >/dev/null 2>&1; then return 0; fi
+  for _ in $(seq 1 10); do
+    if out="$("$@" 2>&1)"; then
+      echo "OK: ${what}"
+      return 0
+    fi
     sleep 2
   done
-  echo "ERROR: ${what}" >&2
-  return 1
+  echo "FAILED: ${what}" >&2
+  echo "${out}" >&2
+  net_failures=$((net_failures + 1))
 }
 # (a) a container resolves a public name and fetches an https URL, on the default bridge and on a user-defined network
 fetch_https='apk add -q --no-cache curl >/dev/null && curl -fsS --max-time 20 -o /dev/null https://github.com'
-dock run --rm alpine:3 sh -c "${fetch_https}"
-dock run --rm --network e2e-net alpine:3 sh -c "${fetch_https}"
+net_check "https fetch from a container on the default bridge" dock run --rm alpine:3 sh -c "${fetch_https}"
+net_check "https fetch from a container on a user-defined network" dock run --rm --network e2e-net alpine:3 sh -c "${fetch_https}"
 # (b) two containers of a user-defined network talk over TCP by name (compose style)
 dock run -d --name e2e-srv --network e2e-net busybox:stable httpd -f -p 8080 -h / >/dev/null
-wait_http "container to container by name on a user-defined network" \
+dock network inspect e2e-net --format 'user-defined network: {{range .IPAM.Config}}{{.Subnet}}{{end}}'
+net_check "container to container by name on a user-defined network" \
   dock run --rm --network e2e-net busybox:stable wget -q -T 5 -O /dev/null http://e2e-srv:8080/etc/hostname
 # (c) a published port answers on 127.0.0.1
 dock run -d --name e2e-pub -p 18080:8080 busybox:stable httpd -f -p 8080 -h / >/dev/null
-wait_http "a published port on 127.0.0.1" in_claude_slice curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:18080/etc/hostname
+net_check "a published port answers on 127.0.0.1" in_claude_slice curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:18080/etc/hostname
 # (d) what grocery-ops' Makefiles rely on. Reported, not required: rootless networking may not support it by design.
 if dock run --rm --add-host host.docker.internal:host-gateway busybox:stable \
   wget -q -T 10 -O /dev/null http://host.docker.internal:18080/etc/hostname >/dev/null 2>&1; then
@@ -211,6 +219,10 @@ else
 fi
 dock rm -f e2e-srv e2e-pub >/dev/null 2>&1 || true
 dock network rm e2e-net >/dev/null 2>&1 || true
+[[ "${net_failures}" -eq 0 ]] || {
+  echo "ERROR: ${net_failures} container networking check(s) failed" >&2
+  exit 1
+}
 
 # Default deny: an address nobody listed is unreachable too. The runner's own private address is one (the
 # slice may only reach loopback, the public internet and what the inventory lists; CI lists nothing).
