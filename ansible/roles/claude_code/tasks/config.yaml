@@ -62,3 +62,13 @@
     mode: "0600"
     force: false
   when: claude_code_uid | length > 0
+
+# Instructions for the sessions (user-level memory). Ansible owns it: the file is rewritten on every run.
+- name: Install the instructions of the Claude Code sessions
+  ansible.builtin.template:
+    src: CLAUDE.md.j2
+    dest: "{{ claude_code_home }}/.claude/CLAUDE.md"
+    owner: root
+    group: root
+    mode: "0644"
+  when: claude_code_uid | length > 0

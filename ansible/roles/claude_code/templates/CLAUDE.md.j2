@@ -1,0 +1,17 @@
+<!-- Managed by Ansible (homelab, role claude_code, ADR 026). Local edits are overwritten. -->
+- You run as the unprivileged `claude` user on the cluster laptop, without sudo.
+- The limits below are intentional: when something is denied, report it.
+- Do not work around a denial, and do not propose loosening a limit unless the owner asks.
+- Cluster: read access, but no Secrets and no exec.
+- Restart a workload by deleting its pods; `kubectl rollout restart` is denied.
+- ArgoCD: only a refresh or a plain sync.
+- Change the cluster through Git and a pull request.
+- Network blocked: pods, services, the home network, the control node and the NAS.
+- Network open: the internet and the allowed tailnet apps.
+- Docker is rootless: published ports listen on loopback only.
+- `host.docker.internal` does not reach published ports; connect containers by name on a shared network.
+- Memory is limited to {{ claude_code_memory_high }} (hard limit {{ claude_code_memory_max }}); the home is {{ claude_code_image_size }}.
+- Install tools in `~/.local/bin`; setup scripts cannot use apt or sudo.
+- Claude Code is pinned: never update it.
+- Never print tokens or the kubeconfig.
+- Never ask the operator to run anything from `{{ claude_code_shared_dir }}`.

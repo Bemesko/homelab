@@ -25,13 +25,15 @@ Environment=DISABLE_AUTOUPDATER=1
 Environment=DOCKER_HOST=unix://%t/docker.sock
 Environment=KUBECONFIG=%h/.kube/config
 Environment=PATH=%h/.local/bin:/opt/claude-code/current:/opt/docker/current:/usr/local/bin:/usr/bin:/bin
-# Remote Control redraws its status screen on stdout about 6 times a second, even when idle (about
-# 500k journal lines a day, shipped to Loki by the host collector: ADR 008, ADR 026). The same stdout also carries the
-# events that matter (errors, warnings, failed sessions, reconnections), as lines that start with a
+# --no-create-session-in-dir: no session is pre-created at start. The pre-created one (never used) failed on the
+# laptop with "Session failed: Process exited with error"; the cause is unknown. Sessions are started on demand.
+# Remote Control redraws its status screen on stdout (about 6 lines a second during a burst: one burst of about
+# 5 minutes was seen on the laptop, 1851 lines, ADR 008 ships the journal to Loki). The same stdout also carries
+# the events that matter (errors, warnings, failed sessions, reconnections), as lines that start with a
 # [hh:mm:ss] timestamp, so stdout cannot be discarded: only those lines are kept. Startup errors go
 # to stderr, which stays in the journal untouched. No backslash, dollar or percent sign
 # below: systemd would interpret them.
-ExecStart=/bin/bash -c 'set -o pipefail; /opt/claude-code/current/claude remote-control --name {{ claude_code_session_name }} --spawn same-dir --capacity {{ claude_code_capacity }} --permission-mode {{ claude_code_permission_mode }} | grep -a --line-buffered -E "[[][0-9][0-9]:[0-9][0-9]:[0-9][0-9]]"'
+ExecStart=/bin/bash -c 'set -o pipefail; /opt/claude-code/current/claude remote-control --name {{ claude_code_session_name }} --spawn same-dir --capacity {{ claude_code_capacity }} --permission-mode {{ claude_code_permission_mode }} --no-create-session-in-dir | grep -a --line-buffered -E "[[][0-9][0-9]:[0-9][0-9]:[0-9][0-9]]"'
 StandardOutput=journal
 StandardError=journal
 Restart=always

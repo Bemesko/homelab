@@ -153,6 +153,12 @@ user_systemctl is-enabled claude-remote-control.service >/dev/null
   exit 1
 }
 /opt/claude-code/current/claude --version >/dev/null
+# The managed instructions of the sessions: Ansible owns the file, and it stays lean (bullets only).
+claude_md="$(sudo cat /home/claude/.claude/CLAUDE.md)"
+if [[ -z "${claude_md}" ]] || grep -qvE '^(- |<!-- .* -->$)' <<<"${claude_md}" || ! grep -q 'Managed by Ansible' <<<"${claude_md}"; then
+  echo "ERROR: ~claude/.claude/CLAUDE.md is missing, has lines that are not bullets, or lacks the Ansible notice" >&2
+  exit 1
+fi
 
 echo "==> Claude Code: Remote Control's journal keeps the events and the errors, not the status redraws"
 # The unit must not discard stdout (the events and runtime errors are written there, not only to stderr)
@@ -168,6 +174,11 @@ rc_real=/opt/claude-code/current/claude
   echo "ERROR: unexpected ExecStart of claude-remote-control: ${rc_exec}" >&2
   exit 1
 }
+# No session is pre-created at start (it failed on the laptop for an unknown reason): the flag must stay.
+if [[ "${rc_exec}" != *" --no-create-session-in-dir | grep "* ]]; then
+  echo "ERROR: claude-remote-control must pass --no-create-session-in-dir" >&2
+  exit 1
+fi
 rc_tmp="$(mktemp -d)"
 cat >"${rc_tmp}/claude" <<'FAKE'
 #!/bin/bash
