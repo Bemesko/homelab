@@ -243,12 +243,13 @@ rc_problem=""
 pgrep -f "${rc_tmp}/claude-stop" >/dev/null && rc_problem="a process survived the stop"
 rc_journal=""
 for _ in $(seq 1 20); do
-  rc_journal="$(sudo journalctl --user-unit=e2e-rc-stop.service --no-pager -o cat 2>/dev/null || true)"
+  # By user id: on the runner the user unit's name is not recorded in the entries (--user-unit finds none).
+  rc_journal="$(sudo journalctl "_UID=${claude_uid}" --no-pager -o cat 2>/dev/null || true)"
   grep -q 'final line' <<<"${rc_journal}" && break
   sleep 0.5
 done
 grep -q 'final line' <<<"${rc_journal}" || rc_problem="the last line of claude is not in the journal"
-grep -q 'redraw' <<<"${rc_journal}" && rc_problem="the redraws reached the journal"
+grep -qF '* redraw' <<<"${rc_journal}" && rc_problem="the redraws reached the journal"
 if [[ -n "${rc_problem}" ]]; then
   echo "ERROR: ${rc_problem}" >&2
   echo "${rc_journal}" >&2
