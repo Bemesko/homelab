@@ -71,6 +71,9 @@
     src: "/opt/claude-code/{{ claude_code_version }}"
     dest: /opt/claude-code/current
     state: link
+  # In check mode the version directories of a first run (or of a new version) do not exist yet, and a
+  # link to a missing target fails.
+  when: not (ansible_check_mode and claude_code_dirs is changed)
   # A new version drops the active sessions.
   notify: Restart Claude Remote Control
 
@@ -79,6 +82,9 @@
     src: "/opt/docker/{{ claude_code_docker_version }}"
     dest: /opt/docker/current
     state: link
+  # In check mode the version directories of a first run (or of a new version) do not exist yet, and a
+  # link to a missing target fails.
+  when: not (ansible_check_mode and claude_code_dirs is changed)
   notify: Restart the rootless Docker
 
 # The docker CLI looks for plugins in these directories.
@@ -92,10 +98,13 @@
 
 - name: Link the Docker CLI plugins
   ansible.builtin.file:
-    src: "/opt/docker/current/cli-plugins/{{ item }}"
+    src: "/opt/docker/{{ claude_code_docker_version }}/cli-plugins/{{ item }}"
     dest: "/usr/local/lib/docker/cli-plugins/{{ item }}"
     state: link
   loop: [docker-buildx, docker-compose]
+  # In check mode the version directories of a first run (or of a new version) do not exist yet, and a
+  # link to a missing target fails.
+  when: not (ansible_check_mode and claude_code_dirs is changed)
 
 # Ubuntu ships the `rootlesskit` profile for /usr/bin/rootlesskit only; this one is for /opt.
 - name: Check whether AppArmor is enabled in the kernel

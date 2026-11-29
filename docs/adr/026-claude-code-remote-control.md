@@ -39,6 +39,10 @@ The CI e2e (`scripts/e2e-assert.sh`, before the `lite` exit) runs the role on th
 
 Not verified (nobody ran them): grocery-ops' `make db`, `integracao` and `e2e-app` under rootless Docker (`host.docker.internal`, `--network host`: with rootlesskit, host networking is the daemon's namespace, not the laptop's, and the host's loopback is not reachable from containers by design); whether `auto` permission mode is available to a service (otherwise Claude Code falls back to asking, and nobody answers: check the first session); IPv6 global addresses of the control node and the NAS (the list is static: add them to `claude_code_denied_addresses` if they have any); NodePorts and host ports of the cluster, which the filter does not name; the real behaviour of the CEL rule with a long-running ArgoCD sync (CI uses `--dry-run=server`).
 
+## Known cost: the first apply upgrades systemd
+
+`systemd-container` (for `machinectl shell claude@`) depends on the exact version of `systemd`. On a host that is behind, installing it upgrades `systemd`, `udev`, `systemd-resolved`, `libpam-systemd` and related packages (seen on the first real `make plan`: 11 packages, from the release pocket to `-updates`). They are updates the host would receive from unattended-upgrades anyway ([010](010-notebook-os-updates.md) only holds back `linux-*`), but they restart `systemd-resolved` and `systemd-logind` on a live k3s node. There is no clean way around it: pinning the older `systemd-container` means pinning a version that may leave the archive, and dropping the package loses `machinectl shell`. So it is documented instead: apply at a chosen time and read the package list in `make plan`.
+
 ## Manual steps (after `make apply`)
 
 1. On the Pi: add `claude_code_enabled` and `claude_code_denied_addresses` to `local.yaml` (placeholders in `inventory.example.yaml`), `make plan`, `make apply`. The services are installed and Docker is up; Claude Code waits for the login.

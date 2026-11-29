@@ -6,11 +6,18 @@
     argv: [install, -d, -m, "0770", -o, root, -g, root, "{{ claude_code_shared_dir }}"]
     creates: "{{ claude_code_shared_dir }}"
 
+# In check mode a first run has not created the folder yet: nothing to read, every ACL is still to set.
+- name: Check whether the shared folder exists
+  ansible.builtin.stat:
+    path: "{{ claude_code_shared_dir }}"
+  register: claude_code_shared
+
 - name: Read the ACL of the shared folder
   ansible.builtin.command: getfacl --absolute-names --omit-header "{{ claude_code_shared_dir }}"
   register: claude_code_acl
   changed_when: false
   check_mode: false
+  when: claude_code_shared.stat.exists
 
 - name: Set the ACLs of the shared folder (access and default)
   ansible.builtin.command:
@@ -25,7 +32,10 @@
       - "user:{{ claude_code_operator }}:rwx"
       - "default:user:{{ claude_code_user }}:rwx"
       - "default:user:{{ claude_code_operator }}:rwx"
-  when: claude_code_acl_wanted | difference(claude_code_acl.stdout_lines) | length > 0
+  # Not in check mode when the folder does not exist yet (the task above did not create it).
+  when:
+    - claude_code_shared.stat.exists
+    - claude_code_acl_wanted | difference(claude_code_acl.stdout_lines) | length > 0
   changed_when: true
 
 - name: Link the shared folder into the home of the claude user
@@ -33,7 +43,8 @@
     src: "{{ claude_code_shared_dir }}"
     dest: "{{ claude_code_home }}/shared"
     state: link
-  when: claude_code_uid | length > 0
+  # The link needs its target: in check mode of a first run the folder is not there.
+  when: claude_code_uid | length > 0 and claude_code_shared.stat.exists
 
 # Files of the operator in the folder are not owned by claude (and the other way around): git would
 # refuse them. Only this exact path, only for claude: the operator does not get the exception.

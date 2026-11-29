@@ -17,6 +17,14 @@ permissions:
 env:
   ANSIBLE_CONFIG: ${{ github.workspace }}/ansible/ansible.cfg
   ANSIBLE_FORCE_COLOR: "1"
+  # The extra variables every run of the playbook shares (secrets_file is added in the steps: the runner
+  # context is not available here).
+  PLAY_ARGS: >-
+    -e tailscale_enabled=false
+    -e external_apps_smoke_enabled=${{ inputs.profile == 'full' }}
+    -e apps_minimal=${{ inputs.profile == 'lite' }}
+    -e git_revision=${{ github.event.pull_request.head.sha || github.sha }}
+    -e git_repo_url=https://github.com/${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
 jobs:
   e2e:
@@ -39,27 +47,62 @@ jobs:
           sops --encrypt --age "$(age-keygen -y ci.agekey)" --in-place ci.sops.yaml
           echo "SOPS_AGE_KEY_FILE=${{ runner.temp }}/ci.agekey" >> "$GITHUB_ENV"
 
-      - name: Bootstrap (1st run)
+      # The claude_code role (docs/adr/026) is off for the first run: `make plan` on a real host is a check run
+      # against a cluster that is up and a role that has never run (no claude user, no shared folder).
+      - name: Bootstrap (1st run, claude_code off)
         working-directory: ansible
-        run: >-
-          ansible-playbook site.yaml -i inventory/ci.yaml
-          -e tailscale_enabled=false
-          -e external_apps_smoke_enabled=${{ inputs.profile == 'full' }}
-          -e apps_minimal=${{ inputs.profile == 'lite' }}
-          -e secrets_file=${{ runner.temp }}/ci.sops.yaml
-          -e git_revision=${{ github.event.pull_request.head.sha || github.sha }}
-          -e git_repo_url=https://github.com/${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: |
+          # shellcheck disable=SC2086 # PLAY_ARGS is a list of arguments
+          ansible-playbook site.yaml -i inventory/ci.yaml ${PLAY_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml" -e claude_code_enabled=false
+
+      - name: Check mode with claude_code on, before its first run (make plan)
+        working-directory: ansible
+        run: |
+          # shellcheck disable=SC2086
+          ansible-playbook site.yaml -i inventory/ci.yaml ${PLAY_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml" --check --diff
+
+      - name: Check mode changed nothing on the host
+        run: |
+          getent passwd claude && { echo "ERROR: check mode created the claude user" >&2; exit 1; }
+          for path in /home/claude /srv/claude-shared /opt/claude-code /opt/docker /var/lib/claude-code \
+            /etc/systemd/user/docker.service /etc/systemd/user/claude-remote-control.service \
+            /etc/apparmor.d/claude-code-rootlesskit /usr/local/lib/docker /etc/cron.deny; do
+            if [[ -e "${path}" ]]; then
+              echo "ERROR: check mode created ${path}" >&2
+              exit 1
+            fi
+          done
+          if ls /etc/systemd/system/user-*.slice.d/50-claude-code.conf >/dev/null 2>&1; then
+            echo "ERROR: check mode created the slice drop-in" >&2
+            exit 1
+          fi
+          if sudo k3s kubectl get namespace claude-access >/dev/null 2>&1; then
+            echo "ERROR: check mode created the claude-access namespace" >&2
+            exit 1
+          fi
+          if sudo k3s kubectl get validatingadmissionpolicy claude-application-updates >/dev/null 2>&1; then
+            echo "ERROR: check mode created the admission policy" >&2
+            exit 1
+          fi
+
+      - name: Bootstrap (claude_code on, its first real run)
+        working-directory: ansible
+        run: |
+          # shellcheck disable=SC2086
+          ansible-playbook site.yaml -i inventory/ci.yaml ${PLAY_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml"
 
       - name: Idempotency (2nd run without changes)
         working-directory: ansible
-        run: >-
-          ../scripts/assert-idempotent.sh site.yaml -i inventory/ci.yaml
-          -e tailscale_enabled=false
-          -e external_apps_smoke_enabled=${{ inputs.profile == 'full' }}
-          -e apps_minimal=${{ inputs.profile == 'lite' }}
-          -e secrets_file=${{ runner.temp }}/ci.sops.yaml
-          -e git_revision=${{ github.event.pull_request.head.sha || github.sha }}
-          -e git_repo_url=https://github.com/${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: |
+          # shellcheck disable=SC2086
+          ../scripts/assert-idempotent.sh site.yaml -i inventory/ci.yaml ${PLAY_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml"
+
+      # What every later `make plan` is: a check run with the role already applied. It must not fail nor report changes.
+      - name: Check mode after the role is applied (no changes)
+        working-directory: ansible
+        run: |
+          # shellcheck disable=SC2086
+          ../scripts/assert-idempotent.sh site.yaml -i inventory/ci.yaml ${PLAY_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml" --check --diff
 
       # Ubuntu creates home directories as 0750; the runner image leaves its own 0755. The claude user
       # must not read the connection user's home (docs/adr/026), so the check needs the Ubuntu default.

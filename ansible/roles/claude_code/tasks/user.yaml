@@ -96,7 +96,9 @@
 
 - name: Remember the UID of the claude user
   ansible.builtin.set_fact:
-    claude_code_uid: "{{ getent_passwd[claude_code_user][1] if getent_passwd[claude_code_user] is not none else '' }}"
+    claude_code_uid: >-
+      {{ ansible_facts['getent_passwd'][claude_code_user][1]
+      if ansible_facts['getent_passwd'][claude_code_user] is not none else '' }}
 
 - name: Own the home
   ansible.builtin.file:
