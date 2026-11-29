@@ -44,6 +44,12 @@ claude_code_docker_network: 172.29.0.0/16
 claude_code_docker_bridge: 172.29.255.1/24
 claude_code_docker_pool: 172.29.0.0/17
 claude_code_docker_pool_size: 24
+# DNS servers of the containers. Without this dockerd hands them the host's upstream resolver (read from
+# /run/systemd/resolve/resolv.conf), which is usually a private LAN address that the slice filter denies.
+# With the tailnet, MagicDNS first (it answers tailnet names and fails on public ones, so the next server
+# answers those); without it, public resolvers only (Cloudflare: container lookups of public names go there).
+# 100.100.100.100 is only reachable if the tailnet range is in claude_code_allowed_addresses (asserted).
+claude_code_docker_dns: "{{ ['100.100.100.100', '1.1.1.1'] if (tailscale_enabled | bool) else ['1.1.1.1', '1.0.0.1'] }}"
 # Registry mirrors of the rootless Docker daemon (CI only)
 claude_code_registry_mirrors: []
 

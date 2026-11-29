@@ -40,3 +40,17 @@
     claude_code_uid: >-
       {{ (claude_code_lookup.results[0].ansible_facts.getent_passwd[claude_code_user] | default(none))[1]
       if claude_code_lookup.results[0].ansible_facts.getent_passwd[claude_code_user] is not none else '' }}
+
+- name: Ensure the DNS servers of the containers are reachable under the slice filter
+  ansible.builtin.assert:
+    that:
+      - claude_code_docker_dns | length > 0
+      - >-
+        claude_code_docker_dns
+        | claude_code_unreachable((claude_code_allowed_addresses + [claude_code_docker_network])
+        | claude_code_ip_allow(claude_code_denied_networks + claude_code_denied_addresses)) | length == 0
+    fail_msg: >-
+      A DNS server of the containers ({{ claude_code_docker_dns | join(', ') }}) is denied by the network filter, so
+      containers could not resolve names with it. MagicDNS (100.100.100.100) needs the tailnet range in
+      claude_code_allowed_addresses; a private address needs its own entry.
+    quiet: true

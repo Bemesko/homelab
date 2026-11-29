@@ -54,6 +54,17 @@ def claude_code_ip_allow(allowed, carve_outs):
     ]
 
 
+def claude_code_unreachable(addresses, allowed):
+    """The `addresses` that no network of the `allowed` list (the result of claude_code_ip_allow) covers."""
+    nets = [ipaddress.ip_network(n, strict=False) for n in allowed]
+
+    def covered(address):
+        ip = ipaddress.ip_address(address)
+        return any(ip in net for net in nets if net.version == ip.version)
+
+    return [a for a in addresses if not covered(a)]
+
+
 class FilterModule:
     def filters(self):
-        return {"claude_code_ip_allow": claude_code_ip_allow}
+        return {"claude_code_ip_allow": claude_code_ip_allow, "claude_code_unreachable": claude_code_unreachable}

@@ -2,6 +2,13 @@
   'ip': '127.0.0.1',
   'bip': claude_code_docker_bridge,
   'default-address-pools': [{'base': claude_code_docker_pool, 'size': claude_code_docker_pool_size}],
+  'dns': claude_code_docker_dns,
+  'default-network-opts': {
+    'bridge': {
+      'com.docker.network.bridge.host_binding_ipv4': '127.0.0.1',
+      'com.docker.network.bridge.host_binding_ipv6': '::1',
+    },
+  },
   'log-driver': 'local',
   'registry-mirrors': claude_code_registry_mirrors,
 } | to_nice_json }}
