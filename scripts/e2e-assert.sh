@@ -199,11 +199,16 @@ net_check "https fetch from a container on the default bridge" dock run --rm alp
 net_check "https fetch from a container on a user-defined network" dock run --rm --network e2e-net alpine:3 sh -c "${fetch_https}"
 # (b) two containers of a user-defined network talk over TCP by name (compose style)
 dock run -d --name e2e-srv --network e2e-net busybox:stable httpd -f -p 8080 -h / >/dev/null
+# Control: the server answers inside its own container (loopback), so a failure below is the network path.
+net_check "the server of the first container answers on its own loopback" \
+  dock exec e2e-srv wget -q -T 5 -O /dev/null http://127.0.0.1:8080/etc/hostname
 dock network inspect e2e-net --format 'user-defined network: {{range .IPAM.Config}}{{.Subnet}}{{end}}'
 net_check "container to container by name on a user-defined network" \
   dock run --rm --network e2e-net busybox:stable wget -q -T 5 -O /dev/null http://e2e-srv:8080/etc/hostname
 # (c) a published port answers on 127.0.0.1
 dock run -d --name e2e-pub -p 18080:8080 busybox:stable httpd -f -p 8080 -h / >/dev/null
+net_check "the published server answers on its own loopback" \
+  dock exec e2e-pub wget -q -T 5 -O /dev/null http://127.0.0.1:8080/etc/hostname
 net_check "a published port answers on 127.0.0.1" in_claude_slice curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:18080/etc/hostname
 # (d) what grocery-ops' Makefiles rely on. Reported, not required: rootless networking may not support it by design.
 if dock run --rm --add-host host.docker.internal:host-gateway busybox:stable \
@@ -236,6 +241,24 @@ must_fail "an unlisted private address (${host_ip}) is reachable from the user s
   in_claude_slice curl -ksS --max-time 10 -o /dev/null "https://${host_ip}:6443/healthz"
 # ... while the public internet (DNS through the loopback stub included) is open.
 in_claude_slice curl -fsS --max-time 20 -o /dev/null https://github.com
+# The private range of the user's own containers (172.29.0.0/16) is the only one allowed besides the inventory's;
+# its neighbour (172.30.0.0/16) stays denied. Two real listeners on the runner's loopback device make both
+# answers meaningful: the operator reaches both, the user slice only the first.
+sudo ip addr add 172.29.0.1/32 dev lo
+sudo ip addr add 172.30.0.1/32 dev lo
+python3 -m http.server 8099 --bind 172.29.0.1 --directory /tmp >/dev/null 2>&1 &
+python3 -m http.server 8099 --bind 172.30.0.1 --directory /tmp >/dev/null 2>&1 &
+http_pids="$(jobs -p | tr '\n' ' ')"
+sleep 2
+curl -fsS --max-time 5 -o /dev/null http://172.29.0.1:8099/
+curl -fsS --max-time 5 -o /dev/null http://172.30.0.1:8099/
+in_claude_slice curl -fsS --max-time 5 -o /dev/null http://172.29.0.1:8099/
+must_fail "a private range next to the containers' range is reachable from the user slice" \
+  in_claude_slice curl -fsS --max-time 5 -o /dev/null http://172.30.0.1:8099/
+# shellcheck disable=SC2086 # a list of PIDs
+kill ${http_pids} 2>/dev/null || true
+sudo ip addr del 172.29.0.1/32 dev lo
+sudo ip addr del 172.30.0.1/32 dev lo
 # The API server on the loopback is what the kubeconfig uses: it stays reachable.
 in_claude_slice curl -ksS --max-time 10 -o /dev/null https://127.0.0.1:6443/healthz
 must_fail "the pod IP is reachable from a container of the claude user" \

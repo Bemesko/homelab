@@ -36,6 +36,14 @@ claude_code_denied_networks:
 # Also carved out, from the inventory: the control node and the NAS (tailnet and LAN addresses), so that
 # allowing a whole range, such as the tailnet's, never opens them.
 claude_code_denied_addresses: []
+# The networks of the user's own containers: the default bridge and the pool the user-defined networks
+# (compose) are cut from. Dedicated, so the slice can allow just this range and nothing else private
+# (Docker's default 172.17.0.0/16 and 172.18-31.x pools would need the whole 172.16.0.0/12). The bridge
+# and the pool sit inside claude_code_docker_network and must not overlap each other or any network you use.
+claude_code_docker_network: 172.29.0.0/16
+claude_code_docker_bridge: 172.29.255.1/24
+claude_code_docker_pool: 172.29.0.0/17
+claude_code_docker_pool_size: 24
 # Registry mirrors of the rootless Docker daemon (CI only)
 claude_code_registry_mirrors: []
 

@@ -99,6 +99,24 @@ argument_specs:
         type: list
         elements: str
         default: []
+      claude_code_docker_network:
+        description: >-
+          Range of the user's own containers (default bridge and user-defined networks); the only private
+          range besides claude_code_allowed_addresses that the user slice may reach.
+        type: str
+        default: 172.29.0.0/16
+      claude_code_docker_bridge:
+        description: Address of the default bridge, inside claude_code_docker_network.
+        type: str
+        default: 172.29.255.1/24
+      claude_code_docker_pool:
+        description: Range the user-defined networks are cut from, inside claude_code_docker_network.
+        type: str
+        default: 172.29.0.0/17
+      claude_code_docker_pool_size:
+        description: Prefix length of each user-defined network.
+        type: int
+        default: 24
       claude_code_registry_mirrors:
         type: list
         elements: str
