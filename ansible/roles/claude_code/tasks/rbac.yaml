@@ -8,20 +8,27 @@
     K8S_AUTH_KUBECONFIG: "{{ claude_code_kubeconfig }}"
     KUBECONFIG: "{{ claude_code_kubeconfig }}"
   block:
-    - name: Create the namespace and the ServiceAccount
+    - name: Create the namespace
       kubernetes.core.k8s:
         state: present
-        definition: "{{ item }}"
-      loop:
-        - apiVersion: v1
+        definition:
+          apiVersion: v1
           kind: Namespace
           metadata:
             name: "{{ claude_code_namespace }}"
-        - apiVersion: v1
+      register: claude_code_namespace_result
+
+    # In check mode of a first run the namespace is only simulated: nothing can be created in it.
+    - name: Create the ServiceAccount
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: v1
           kind: ServiceAccount
           metadata:
             name: claude
             namespace: "{{ claude_code_namespace }}"
+      when: not (ansible_check_mode and claude_code_namespace_result is changed)
 
     # An Application update by this ServiceAccount may only ask for a refresh (annotation) or start a
     # sync that carries no source, revision or options of its own: ArgoCD then syncs what Git says.
@@ -173,6 +180,7 @@
               kubernetes.io/service-account.name: claude
           type: kubernetes.io/service-account-token
       no_log: true
+      when: not (ansible_check_mode and claude_code_namespace_result is changed)
 
     - name: Read the token
       kubernetes.core.k8s_info:
