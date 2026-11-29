@@ -158,10 +158,10 @@ echo "==> Claude Code: Remote Control's journal keeps the events and the errors,
 # The unit must not discard stdout (the events and runtime errors are written there, not only to stderr)
 # and must not log every redraw (about 6 lines a second). Run its real ExecStart with a fake binary.
 rc_unit=/etc/systemd/user/claude-remote-control.service
-grep -qx 'StandardOutput=journal' "${rc_unit}" && grep -qx 'StandardError=journal' "${rc_unit}" || {
+if ! grep -qx 'StandardOutput=journal' "${rc_unit}" || ! grep -qx 'StandardError=journal' "${rc_unit}"; then
   echo "ERROR: claude-remote-control must log stdout and stderr to the journal" >&2
   exit 1
-}
+fi
 rc_exec="$(sed -n 's/^ExecStart=//p' "${rc_unit}")"
 rc_real=/opt/claude-code/current/claude
 [[ "${rc_exec}" == "/bin/bash -c '"*"'" && "${rc_exec}" == *"${rc_real} remote-control "* ]] || {
@@ -187,11 +187,11 @@ rc_status=0
   echo "ERROR: the exit status of Remote Control is lost through the log filter (got ${rc_status}, want 3)" >&2
   exit 1
 }
-[[ "$(wc -l <"${rc_tmp}/out")" == 2 ]] && grep -q 'Error: network down' "${rc_tmp}/out" && grep -q 'Session failed: x' "${rc_tmp}/out" || {
+if [[ "$(wc -l <"${rc_tmp}/out")" != 2 ]] || ! grep -q 'Error: network down' "${rc_tmp}/out" || ! grep -q 'Session failed: x' "${rc_tmp}/out"; then
   echo "ERROR: the log filter must keep exactly the timestamped events and drop the redraws; got:" >&2
   cat -v "${rc_tmp}/out" >&2
   exit 1
-}
+fi
 grep -qx 'startup error on stderr' "${rc_tmp}/err" || {
   echo "ERROR: stderr of Remote Control must reach the journal untouched" >&2
   exit 1
