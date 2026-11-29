@@ -1,0 +1,64 @@
+# Units and per-user files. The units are system-wide (/etc/systemd/user) and only run for the
+# claude user (ConditionUser).
+- name: Install the user units
+  ansible.builtin.template:
+    src: "{{ item.name }}.j2"
+    dest: "/etc/systemd/user/{{ item.name }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - {name: docker.service, notify: Restart the rootless Docker}
+    - {name: docker-prune.service, notify: Reload the user manager of the claude user}
+    - {name: docker-prune.timer, notify: Reload the user manager of the claude user}
+    - {name: claude-remote-control.service, notify: Restart Claude Remote Control}
+  notify:
+    - Reload the user manager of the claude user
+    - "{{ item.notify }}"
+
+- name: Create the directories of the claude user
+  ansible.builtin.file:
+    path: "{{ claude_code_home }}/{{ item.path }}"
+    state: directory
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: workspace, mode: "0755"}
+    - {path: .kube, mode: "0700"}
+    - {path: .claude, mode: "0700"}
+    - {path: .config, mode: "0755"}
+    - {path: .config/docker, mode: "0755"}
+  when: claude_code_uid | length > 0
+
+- name: Configure the rootless Docker daemon
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: "{{ claude_code_home }}/.config/docker/daemon.json"
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0644"
+  when: claude_code_uid | length > 0
+  notify: Restart the rootless Docker
+
+- name: Set the environment of the login shells
+  ansible.builtin.blockinfile:
+    path: "{{ claude_code_home }}/.profile"
+    create: true
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0644"
+    marker: "# {mark} ANSIBLE MANAGED BLOCK (homelab, role claude_code)"
+    block: "{{ lookup('ansible.builtin.template', 'profile.sh.j2') }}"
+  when: claude_code_uid | length > 0
+
+# Only if absent: after that the file belongs to the user.
+- name: Let Claude Code work in the shared folder
+  ansible.builtin.copy:
+    dest: "{{ claude_code_home }}/.claude/settings.json"
+    content: "{{ {'permissions': {'additionalDirectories': [claude_code_shared_dir]}} | to_nice_json }}\n"
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0600"
+    force: false
+  when: claude_code_uid | length > 0

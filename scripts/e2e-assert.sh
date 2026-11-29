@@ -62,6 +62,208 @@ if [[ "${message}" != "hello from KSOPS" ]]; then
   exit 1
 fi
 
+# --- Claude Code (docs/adr/026): the role runs in the CI inventory ---------------------------------
+# claude_as <command...>: runs as the claude user from a directory it can read. NOT through the user
+# slice: `sudo -u` escapes the network filter, so the filter is tested with systemd-run below.
+claude_as() { (cd / && sudo -u claude "$@"); }
+claude_kubectl() { claude_as /usr/local/bin/k3s kubectl --kubeconfig /home/claude/.kube/config "$@"; }
+claude_uid="$(id -u claude)"
+# in_claude_slice <command...>: runs as claude in the user slice, where the limits and the IP deny list live.
+in_claude_slice() {
+  sudo systemd-run --quiet --pipe --wait --collect --uid=claude --slice="user-${claude_uid}.slice" \
+    --setenv=DOCKER_HOST="unix:///run/user/${claude_uid}/docker.sock" "$@"
+}
+# must_fail <description> <command...>
+must_fail() {
+  local what="$1"
+  shift
+  if "$@" >/dev/null 2>&1; then
+    echo "ERROR: ${what}" >&2
+    exit 1
+  fi
+}
+
+echo "==> Claude Code: no sudo, no privileged groups, no access to k3s.yaml nor to the operator's home"
+must_fail "the claude user can run sudo" claude_as sudo -n true
+if id -nG claude | tr ' ' '\n' | grep -Exq 'docker|adm|lxd|sudo|root'; then
+  echo "ERROR: claude is in a privileged group: $(id -nG claude)" >&2
+  exit 1
+fi
+[[ "$(id -u claude)" != "$(id -u)" ]] || {
+  echo "ERROR: claude has the UID of the connection user" >&2
+  exit 1
+}
+must_fail "the claude user reads k3s.yaml" claude_as cat /etc/rancher/k3s/k3s.yaml
+must_fail "the claude user lists the home of the connection user" claude_as ls "${HOME}"
+[[ "$(sudo stat -c %a /home/claude/.kube/config)" == "600" ]] || {
+  echo "ERROR: the claude kubeconfig is not 0600" >&2
+  exit 1
+}
+
+echo "==> Claude Code: cluster permissions"
+can_i() { claude_kubectl auth can-i "$@" 2>&1 | tail -n 1; }
+# A subresource goes in --subresource: "nodes/proxy" would mean the node named proxy.
+for denied in "get secrets -A" "create pods --subresource=exec -n hello-world" "get nodes --subresource=proxy" "patch deployments -n hello-world" \
+  "create pods -n hello-world" "delete deployments -n hello-world" "patch applications.argoproj.io -n argocd --subresource=status"; do
+  # shellcheck disable=SC2086 # the words are the arguments of can-i
+  answer="$(can_i ${denied} || true)"
+  [[ "${answer}" == "no" ]] || {
+    echo "ERROR: the claude user can: ${denied} (answer: '${answer}')" >&2
+    echo "--- what the claude user can do:" >&2
+    claude_kubectl auth can-i --list 2>&1 | grep -v 'level=warning' >&2 || true
+    echo "--- bindings that name the user or a group it belongs to:" >&2
+    kubectl get clusterrolebindings,rolebindings -A -o wide 2>&1 |
+      grep -E 'claude|system:authenticated|system:serviceaccounts|NAME' >&2 || true
+    exit 1
+  }
+done
+for allowed in "get pods -A" "get nodes" "get applications.argoproj.io -n argocd" "delete pods -n hello-world" \
+  "patch applications.argoproj.io -n argocd"; do
+  # shellcheck disable=SC2086
+  answer="$(can_i ${allowed} || true)"
+  [[ "${answer}" == "yes" ]] || {
+    echo "ERROR: the claude user cannot: ${allowed} (answer: '${answer}')" >&2
+    exit 1
+  }
+done
+
+echo "==> Claude Code: the admission policy lets through only a refresh or a plain sync (dry-run on the server)"
+patch_app() { claude_kubectl -n argocd patch application root --dry-run=server --type merge -p "$1"; }
+claude_kubectl -n argocd annotate application root argocd.argoproj.io/refresh=normal --overwrite --dry-run=server >/dev/null
+patch_app '{"operation":{"sync":{}}}' >/dev/null
+patch_app '{"operation":{"sync":{"prune":true},"initiatedBy":{"username":"claude"}}}' >/dev/null
+must_fail "a spec change was admitted" patch_app '{"spec":{"project":"claude-test"}}'
+must_fail "a sync with its own source was admitted" patch_app '{"operation":{"sync":{"source":{"targetRevision":"HEAD"}}}}'
+must_fail "a sync with a revision was admitted" patch_app '{"operation":{"sync":{"revision":"HEAD"}}}'
+must_fail "a sync with options was admitted" patch_app '{"operation":{"sync":{"syncOptions":["Replace=true"]}}}'
+must_fail "another annotation was admitted" patch_app '{"metadata":{"annotations":{"claude":"x"}}}'
+must_fail "a finalizer was admitted" patch_app '{"metadata":{"finalizers":["x"]}}'
+must_fail "a label was admitted" patch_app '{"metadata":{"labels":{"claude":"x"}}}'
+
+echo "==> Claude Code: the user services (rootless Docker up, Remote Control waiting for the login)"
+user_systemctl() { sudo env "XDG_RUNTIME_DIR=/run/user/${claude_uid}" systemctl --user --machine=claude@.host "$@"; }
+[[ "$(user_systemctl is-active docker.service)" == "active" ]] || {
+  echo "ERROR: the rootless Docker is not running" >&2
+  exit 1
+}
+user_systemctl is-enabled claude-remote-control.service >/dev/null
+# No credentials in CI: the unit is condition-skipped (not failed, not running).
+[[ "$(user_systemctl is-active claude-remote-control.service || true)" == "inactive" ]] || {
+  echo "ERROR: claude-remote-control should be inactive without credentials" >&2
+  exit 1
+}
+/opt/claude-code/current/claude --version >/dev/null
+
+echo "==> Claude Code: docker run works as the claude user (rootless)"
+in_claude_slice /opt/docker/current/docker run --rm busybox:stable true
+in_claude_slice /opt/docker/current/docker compose version >/dev/null
+in_claude_slice /opt/docker/current/docker buildx version >/dev/null
+
+echo "==> Claude Code: pod IP and ClusterIP are unreachable from the user slice (and from a container in it)"
+pod_ip="$(kubectl -n hello-world get pods -o jsonpath='{.items[0].status.podIP}')"
+cluster_ip="$(kubectl -n hello-world get service hello-world -o jsonpath='{.spec.clusterIP}')"
+[[ -n "${pod_ip}" && -n "${cluster_ip}" ]] || {
+  echo "ERROR: no hello-world pod IP or ClusterIP" >&2
+  exit 1
+}
+# Control: from outside the slice (the operator, as in the real access) both answer.
+curl -fsS --max-time 10 "http://${pod_ip}:8080/" >/dev/null
+curl -fsS --max-time 10 "http://${cluster_ip}:80/" >/dev/null
+must_fail "the pod IP is reachable from the user slice" in_claude_slice curl -fsS --max-time 10 "http://${pod_ip}:8080/"
+must_fail "the ClusterIP is reachable from the user slice" in_claude_slice curl -fsS --max-time 10 "http://${cluster_ip}:80/"
+echo "==> Claude Code: container networking under the default-deny filter (docs/adr/026)"
+dock() { in_claude_slice /opt/docker/current/docker "$@"; }
+dock rm -f e2e-srv e2e-pub >/dev/null 2>&1 || true
+dock network rm e2e-net >/dev/null 2>&1 || true
+dock network create e2e-net >/dev/null
+# net_check <description> <command...>: retries for a few seconds (a container's server takes a moment), shows
+# the last output when it never works, and lets the remaining checks run: the failures are counted at the end.
+net_failures=0
+net_check() {
+  local what="$1" out="" _
+  shift
+  for _ in $(seq 1 10); do
+    if out="$("$@" 2>&1)"; then
+      echo "OK: ${what}"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "FAILED: ${what}" >&2
+  echo "${out}" >&2
+  net_failures=$((net_failures + 1))
+}
+# (a) a container resolves a public name and fetches an https URL, on the default bridge and on a user-defined network
+fetch_https='apk add -q --no-cache curl >/dev/null && curl -fsS --max-time 20 -o /dev/null https://github.com'
+net_check "https fetch from a container on the default bridge" dock run --rm alpine:3 sh -c "${fetch_https}"
+net_check "https fetch from a container on a user-defined network" dock run --rm --network e2e-net alpine:3 sh -c "${fetch_https}"
+# (b) two containers of a user-defined network talk over TCP by name (compose style)
+dock run -d --name e2e-srv --network e2e-net busybox:stable httpd -f -p 8080 -h / >/dev/null
+# Control: the server answers inside its own container (loopback), so a failure below is the network path.
+net_check "the server of the first container answers on its own loopback" \
+  dock exec e2e-srv wget -q -T 5 -O /dev/null http://127.0.0.1:8080/etc/hostname
+dock network inspect e2e-net --format 'user-defined network: {{range .IPAM.Config}}{{.Subnet}}{{end}}'
+net_check "container to container by name on a user-defined network" \
+  dock run --rm --network e2e-net busybox:stable wget -q -T 5 -O /dev/null http://e2e-srv:8080/etc/hostname
+# (c) a published port answers on 127.0.0.1
+dock run -d --name e2e-pub -p 18080:8080 busybox:stable httpd -f -p 8080 -h / >/dev/null
+net_check "the published server answers on its own loopback" \
+  dock exec e2e-pub wget -q -T 5 -O /dev/null http://127.0.0.1:8080/etc/hostname
+net_check "a published port answers on 127.0.0.1" in_claude_slice curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:18080/etc/hostname
+# (d) what grocery-ops' Makefiles rely on. Reported, not required: rootless networking may not support it by design.
+if dock run --rm --add-host host.docker.internal:host-gateway busybox:stable \
+  wget -q -T 10 -O /dev/null http://host.docker.internal:18080/etc/hostname >/dev/null 2>&1; then
+  echo "RESULT: host.docker.internal (host-gateway) reaches a published port"
+else
+  echo "RESULT: host.docker.internal (host-gateway) does NOT reach a published port"
+fi
+if dock run --rm --network host busybox:stable wget -q -T 10 -O /dev/null http://127.0.0.1:18080/etc/hostname >/dev/null 2>&1; then
+  echo "RESULT: --network host reaches a published port on 127.0.0.1"
+else
+  echo "RESULT: --network host does NOT reach a published port on 127.0.0.1"
+fi
+dock rm -f e2e-srv e2e-pub >/dev/null 2>&1 || true
+dock network rm e2e-net >/dev/null 2>&1 || true
+[[ "${net_failures}" -eq 0 ]] || {
+  echo "ERROR: ${net_failures} container networking check(s) failed" >&2
+  exit 1
+}
+
+# Default deny: an address nobody listed is unreachable too. The runner's own private address is one (the
+# slice may only reach loopback, the public internet and what the inventory lists; CI lists nothing).
+host_ip="$(ip -4 route get 1.1.1.1 | sed -nE 's/.* src ([0-9.]+).*/\1/p')"
+[[ -n "${host_ip}" ]] || {
+  echo "ERROR: no host address found" >&2
+  exit 1
+}
+curl -ksS --max-time 10 -o /dev/null "https://${host_ip}:6443/healthz"
+must_fail "an unlisted private address (${host_ip}) is reachable from the user slice" \
+  in_claude_slice curl -ksS --max-time 10 -o /dev/null "https://${host_ip}:6443/healthz"
+# ... while the public internet (DNS through the loopback stub included) is open.
+in_claude_slice curl -fsS --max-time 20 -o /dev/null https://github.com
+# The private range of the user's own containers (172.29.0.0/16) is the only one allowed besides the inventory's;
+# its neighbour (172.30.0.0/16) stays denied. Two real listeners on the runner's loopback device make both
+# answers meaningful: the operator reaches both, the user slice only the first.
+sudo ip addr add 172.29.0.1/32 dev lo
+sudo ip addr add 172.30.0.1/32 dev lo
+python3 -m http.server 8099 --bind 172.29.0.1 --directory /tmp >/dev/null 2>&1 &
+python3 -m http.server 8099 --bind 172.30.0.1 --directory /tmp >/dev/null 2>&1 &
+http_pids="$(jobs -p | tr '\n' ' ')"
+sleep 2
+curl -fsS --max-time 5 -o /dev/null http://172.29.0.1:8099/
+curl -fsS --max-time 5 -o /dev/null http://172.30.0.1:8099/
+in_claude_slice curl -fsS --max-time 5 -o /dev/null http://172.29.0.1:8099/
+must_fail "a private range next to the containers' range is reachable from the user slice" \
+  in_claude_slice curl -fsS --max-time 5 -o /dev/null http://172.30.0.1:8099/
+# shellcheck disable=SC2086 # a list of PIDs
+kill ${http_pids} 2>/dev/null || true
+sudo ip addr del 172.29.0.1/32 dev lo
+sudo ip addr del 172.30.0.1/32 dev lo
+# The API server on the loopback is what the kubeconfig uses: it stays reachable.
+in_claude_slice curl -ksS --max-time 10 -o /dev/null https://127.0.0.1:6443/healthz
+must_fail "the pod IP is reachable from a container of the claude user" \
+  in_claude_slice /opt/docker/current/docker run --rm busybox:stable wget -q -T 10 -O /dev/null "http://${pod_ip}:8080/"
+
 if [[ "${profile}" == "lite" ]]; then
   echo "OK: e2e (lite) passed."
   exit 0

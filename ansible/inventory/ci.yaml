@@ -13,3 +13,8 @@ all:
                 - https://mirror.gcr.io
               rewrite:
                 "^docker/library/(.*)": library/$1
+          # Claude Code (Remote Control) with rootless Docker, exercised end to end (docs/adr/026).
+          claude_code_enabled: true
+          # Same reason as the k3s mirrors above: Docker Hub rate limits on shared runners.
+          claude_code_registry_mirrors:
+            - https://mirror.gcr.io

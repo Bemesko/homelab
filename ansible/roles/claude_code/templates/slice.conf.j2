@@ -1,0 +1,13 @@
+# Managed by Ansible (homelab), role claude_code.
+# Everything the {{ claude_code_user }} user runs (sessions, services, containers) lives in this slice.
+[Slice]
+MemoryHigh={{ claude_code_memory_high }}
+MemoryMax={{ claude_code_memory_max }}
+MemorySwapMax={{ claude_code_memory_swap_max }}
+CPUWeight={{ claude_code_cpu_weight }}
+# Default deny, scoped to this slice only (the operator's own access, SSH over the tailnet, is not in it).
+# Allowed: loopback, the public internet, the range of the user's own containers, claude_code_allowed_addresses; minus the carve-outs
+# (pods, services, link-local, the control node and the NAS), which always win. Anything else, such
+# as a new host on the LAN or the tailnet, is denied until someone lists it.
+IPAddressDeny=any
+IPAddressAllow={{ (claude_code_allowed_addresses + [claude_code_docker_network]) | claude_code_ip_allow(claude_code_denied_networks + claude_code_denied_addresses) | join(' ') }}

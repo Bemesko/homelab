@@ -1,0 +1,16 @@
+# Managed by Ansible (homelab), role claude_code.
+[Unit]
+Description=Remove the unused Docker images and build cache of the {{ claude_code_user }} user
+ConditionUser={{ claude_code_user }}
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=XDG_RUNTIME_DIR=%t
+Environment=HOME=%h
+Environment=XDG_CONFIG_HOME=%h/.config
+Environment=XDG_DATA_HOME=%h/.local/share
+Environment=DOCKER_HOST=unix://%t/docker.sock
+# Volumes stay: they hold the databases of the projects.
+ExecStart=/opt/docker/current/docker system prune --all --force --filter until=168h
+IOSchedulingClass=idle

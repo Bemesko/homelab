@@ -1,0 +1,141 @@
+- name: Install the packages
+  ansible.builtin.apt:
+    name:
+      - uidmap
+      - slirp4netns
+      - dbus-user-session
+      - acl
+      - systemd-container
+      - git
+      - gh
+      - make
+      - jq
+      - curl
+      - pipx
+      - python3-venv
+      - openssh-client
+      # The rootless Docker runs it inside its own network namespace. Installing the binary changes no rule.
+      - iptables # lockout-safe: only the package, never a rule
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the directory of the home image
+  ansible.builtin.file:
+    path: "{{ claude_code_image | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# Sparse: it only takes the space the files use.
+- name: Create the home image
+  ansible.builtin.command:
+    argv: [truncate, --size, "{{ claude_code_image_size }}", "{{ claude_code_image }}"]
+    creates: "{{ claude_code_image }}"
+
+- name: Check whether the home image exists
+  ansible.builtin.stat:
+    path: "{{ claude_code_image }}"
+  register: claude_code_image_stat
+
+# The module never formats a device that already has a filesystem (no `force`).
+- name: Format the home image
+  community.general.filesystem:
+    fstype: ext4
+    dev: "{{ claude_code_image }}"
+    # -F: mke2fs on a regular file
+    opts: -F -L claude-home
+  # In check mode the image of a first run does not exist yet.
+  when: claude_code_image_stat.stat.exists
+
+# No owner or mode: once the image is mounted the directory is the root of its filesystem (the
+# user's home, below), and a second run must not flip it back.
+- name: Create the mount point # noqa: risky-file-permissions
+  ansible.builtin.file:
+    path: "{{ claude_code_home }}"
+    state: directory
+
+- name: Mount the home image
+  ansible.builtin.template:
+    src: home.mount.j2
+    dest: "/etc/systemd/system/{{ claude_code_home | regex_replace('^/', '') | replace('/', '-') }}.mount"
+    owner: root
+    group: root
+    mode: "0644"
+  register: claude_code_mount_unit
+  notify: Reload systemd
+
+- name: Load the mount unit
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the home mount
+  ansible.builtin.systemd_service:
+    name: "{{ claude_code_home | regex_replace('^/', '') | replace('/', '-') }}.mount"
+    enabled: true
+    state: started
+  # In check mode the unit file may not exist yet.
+  when: not (ansible_check_mode and claude_code_mount_unit is changed)
+
+# No password, no extra groups: not in sudo, docker, adm or lxd.
+- name: Create the claude user
+  ansible.builtin.user:
+    name: "{{ claude_code_user }}"
+    home: "{{ claude_code_home }}"
+    shell: /bin/bash
+    create_home: true
+    password_lock: true
+    comment: Claude Code (Remote Control)
+
+- name: Look up the claude user again
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ claude_code_user }}"
+    fail_key: false
+  check_mode: false
+
+- name: Remember the UID of the claude user
+  ansible.builtin.set_fact:
+    claude_code_uid: "{{ getent_passwd[claude_code_user][1] if getent_passwd[claude_code_user] is not none else '' }}"
+
+- name: Own the home
+  ansible.builtin.file:
+    path: "{{ claude_code_home }}"
+    state: directory
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0700"
+  when: claude_code_uid | length > 0
+
+- name: Check the subordinate IDs of the user
+  ansible.builtin.command: grep -c "^{{ claude_code_user }}:" /etc/subuid /etc/subgid
+  register: claude_code_subids
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Give the user subordinate UIDs and GIDs (rootless Docker)
+  ansible.builtin.command:
+    argv:
+      - usermod
+      - --add-subuids
+      - "{{ claude_code_subid_start }}-{{ claude_code_subid_start + claude_code_subid_count - 1 }}"
+      - --add-subgids
+      - "{{ claude_code_subid_start }}-{{ claude_code_subid_start + claude_code_subid_count - 1 }}"
+      - "{{ claude_code_user }}"
+  # grep prints one `file:count` line per file: both must be 1 (or more).
+  when:
+    - claude_code_uid | length > 0
+    - claude_code_subids.stdout_lines | select('match', '^.*:[1-9]') | list | length < 2
+  changed_when: true
+
+# Cron and at jobs run outside the user slice: they would escape its limits and its network filter.
+- name: Deny cron and at to the claude user
+  ansible.builtin.lineinfile:
+    path: "/etc/{{ item }}"
+    line: "{{ claude_code_user }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [cron.deny, at.deny]

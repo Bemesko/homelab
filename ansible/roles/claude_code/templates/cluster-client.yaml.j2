@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Config
+clusters:
+  - name: homelab
+    cluster:
+      server: {{ claude_code_api_server }}
+      certificate-authority-data: {{ claude_code_ca }}
+users:
+  - name: claude
+    user:
+      token: {{ claude_code_token }}
+contexts:
+  - name: homelab
+    context:
+      cluster: homelab
+      user: claude
+current-context: homelab

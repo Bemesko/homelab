@@ -1,0 +1,12 @@
+# Managed by Ansible (homelab), role claude_code
+[Unit]
+Description=Home of the {{ claude_code_user }} user (sparse image)
+
+[Mount]
+What={{ claude_code_image }}
+Where={{ claude_code_home }}
+Type=ext4
+Options=loop,noatime,nodev,nosuid
+
+[Install]
+WantedBy=local-fs.target

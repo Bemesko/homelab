@@ -1,0 +1,115 @@
+# Root-owned binaries under /opt/<name>/<version>/, with a `current` link. Old versions stay.
+# Docker is the static rootless build: no system dockerd, no package, no change to the host's
+# packet filtering (the k3s node depends on it).
+- name: Create the version directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "/opt/claude-code/{{ claude_code_version }}"
+    - "/opt/docker/{{ claude_code_docker_version }}"
+    - "/opt/docker/{{ claude_code_docker_version }}/cli-plugins"
+  register: claude_code_dirs
+
+- name: Download Claude Code
+  ansible.builtin.get_url:
+    url: "https://downloads.claude.ai/claude-code-releases/{{ claude_code_version }}/linux-x64/claude"
+    dest: "/opt/claude-code/{{ claude_code_version }}/claude"
+    checksum: "sha256:{{ claude_code_sha256 }}"
+    owner: root
+    group: root
+    mode: "0755"
+  # In check mode the directory of a first run does not exist.
+  when: not (ansible_check_mode and claude_code_dirs is changed)
+
+- name: Download the Docker static archives
+  ansible.builtin.get_url:
+    url: "https://download.docker.com/linux/static/stable/x86_64/{{ item.name }}-{{ claude_code_docker_version }}.tgz"
+    dest: "/var/cache/{{ item.name }}-{{ claude_code_docker_version }}.tgz"
+    checksum: "sha256:{{ item.sha256 }}"
+    mode: "0644"
+  loop:
+    - {name: docker, sha256: "{{ claude_code_docker_sha256 }}"}
+    - {name: docker-rootless-extras, sha256: "{{ claude_code_docker_rootless_sha256 }}"}
+  register: claude_code_docker_archives
+
+# Both archives hold one top directory (docker/, docker-rootless-extras/): the binaries end up side by side.
+- name: Extract Docker
+  ansible.builtin.unarchive:
+    src: "/var/cache/{{ item.name }}-{{ claude_code_docker_version }}.tgz"
+    dest: "/opt/docker/{{ claude_code_docker_version }}"
+    remote_src: true
+    extra_opts: [--strip-components=1]
+    creates: "/opt/docker/{{ claude_code_docker_version }}/{{ item.marker }}"
+  loop:
+    - {name: docker, marker: dockerd}
+    - {name: docker-rootless-extras, marker: dockerd-rootless.sh}
+  when: not (ansible_check_mode and claude_code_docker_archives is changed)
+
+- name: Download the Docker CLI plugins
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "/opt/docker/{{ claude_code_docker_version }}/cli-plugins/{{ item.name }}"
+    checksum: "sha256:{{ item.sha256 }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - name: docker-buildx
+      url: "https://github.com/docker/buildx/releases/download/{{ claude_code_buildx_version }}/buildx-{{ claude_code_buildx_version }}.linux-amd64"
+      sha256: "{{ claude_code_buildx_sha256 }}"
+    - name: docker-compose
+      url: "https://github.com/docker/compose/releases/download/{{ claude_code_compose_version }}/docker-compose-linux-x86_64"
+      sha256: "{{ claude_code_compose_sha256 }}"
+  when: not (ansible_check_mode and claude_code_dirs is changed)
+
+- name: Select the Claude Code version
+  ansible.builtin.file:
+    src: "/opt/claude-code/{{ claude_code_version }}"
+    dest: /opt/claude-code/current
+    state: link
+  # A new version drops the active sessions.
+  notify: Restart Claude Remote Control
+
+- name: Select the Docker version
+  ansible.builtin.file:
+    src: "/opt/docker/{{ claude_code_docker_version }}"
+    dest: /opt/docker/current
+    state: link
+  notify: Restart the rootless Docker
+
+# The docker CLI looks for plugins in these directories.
+- name: Create the plugin directory of the Docker CLI
+  ansible.builtin.file:
+    path: /usr/local/lib/docker/cli-plugins
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Link the Docker CLI plugins
+  ansible.builtin.file:
+    src: "/opt/docker/current/cli-plugins/{{ item }}"
+    dest: "/usr/local/lib/docker/cli-plugins/{{ item }}"
+    state: link
+  loop: [docker-buildx, docker-compose]
+
+# Ubuntu ships the `rootlesskit` profile for /usr/bin/rootlesskit only; this one is for /opt.
+- name: Check whether AppArmor is enabled in the kernel
+  ansible.builtin.stat:
+    path: /sys/kernel/security/apparmor/profiles
+  register: claude_code_apparmor
+
+- name: Install the AppArmor profile of rootlesskit (userns)
+  ansible.builtin.copy:
+    src: claude-code-rootlesskit.apparmor.d
+    dest: /etc/apparmor.d/claude-code-rootlesskit
+    owner: root
+    group: root
+    mode: "0644"
+    validate: apparmor_parser --skip-kernel-load --quiet %s
+  when: claude_code_apparmor.stat.exists
+  notify: Reload the rootlesskit AppArmor profile

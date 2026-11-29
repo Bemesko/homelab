@@ -207,7 +207,10 @@
         "prometheus/prometheus",
         "open-telemetry/opentelemetry-collector-releases",
         "syncthing/syncthing",
-        "tailscale/tailscale"
+        "tailscale/tailscale",
+        "moby/moby",
+        "docker/buildx",
+        "docker/compose"
       ],
       "postUpgradeTasks": {
         "commands": ["scripts/update-checksums.sh {{{depName}}}"],
@@ -254,6 +257,18 @@
       "description": "Only installed on the NAS or on the control node, which the CI does not have",
       "matchDepNames": ["syncthing/syncthing", "opentelemetry-sdk"],
       "automerge": false
+    },
+    {
+      "description": "Claude Code runs unattended with the owner's GitHub token (docs/adr/026): the dist-tag `stable` is the channel (never `latest`), and a person reads the release before it reaches the laptop. The sha256 comes from the release manifest",
+      "matchDatasources": ["npm"],
+      "matchDepNames": ["@anthropic-ai/claude-code"],
+      "followTag": "stable",
+      "schedule": ["* * * * 1"],
+      "automerge": false,
+      "postUpgradeTasks": {
+        "commands": ["scripts/update-checksums.sh {{{depName}}}"],
+        "fileFilters": ["ansible/group_vars/all/main.yaml"]
+      }
     }
   ]
 }

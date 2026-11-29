@@ -62,3 +62,24 @@ apps_values: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../kubernetes/a
 
 # Kubeconfig written on the controller (outside the repo) pointing at the laptop's MagicDNS
 kubeconfig_local_path: "{{ lookup('ansible.builtin.env', 'HOME') }}/.kube/notebook.yaml"
+
+# true only on the laptop (host var in ansible/inventory/local.yaml; CI sets it too): Claude Code in Remote
+# Control mode as a service of a dedicated user, with rootless Docker (docs/adr/026). Setting it to false does
+# not uninstall anything nor stop the service: see "Turning it off" in the README.
+claude_code_enabled: false
+# Claude Code: the npm dist-tag `stable`, a release at a time (auto-update is off). The binary is the
+# one published at downloads.claude.ai; its sha256 is the one in that release's manifest.json.
+# renovate: datasource=npm depName=@anthropic-ai/claude-code
+claude_code_version: 2.1.326
+claude_code_sha256: b6b3647d981130dc44fc670846ae97b6cde531ffb667cf9c4d17cfcafb38cb37
+# Rootless Docker (static builds) for that user: never the system dockerd.
+# renovate: datasource=github-releases depName=moby/moby extractVersion=^docker-v(?<version>.+)$
+claude_code_docker_version: 29.10.1
+claude_code_docker_sha256: 061642059fa7f2ed9b2f04a327a951cff4249585cf04b2661c2a6539197c9962
+claude_code_docker_rootless_sha256: 11eb5fa9a88e5971e71713aa277dbd916b7d368c6625844cacffa1c42b8df60c
+# renovate: datasource=github-releases depName=docker/buildx
+claude_code_buildx_version: v0.39.1
+claude_code_buildx_sha256: 903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4
+# renovate: datasource=github-releases depName=docker/compose
+claude_code_compose_version: v5.8.1
+claude_code_compose_sha256: cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359

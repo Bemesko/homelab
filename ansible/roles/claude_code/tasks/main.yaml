@@ -1,0 +1,27 @@
+# Claude Code in Remote Control mode as an always-on service of a dedicated user (docs/adr/026).
+# Disabled by default (claude_code_enabled in group_vars/all). Order matters: the limits and the
+# network filter of the user slice exist before any service of the user starts, and the
+# admission policy exists before the permissions it restricts.
+- name: Check the inputs
+  ansible.builtin.import_tasks: asserts.yaml
+
+- name: Packages, disk and user
+  ansible.builtin.import_tasks: user.yaml
+
+- name: Limits and network filter of the user slice
+  ansible.builtin.import_tasks: slice.yaml
+
+- name: Shared folder
+  ansible.builtin.import_tasks: shared.yaml
+
+- name: Binaries
+  ansible.builtin.import_tasks: binaries.yaml
+
+- name: Configuration
+  ansible.builtin.import_tasks: config.yaml
+
+- name: Cluster access
+  ansible.builtin.import_tasks: rbac.yaml
+
+- name: Services
+  ansible.builtin.import_tasks: services.yaml

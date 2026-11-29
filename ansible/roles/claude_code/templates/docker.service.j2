@@ -1,0 +1,35 @@
+# Managed by Ansible (homelab), role claude_code.
+# Rootless Docker for the {{ claude_code_user }} user: dockerd and its network namespace live in the
+# user's cgroup, so the memory limits and the IP deny list of the user slice apply to the containers.
+[Unit]
+Description=Docker (rootless) of the {{ claude_code_user }} user
+ConditionUser={{ claude_code_user }}
+
+[Service]
+# The user manager can inherit the environment of whoever activated it (the operator's session):
+# pin the ones that name this user.
+Environment=XDG_RUNTIME_DIR=%t
+Environment=HOME=%h
+Environment=XDG_CONFIG_HOME=%h/.config
+Environment=XDG_DATA_HOME=%h/.local/share
+Environment=XDG_CACHE_HOME=%h/.cache
+Environment=PATH=/opt/docker/current:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns
+Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_PORT_DRIVER=builtin
+ExecStart=/opt/docker/current/dockerd-rootless.sh
+ExecReload=/bin/kill -s HUP $MAINPID
+Type=notify
+NotifyAccess=all
+TimeoutStartSec=120
+TimeoutStopSec=60
+Restart=always
+RestartSec=5
+LimitNOFILE=infinity
+LimitNPROC=infinity
+LimitCORE=0
+Delegate=yes
+KillMode=mixed
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=default.target

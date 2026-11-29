@@ -24,3 +24,7 @@ kubeconfig*.yml
 .venv/
 .cache/
 *.retry
+
+# Python bytecode (the filter plugin of the claude_code role runs on the control node too)
+__pycache__/
+*.pyc

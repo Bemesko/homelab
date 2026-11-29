@@ -36,6 +36,10 @@
     - role: kubeconfig_export
       when: tailscale_enabled | bool
       tags: [kubeconfig]
+    # Last: it needs the cluster (RBAC) and the finished host. Off by default (docs/adr/026).
+    - role: claude_code
+      when: claude_code_enabled | bool
+      tags: [claude]
 
 # The exceptions to "Ansible does not change the NAS": Syncthing (ADR 011), which
 # the openmediavault UI cannot manage, and power (ADR 012). Without a `nas` group (CI), it does not run.
