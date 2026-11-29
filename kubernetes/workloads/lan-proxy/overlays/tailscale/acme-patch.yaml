@@ -1,0 +1,49 @@
+- op: replace
+  path: /spec/template/spec/containers/0/env
+  value:
+    - name: LAN_DOMAIN
+      valueFrom:
+        secretKeyRef:
+          name: lan-proxy-duckdns
+          key: LAN_DOMAIN
+    - name: DUCKDNS_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: lan-proxy-duckdns
+          key: DUCKDNS_TOKEN
+    - name: ACME_EMAIL
+      valueFrom:
+        secretKeyRef:
+          name: lan-proxy-duckdns
+          key: ACME_EMAIL
+- op: add
+  path: /spec/template/spec/containers/0/args/-
+  value: --certificatesresolvers.duckdns.acme.email=$(ACME_EMAIL)
+- op: add
+  path: /spec/template/spec/containers/0/args/-
+  value: --certificatesresolvers.duckdns.acme.storage=/data/acme.json
+- op: add
+  path: /spec/template/spec/containers/0/args/-
+  value: --certificatesresolvers.duckdns.acme.dnschallenge.provider=duckdns
+# Public resolvers for the propagation check, so no cache on the home network delays it.
+- op: add
+  path: /spec/template/spec/containers/0/args/-
+  value: --certificatesresolvers.duckdns.acme.dnschallenge.resolvers=1.1.1.1:53,8.8.8.8:53
+- op: add
+  path: /spec/template/spec/containers/0/args/-
+  value: --entrypoints.websecure.http.tls.certresolver=duckdns
+# Wildcard only: DuckDNS holds a single TXT record per domain, so one DNS-01 challenge at a time.
+- op: add
+  path: /spec/template/spec/containers/0/args/-
+  value: --entrypoints.websecure.http.tls.domains[0].main=*.$(LAN_DOMAIN)
+- op: add
+  path: /spec/template/spec/containers/0/volumeMounts/-
+  value:
+    name: acme
+    mountPath: /data
+- op: add
+  path: /spec/template/spec/volumes/-
+  value:
+    name: acme
+    persistentVolumeClaim:
+      claimName: lan-proxy-acme

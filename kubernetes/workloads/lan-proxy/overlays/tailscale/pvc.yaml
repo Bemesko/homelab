@@ -1,0 +1,12 @@
+# ACME account and certificate (acme.json). Rebuildable: Traefik asks for a new one, within the
+# Let's Encrypt rate limits.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: lan-proxy-acme
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 128Mi
