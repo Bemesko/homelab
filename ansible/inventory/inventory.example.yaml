@@ -38,12 +38,16 @@ all:
           claude_code_allowed_addresses:
             - 100.64.0.0/10
             - fd7a:115c:a1e0::/48
-          # Carved out of the allowed ranges, always: the control node and the NAS, tailnet and LAN
-          # addresses (IPs or CIDRs). Required while tailscale_enabled is true.
+          # Carved out of the allowed ranges, always: the control node and the NAS (IPs or CIDRs). Required
+          # while tailscale_enabled is true. With whole tailnet ranges allowed above, list BOTH the IPv4
+          # (100.x) and the IPv6 (fd7a:...) tailnet addresses of each, plus their LAN addresses: an address
+          # left out is reachable.
           claude_code_denied_addresses:
-            - <control-node-tailnet-ip>
+            - <control-node-tailnet-ipv4>
+            - <control-node-tailnet-ipv6>
             - <control-node-lan-ip>
-            - <nas-tailnet-ip>
+            - <nas-tailnet-ipv4>
+            - <nas-tailnet-ipv6>
             - <nas-lan-ip>
     # Control node (Raspberry Pi 3B, issue #32): runs `make control-node` by hand.
     control_node:
