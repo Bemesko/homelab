@@ -154,6 +154,50 @@ user_systemctl is-enabled claude-remote-control.service >/dev/null
 }
 /opt/claude-code/current/claude --version >/dev/null
 
+echo "==> Claude Code: Remote Control's journal keeps the events and the errors, not the status redraws"
+# The unit must not discard stdout (the events and runtime errors are written there, not only to stderr)
+# and must not log every redraw (about 6 lines a second). Run its real ExecStart with a fake binary.
+rc_unit=/etc/systemd/user/claude-remote-control.service
+if ! grep -qx 'StandardOutput=journal' "${rc_unit}" || ! grep -qx 'StandardError=journal' "${rc_unit}"; then
+  echo "ERROR: claude-remote-control must log stdout and stderr to the journal" >&2
+  exit 1
+fi
+rc_exec="$(sed -n 's/^ExecStart=//p' "${rc_unit}")"
+rc_real=/opt/claude-code/current/claude
+[[ "${rc_exec}" == "/bin/bash -c '"*"'" && "${rc_exec}" == *"${rc_real} remote-control "* ]] || {
+  echo "ERROR: unexpected ExecStart of claude-remote-control: ${rc_exec}" >&2
+  exit 1
+}
+rc_tmp="$(mktemp -d)"
+cat >"${rc_tmp}/claude" <<'FAKE'
+#!/bin/bash
+for _ in 1 2 3 4 5; do printf '\033[2K* Connecting\n'; done
+printf '\033[3A\033[J\033[2m[12:00:01]\033[22m Error: network down\n* Ready\n    Capacity: 0/3\n'
+printf '\033[3A\033[J\033[2m[12:00:02]\033[22m Session failed: x\n* Ready\n'
+echo "startup error on stderr" >&2
+exit 3
+FAKE
+chmod +x "${rc_tmp}/claude"
+rc_script="${rc_exec#/bin/bash -c \'}"
+rc_script="${rc_script%\'}"
+rc_script="${rc_script//${rc_real}/${rc_tmp}/claude}"
+rc_status=0
+/bin/bash -c "${rc_script}" >"${rc_tmp}/out" 2>"${rc_tmp}/err" || rc_status=$?
+[[ "${rc_status}" == 3 ]] || {
+  echo "ERROR: the exit status of Remote Control is lost through the log filter (got ${rc_status}, want 3)" >&2
+  exit 1
+}
+if [[ "$(wc -l <"${rc_tmp}/out")" != 2 ]] || ! grep -q 'Error: network down' "${rc_tmp}/out" || ! grep -q 'Session failed: x' "${rc_tmp}/out"; then
+  echo "ERROR: the log filter must keep exactly the timestamped events and drop the redraws; got:" >&2
+  cat -v "${rc_tmp}/out" >&2
+  exit 1
+fi
+grep -qx 'startup error on stderr' "${rc_tmp}/err" || {
+  echo "ERROR: stderr of Remote Control must reach the journal untouched" >&2
+  exit 1
+}
+rm -rf "${rc_tmp}"
+
 echo "==> Claude Code: docker run works as the claude user (rootless)"
 in_claude_slice /opt/docker/current/docker run --rm busybox:stable true
 in_claude_slice /opt/docker/current/docker compose version >/dev/null
