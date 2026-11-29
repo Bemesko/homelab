@@ -1,0 +1,12 @@
+# Port 443 of the node, on every interface (k3s ServiceLB).
+apiVersion: v1
+kind: Service
+metadata:
+  name: lan-proxy
+spec:
+  type: LoadBalancer
+  selector: {}
+  ports:
+    - name: websecure
+      port: 443
+      targetPort: websecure

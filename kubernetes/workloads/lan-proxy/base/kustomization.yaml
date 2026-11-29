@@ -1,0 +1,18 @@
+# HTTPS entry point for the home network (docs/adr/027): Traefik with the file provider only
+# (no CRDs, no RBAC). base = CI (domain lan.test, Traefik's self-signed certificate).
+# overlays/tailscale = laptop (DuckDNS domain, certificate from Let's Encrypt).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: lan-proxy
+labels:
+  - pairs:
+      app.kubernetes.io/name: lan-proxy
+    includeSelectors: true
+resources:
+  - deployment.yaml
+  - service.yaml
+configMapGenerator:
+  # .tmpl in Git because it is a Go template (not valid YAML); Traefik only reads .yaml/.yml/.toml.
+  - name: lan-proxy-routes
+    files:
+      - routes.yaml=routes.yaml.tmpl

@@ -205,6 +205,12 @@ tests:
           content:
             server: https://kubernetes.default.svc
             namespace: "!natsidian"
+      # The home network proxy holds the DuckDNS token (docs/adr/027).
+      - contains:
+          path: spec.destinations
+          content:
+            server: https://kubernetes.default.svc
+            namespace: "!lan-proxy"
       - contains:
           path: spec.destinations
           content:

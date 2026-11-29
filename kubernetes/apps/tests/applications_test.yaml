@@ -8,6 +8,7 @@ templates:
   - templates/immich.yaml
   - templates/obsidian.yaml
   - templates/natsidian.yaml
+  - templates/lan-proxy.yaml
   - templates/home-assistant-database.yaml
   - templates/home-assistant.yaml
   - templates/backup.yaml
@@ -74,6 +75,10 @@ tests:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "2"
         template: templates/natsidian.yaml
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "2"
+        template: templates/lan-proxy.yaml
       - equal:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "2"
@@ -329,6 +334,25 @@ tests:
       - equal:
           path: spec.sources[1].path
           value: kubernetes/workloads/natsidian/storage/base
+
+  - it: lan-proxy with Tailscale (the laptop) uses the overlay with the DuckDNS certificate
+    template: templates/lan-proxy.yaml
+    asserts:
+      - equal:
+          path: spec.sources[0].path
+          value: kubernetes/workloads/lan-proxy/overlays/tailscale
+      - equal:
+          path: spec.destination.namespace
+          value: lan-proxy
+
+  - it: lan-proxy without Tailscale (CI) uses base
+    template: templates/lan-proxy.yaml
+    set:
+      tailscaleOperator.enabled: false
+    asserts:
+      - equal:
+          path: spec.sources[0].path
+          value: kubernetes/workloads/lan-proxy/base
 
   - it: Home Assistant with Tailscale uses the overlay (casa Ingress, hostNetwork) and the NAS /config
     template: templates/home-assistant.yaml

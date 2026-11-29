@@ -1,0 +1,28 @@
+{{- if not .Values.minimal }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: lan-proxy
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    # HTTPS on the home network (docs/adr/027). DuckDNS certificate (KSOPS) only on the laptop,
+    # which is the overlay with Tailscale; CI uses base.
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      path: kubernetes/workloads/lan-proxy/{{ ternary "overlays/tailscale" "base" .Values.tailscaleOperator.enabled }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: lan-proxy
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}
