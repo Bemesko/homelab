@@ -31,9 +31,14 @@ Environment=PATH=%h/.local/bin:/opt/claude-code/current:/opt/docker/current:/usr
 # 5 minutes was seen on the laptop, 1851 lines, ADR 008 ships the journal to Loki). The same stdout also carries
 # the events that matter (errors, warnings, failed sessions, reconnections), as lines that start with a
 # [hh:mm:ss] timestamp, so stdout cannot be discarded: only those lines are kept. Startup errors go
-# to stderr, which stays in the journal untouched. No backslash, dollar or percent sign
-# below: systemd would interpret them.
-ExecStart=/bin/bash -c 'set -o pipefail; /opt/claude-code/current/claude remote-control --name {{ claude_code_session_name }} --spawn same-dir --capacity {{ claude_code_capacity }} --permission-mode {{ claude_code_permission_mode }} --no-create-session-in-dir | grep -a --line-buffered -E "[[][0-9][0-9]:[0-9][0-9]:[0-9][0-9]]"'
+# to stderr, which stays in the journal untouched.
+# Stopping: systemd sends SIGTERM to the whole control group, and claude then writes to stdout while it
+# unregisters its environment. A filter that died first made that write fail (EPIPE) and the environment stayed
+# registered. So the filter ignores SIGTERM and ends at the end of the stream, and the shell stays until
+# the pipeline is done. No backslash, dollar or percent sign below: systemd would interpret them.
+ExecStart=/bin/bash -c 'set -o pipefail; trap : TERM; /opt/claude-code/current/claude remote-control --name {{ claude_code_session_name }} --spawn same-dir --capacity {{ claude_code_capacity }} --permission-mode {{ claude_code_permission_mode }} --no-create-session-in-dir | { trap "" TERM; exec grep -a --line-buffered -E "[[][0-9][0-9]:[0-9][0-9]:[0-9][0-9]]"; }'
+# claude exits with 143 after a SIGTERM (a clean stop).
+SuccessExitStatus=143
 StandardOutput=journal
 StandardError=journal
 Restart=always
