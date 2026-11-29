@@ -132,3 +132,11 @@ configMapGenerator:
         grafana_dashboard: "1"
       annotations:
         grafana_folder: Observability
+  - name: grafana-dashboard-wallboard
+    files:
+      - Overview/wallboard.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      annotations:
+        grafana_folder: Overview
