@@ -174,9 +174,10 @@ rc_real=/opt/claude-code/current/claude
   echo "ERROR: unexpected ExecStart of claude-remote-control: ${rc_exec}" >&2
   exit 1
 }
-# No session is pre-created at start (it failed on the laptop for an unknown reason): the flag must stay.
-if [[ "${rc_exec}" != *" --no-create-session-in-dir | "* ]]; then
-  echo "ERROR: claude-remote-control must pass --no-create-session-in-dir" >&2
+# Without the session created at start claude does not keep its environment across restarts (ADR 026): the flag
+# must not come back by accident.
+if [[ "${rc_exec}" == *"--no-create-session-in-dir"* ]]; then
+  echo "ERROR: claude-remote-control must not pass --no-create-session-in-dir" >&2
   exit 1
 fi
 rc_tmp="$(mktemp -d)"
