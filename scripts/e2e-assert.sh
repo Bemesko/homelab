@@ -225,12 +225,12 @@ fi
 # DNS: the containers use the servers of daemon.json, not the host's upstream resolver (a private LAN address
 # that the filter denies), and they resolve names with a musl and a glibc image, on the default bridge, on a
 # user-defined network and during a build.
-configured_dns="$(sudo jq -r '.dns[]' /home/claude/.config/docker/daemon.json)"
+configured_dns="$(sudo jq -r '(.dns // [])[]' /home/claude/.config/docker/daemon.json)"
 host_upstream="$(sed -nE 's/^nameserver[[:space:]]+([^[:space:]]+).*/\1/p' /run/systemd/resolve/resolv.conf 2>/dev/null || true)"
-[[ -n "${configured_dns}" ]] || {
-  echo "ERROR: daemon.json has no dns servers" >&2
-  exit 1
-}
+if [[ -z "${configured_dns}" ]]; then
+  echo "FAILED: daemon.json has no dns servers: the containers get the host's upstream resolver" >&2
+  net_failures=$((net_failures + 1))
+fi
 for network in bridge e2e-net; do
   resolv="$(dock run --rm --network "${network}" busybox:stable cat /etc/resolv.conf)"
   for server in ${configured_dns}; do
