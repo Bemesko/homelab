@@ -1,0 +1,16 @@
+# Laptop: https://<vault>.<name>.duckdns.org on the home network (docs/adr/027), with one
+# wildcard certificate from Let's Encrypt (DNS-01 through DuckDNS). The domain, the token and the
+# e-mail live only in the encrypted Secret: this repository is public.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: lan-proxy
+resources:
+  - ../../base
+  - pvc.yaml
+generators:
+  - secret-generator.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: lan-proxy
+    path: acme-patch.yaml

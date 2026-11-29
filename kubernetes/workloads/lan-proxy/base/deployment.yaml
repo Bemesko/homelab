@@ -1,0 +1,74 @@
+# Static configuration in the arguments; routes in routes.yaml.tmpl.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lan-proxy
+spec:
+  replicas: 1
+  # The overlay adds a RWO volume for the certificates: the new pod waits for the old one.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {}
+  template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: traefik
+          image: traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+          args:
+            - --global.checknewversion=false
+            - --global.sendanonymoususage=false
+            # The backends are NGINX: drop headers whose name aliases another one (X_Forwarded_For).
+            - --global.aliasheadersstrategy=delete
+            - --log.level=INFO
+            - --ping=true
+            - --ping.entrypoint=ping
+            - --entrypoints.ping.address=:8082
+            - --entrypoints.websecure.address=:8443
+            - --entrypoints.websecure.http.tls=true
+            # The default (60s) covers the whole request body and would cut long uploads.
+            - --entrypoints.websecure.transport.respondingtimeouts.readtimeout=0
+            - --providers.file.directory=/etc/traefik/dynamic
+          env:
+            # Suffix of the host names in routes.yaml.tmpl.
+            - name: LAN_DOMAIN
+              value: lan.test
+          ports:
+            - name: websecure
+              containerPort: 8443
+            - name: ping
+              containerPort: 8082
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: ping
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: ping
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: routes
+              mountPath: /etc/traefik/dynamic
+              readOnly: true
+      volumes:
+        - name: routes
+          configMap:
+            name: lan-proxy-routes

@@ -1,4 +1,5 @@
-# Obsidian desktop in the browser (linuxserver/obsidian, Selkies on port 3000).
+# Obsidian desktop in the browser (linuxserver/obsidian, Selkies on port 3000; the same
+# server speaks HTTPS with a self-signed certificate on 3001, used on the home network, ADR 027).
 # The vault comes from the obsidian-vault PVC (NFS on the NAS; local-path in CI) and the app
 # state (open vault, Electron profile) lives in /config, on the laptop disk.
 apiVersion: apps/v1
@@ -36,6 +37,8 @@ spec:
           ports:
             - name: http
               containerPort: 3000
+            - name: https
+              containerPort: 3001
           # TCP, not HTTP: with basic auth (tailscale overlay) / answers 401.
           # Startup runs chown -R on /opt/obsidian (PUID != the image's 911), which on
           # overlayfs copies the whole app into the container layer: on the laptop

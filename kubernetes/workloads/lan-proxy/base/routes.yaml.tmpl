@@ -1,0 +1,21 @@
+# Go template read by Traefik's file provider (sprig functions). The backends are the same
+# Services the tailnet Ingresses use, so the basic auth of each instance applies here too.
+http:
+  routers:
+    borbsidian:
+      entryPoints: [websecure]
+      rule: Host(`borbsidian.{{ env "LAN_DOMAIN" }}`)
+      service: borbsidian
+    natsidian:
+      entryPoints: [websecure]
+      rule: Host(`natsidian.{{ env "LAN_DOMAIN" }}`)
+      service: natsidian
+  services:
+    borbsidian:
+      loadBalancer:
+        servers:
+          - url: http://obsidian.obsidian.svc.cluster.local
+    natsidian:
+      loadBalancer:
+        servers:
+          - url: http://obsidian.natsidian.svc.cluster.local

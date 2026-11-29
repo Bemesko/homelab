@@ -1,0 +1,17 @@
+# https://<laptop LAN IP>:30001: the fallback for the home network when DuckDNS or the internet
+# is down (docs/adr/027). The pod's own self-signed certificate and basic auth. Only in this
+# overlay, which is where the basic auth Secret exists.
+apiVersion: v1
+kind: Service
+metadata:
+  name: obsidian-lan
+spec:
+  type: NodePort
+  # Explicit: the labels of the base do not reach the resources of an overlay.
+  selector:
+    app.kubernetes.io/name: obsidian
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+      nodePort: 30001

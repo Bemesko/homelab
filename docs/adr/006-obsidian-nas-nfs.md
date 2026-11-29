@@ -17,7 +17,7 @@ We want the Obsidian desktop app reachable from any tailnet device through a bro
   - The role now takes a list of volumes (`nas_storage_volumes`) instead of being Immich-specific.
   - `all_squash` to `1000:100` gives the files Obsidian creates the same owner as the existing ones.
 - **The app state (`/config`) lives on local-path, on the laptop.** It is rebuildable state: the open vault, the Electron profile.
-- **Access only through the tailnet, with basic auth.**
+- **Access only through the tailnet, with basic auth.** The home network was added later, with the same basic auth ([ADR 027](027-obsidian-lan-access.md)).
   - The container has a web terminal. So besides the tailnet ACL there is a user and password (`CUSTOM_USER`/`PASSWORD`, in a SOPS Secret in the `tailscale` overlay).
   - `allowPrivilegeEscalation: false` turns off sudo inside the container.
   - CI uses `base`, which has no secret, Ingress or auth.

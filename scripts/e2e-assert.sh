@@ -29,7 +29,7 @@ if [[ "${profile}" == "full" ]]; then
   if grep -A1 '^offsiteBackup:' kubernetes/apps/values.yaml | grep -q 'enabled: true'; then
     offsite_backup=true
   fi
-  apps=(root argocd hello-world cloudnative-pg cert-manager barman-cloud-plugin immich-database immich obsidian natsidian home-assistant-database home-assistant k8s-app-smoke grocery-ops prometheus loki tempo observability otel-gateway otel-agent grafana opencost)
+  apps=(root argocd hello-world cloudnative-pg cert-manager barman-cloud-plugin immich-database immich obsidian natsidian lan-proxy home-assistant-database home-assistant k8s-app-smoke grocery-ops prometheus loki tempo observability otel-gateway otel-agent grafana opencost)
   if [[ "${offsite_backup}" == "true" ]]; then
     apps+=(backup)
   fi
@@ -287,6 +287,28 @@ for ns in obsidian natsidian; do
   page="$(kubectl get --raw "/api/v1/namespaces/${ns}/services/obsidian:http/proxy/")"
   grep -qi '<html' <<<"${page}" || {
     echo "ERROR: unexpected response from Obsidian in ${ns}:" >&2
+    head -c 500 <<<"${page}" >&2
+    exit 1
+  }
+  # The home network fallback relies on the HTTPS port of the image (docs/adr/027).
+  page="$(kubectl -n "${ns}" exec deployment/obsidian -c obsidian -- curl -fsSk https://127.0.0.1:3001/)"
+  grep -qi '<html' <<<"${page}" || {
+    echo "ERROR: unexpected HTTPS response from Obsidian in ${ns}:" >&2
+    head -c 500 <<<"${page}" >&2
+    exit 1
+  }
+done
+
+echo "==> lan-proxy routes both vault host names on port 443 of the node (docs/adr/027)"
+kubectl -n lan-proxy rollout status deployment/lan-proxy --timeout=300s
+node_ip="$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')"
+for vault in borbsidian natsidian; do
+  host="${vault}.lan.test"
+  # -k: base has no certificate resolver, so Traefik answers with its self-signed certificate.
+  page="$(curl -fsSk --retry 12 --retry-delay 5 --retry-all-errors --max-time 20 \
+    --connect-to "${host}:443:${node_ip}:443" "https://${host}/")"
+  grep -qi '<html' <<<"${page}" || {
+    echo "ERROR: unexpected response from lan-proxy for ${host}:" >&2
     head -c 500 <<<"${page}" >&2
     exit 1
   }
