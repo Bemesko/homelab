@@ -5,7 +5,6 @@
       - slirp4netns
       - dbus-user-session
       - acl
-      - systemd-container
       - git
       - gh
       - make
@@ -19,6 +18,35 @@
     state: present
     update_cache: true
     cache_valid_time: 3600
+
+# systemd-container depends on the exact version of systemd: installed as "latest" on a host that is behind, it
+# upgrades systemd, udev, systemd-resolved and libpam-systemd on a live k3s node. So it is installed at the
+# version of the systemd that is already there, once. After that apt (unattended-upgrades) keeps both in step,
+# so a later systemd upgrade needs nothing from this role. If that exact version has left the archive, it falls
+# back to a plain install (the upgrade) and says so.
+- name: Gather the installed packages
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: Install systemd-container at the version of the installed systemd
+  when: "'systemd-container' not in ansible_facts['packages']"
+  block:
+    - name: Install the pinned systemd-container
+      ansible.builtin.apt:
+        name: "systemd-container={{ ansible_facts['packages']['systemd'][0]['version'] }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+  rescue:
+    - name: Say that the pinned version is not available
+      ansible.builtin.debug:
+        msg: >-
+          systemd-container {{ ansible_facts['packages']['systemd'][0]['version'] }} is not in the archive any more:
+          installing the current one, which upgrades systemd and its libraries.
+    - name: Install systemd-container (the current version)
+      ansible.builtin.apt:
+        name: systemd-container
+        state: present
 
 - name: Create the directory of the home image
   ansible.builtin.file:
@@ -96,7 +124,9 @@
 
 - name: Remember the UID of the claude user
   ansible.builtin.set_fact:
-    claude_code_uid: "{{ getent_passwd[claude_code_user][1] if getent_passwd[claude_code_user] is not none else '' }}"
+    claude_code_uid: >-
+      {{ ansible_facts['getent_passwd'][claude_code_user][1]
+      if ansible_facts['getent_passwd'][claude_code_user] is not none else '' }}
 
 - name: Own the home
   ansible.builtin.file:
