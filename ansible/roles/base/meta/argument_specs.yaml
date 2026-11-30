@@ -12,3 +12,7 @@ argument_specs:
         type: list
         elements: str
         default: [curl, jq, nfs-common, python3-kubernetes, python3-yaml]
+      base_helm_enabled:
+        description: Install helm (the server only; false on the cloud agents)
+        type: bool
+        default: true

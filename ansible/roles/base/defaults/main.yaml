@@ -5,3 +5,5 @@ base_packages:
   - nfs-common
   - python3-kubernetes
   - python3-yaml
+# false on the cloud agents: only the server runs helm (group_vars/k3s_agent.yaml).
+base_helm_enabled: true

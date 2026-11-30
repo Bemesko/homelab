@@ -1,8 +1,22 @@
 # Managed by Ansible (homelab)
+{% if k3s_mode == 'agent' %}
+server: {{ k3s_server_url | to_json }}
+token: {{ k3s_agent_token | to_json }}
+{% if k3s_node_labels | length > 0 %}
+node-label: {{ k3s_node_labels | to_json }}
+{% endif %}
+{% if k3s_node_taints | length > 0 %}
+node-taint: {{ k3s_node_taints | to_json }}
+{% endif %}
+{% else %}
 write-kubeconfig-mode: "0600"
 disable:
   - traefik
 tls-san: {{ k3s_tls_sans | to_json }}
+{% if k3s_agent_token | length > 0 %}
+agent-token: {{ k3s_agent_token | to_json }}
+{% endif %}
+{% endif %}
 kubelet-arg:
   - "image-gc-high-threshold={{ k3s_image_gc_high_threshold }}"
   - "image-gc-low-threshold={{ k3s_image_gc_low_threshold }}"

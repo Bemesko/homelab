@@ -1,0 +1,42 @@
+#cloud-config
+# Managed by OpenTofu (infra/oracle; ADR 029). First boot only: the VM gets a user for Ansible
+# and joins the tailnet. Everything else (k3s, packages, updates) is Ansible's (`make apply`).
+hostname: ${hostname}
+manage_etc_hosts: true
+ssh_pwauth: false
+disable_root: true
+
+users:
+  - name: ${ansible_user}
+    gecos: Ansible
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+%{ for key in ssh_keys ~}
+      - ${key}
+%{ endfor ~}
+
+package_update: true
+packages:
+  - curl
+  - gnupg
+%{ if oracle_iptables ~}
+  - iptables-persistent
+%{ endif ~}
+
+runcmd:
+  # Tailscale's official apt repository, over HTTPS.
+  - . /etc/os-release && curl -fsSL "https://pkgs.tailscale.com/stable/ubuntu/$VERSION_CODENAME.noarmor.gpg" -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+  - . /etc/os-release && curl -fsSL "https://pkgs.tailscale.com/stable/ubuntu/$VERSION_CODENAME.tailscale-keyring.list" -o /etc/apt/sources.list.d/tailscale.list
+  - apt-get update
+  - apt-get install -y tailscale
+  - systemctl enable --now tailscaled
+%{ if oracle_iptables ~}
+  # Oracle's Ubuntu images reject everything but SSH in iptables. Open the tailnet interface only; the
+  # public interface keeps the image's rules, so nothing new is exposed to the internet.
+  - iptables -I INPUT 1 -i tailscale0 -j ACCEPT
+  - netfilter-persistent save
+%{ endif ~}
+  # One-use, short-lived, tagged pre-authorized key (README). `tailscale0` is the interface k3s's flannel uses.
+  - tailscale up --auth-key='${tailscale_auth_key}' --hostname=${hostname} --advertise-tags=${tailscale_tag} --ssh=false
