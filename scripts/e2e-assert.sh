@@ -174,9 +174,10 @@ rc_real=/opt/claude-code/current/claude
   echo "ERROR: unexpected ExecStart of claude-remote-control: ${rc_exec}" >&2
   exit 1
 }
-# No session is pre-created at start (it failed on the laptop for an unknown reason): the flag must stay.
-if [[ "${rc_exec}" != *" --no-create-session-in-dir | grep "* ]]; then
-  echo "ERROR: claude-remote-control must pass --no-create-session-in-dir" >&2
+# Without the session created at start claude does not keep its environment across restarts (ADR 026): the flag
+# must not come back by accident.
+if [[ "${rc_exec}" == *"--no-create-session-in-dir"* ]]; then
+  echo "ERROR: claude-remote-control must not pass --no-create-session-in-dir" >&2
   exit 1
 fi
 rc_tmp="$(mktemp -d)"
@@ -207,6 +208,56 @@ grep -qx 'startup error on stderr' "${rc_tmp}/err" || {
   echo "ERROR: stderr of Remote Control must reach the journal untouched" >&2
   exit 1
 }
+echo "==> Claude Code: stopping Remote Control is clean (the log filter outlives claude; nothing is left)"
+# systemd signals the whole control group. A fake claude that traps SIGTERM and keeps writing to stdout for a
+# moment (as the real one does while it unregisters its environment) must finish without a write error, exit
+# through its trap, leave its last line in the journal, and no process may survive. The unit is the installed
+# one, with only the binary replaced.
+cat >"${rc_tmp}/claude-stop" <<'FAKE'
+#!/bin/bash
+dir="$(dirname "$0")"
+trap 'echo "[12:00:09] stop requested"; for i in 1 2 3 4 5; do sleep 0.3; echo "[12:00:1${i}] cleaning ${i}" || touch "${dir}/write-failed"; done; touch "${dir}/clean-exit"; echo "[12:00:20] final line"; exit 143' TERM
+trap 'touch "${dir}/epipe"' PIPE
+touch "${dir}/started"
+while true; do printf '\033[2K* redraw\n'; sleep 0.2; done
+FAKE
+chmod 0755 "${rc_tmp}/claude-stop"
+chmod 0777 "${rc_tmp}"
+rc_stop_unit=/etc/systemd/user/e2e-rc-stop.service
+sed -e '/^ConditionPathExists=/d' -e '/^Wants=/d' -e '/^After=/d' -e "s#${rc_real}#${rc_tmp}/claude-stop#" "${rc_unit}" | sudo tee "${rc_stop_unit}" >/dev/null
+user_systemctl daemon-reload
+user_systemctl start e2e-rc-stop.service
+for _ in $(seq 1 30); do
+  [[ -e "${rc_tmp}/started" ]] && break
+  sleep 0.5
+done
+[[ -e "${rc_tmp}/started" ]] || {
+  echo "ERROR: the fake Remote Control did not start under systemd" >&2
+  user_systemctl status e2e-rc-stop.service --no-pager >&2 || true
+  exit 1
+}
+user_systemctl stop e2e-rc-stop.service
+rc_problem=""
+[[ -e "${rc_tmp}/clean-exit" ]] || rc_problem="claude did not finish through its trap"
+{ [[ -e "${rc_tmp}/epipe" ]] || [[ -e "${rc_tmp}/write-failed" ]]; } && rc_problem="claude wrote to a closed pipe while stopping"
+[[ "$(user_systemctl is-failed e2e-rc-stop.service || true)" != "failed" ]] || rc_problem="the unit ended up failed after a stop"
+pgrep -f "${rc_tmp}/claude-stop" >/dev/null && rc_problem="a process survived the stop"
+rc_journal=""
+for _ in $(seq 1 20); do
+  # By user id: on the runner the user unit's name is not recorded in the entries (--user-unit finds none).
+  rc_journal="$(sudo journalctl "_UID=${claude_uid}" --no-pager -o cat 2>/dev/null || true)"
+  grep -q 'final line' <<<"${rc_journal}" && break
+  sleep 0.5
+done
+grep -q 'final line' <<<"${rc_journal}" || rc_problem="the last line of claude is not in the journal"
+grep -qF '* redraw' <<<"${rc_journal}" && rc_problem="the redraws reached the journal"
+if [[ -n "${rc_problem}" ]]; then
+  echo "ERROR: ${rc_problem}" >&2
+  echo "${rc_journal}" >&2
+  exit 1
+fi
+sudo rm -f "${rc_stop_unit}"
+user_systemctl daemon-reload
 rm -rf "${rc_tmp}"
 
 echo "==> Claude Code: docker run works as the claude user (rootless)"
