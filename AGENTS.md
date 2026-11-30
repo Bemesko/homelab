@@ -12,7 +12,7 @@
 - `kubernetes/workloads/<app>/{base,overlays/tailscale}`: `base` is what CI uses (no Tailscale)
 - Apps from other repos in the org or the personal `Bemesko` account, public only (template `bernats-homelab/repotpl-k8s-app`): only the entry under `apps:` in `kubernetes/apps/values.yaml`; the kustomize lives in the app repo's `deploy/`
 - `pipelines/`: pipeline pieces the app repositories use by reference (composite actions; reusable workflows must be `.github/workflows/lib-*.yaml`). Never copy them into an app repo
-- `docs/adr/NNN-*.md`: architecture decisions
+- `docs/adr/NNN-*.md`: architecture decisions and `docs/post-mortem/YYYY-MM-DD-slug.md`: post mortems. Both are published on the portfolio site (ADR 028), which builds from them: an ADR keeps the header `# NNN — Title` + `- **Status:**` + `- **Date:**` and a file name starting with `NNN-`, or the site's deploy fails
 
 # Constraints
 
@@ -23,7 +23,7 @@
 - Every `command`/`shell` has `changed_when`/`creates`; the e2e requires changed=0 on the second run
 - Chart version changes: only in `kubernetes/apps/values.yaml`
 - An image pinned in `kubernetes/values/` needs a `# renovate: image=<repository>` comment right above its `tag:` (digest with the `sha256:` prefix), or Renovate never updates it (ADR 021)
-- Version updates come from self-hosted Renovate (`renovate.json`, shared preset `renovate/default.json`, ADR 021) and automerge on a green `ci-ok`: a new kind of version pin needs a Renovate manager, and a pin that CI cannot test needs an `automerge: false` rule. A new version of our own apps (`apps.<name>.targetRevision`) is automerged without an e2e. The Renovate GitHub App key is the one credential kept in the repository's Actions secrets
+- Version updates come from self-hosted Renovate (`renovate.json`, shared preset `renovate/default.json`, ADR 021) and automerge on a green `ci-ok`: a new kind of version pin needs a Renovate manager, and a pin that CI cannot test needs an `automerge: false` rule. A new version of our own apps (`apps.<name>.targetRevision`) is automerged without an e2e. The Renovate GitHub App key is the one credential kept in the repository's Actions secrets, besides the optional `bemesko-site-dispatch` App key of `publish-docs` (ADR 028)
 - Grafana dashboards: only through `scripts/vendor-dashboards.sh` (version + sha256 in `dashboards.lock`, tweaks in `patches/*.jq`); never paste dashboard JSON by hand (our own dashboards live in `dashboards/<folder>/`, outside the lock). Alert rules: `base/alerts/*.yaml`, with `severity` critical, warning or info
 - External apps always by `vX.Y.Z` tag (never a branch) and in the `homelab-apps` AppProject; the GitHub App and GHCR credentials only in `ansible/secrets/` (optional)
 - SLOs (ADR 024): edit only `observability/base/slos/specs/`, then `scripts/generate-slos.sh`; never edit `slos/rules/`. Email comes from the burn-rate rules in `alerts/slo.yaml`: a new cause alert is `info` unless no SLO can see the problem and someone has to act

@@ -1,0 +1,51 @@
+name: publish-docs
+
+# Starts a deploy of the portfolio site (Bemesko/bemesko.github.io) when the ADRs or post mortems change,
+# so /homelab there follows this repository (docs/adr/028). The site pulls the files itself at build time.
+# Never add a pull_request trigger: this repository is public and the job holds the GitHub App key.
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/adr/**
+      - docs/post-mortem/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-docs
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-26.04
+    steps:
+      # The App only has "Actions: write" on the site: it can start workflows there, nothing else.
+      # Without it (variable unset) nothing breaks: the site rebuilds every other day on its own.
+      - name: GitHub App token for the site
+        id: token
+        if: ${{ vars.SITE_DISPATCH_CLIENT_ID != '' }}
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.SITE_DISPATCH_CLIENT_ID }}
+          private-key: ${{ secrets.SITE_DISPATCH_PRIVATE_KEY }}
+          owner: Bemesko
+          repositories: bemesko.github.io
+          permission-actions: write
+
+      - name: Start the site deploy
+        env:
+          CLIENT_ID: ${{ vars.SITE_DISPATCH_CLIENT_ID }}
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          later="The site rebuilds every other day and picks the change up then."
+          if [[ -z "${CLIENT_ID}" ]]; then
+            echo "::notice::site dispatch not configured (variable SITE_DISPATCH_CLIENT_ID). ${later}"
+          elif [[ -n "${GH_TOKEN}" ]] &&
+            gh api --method POST repos/Bemesko/bemesko.github.io/actions/workflows/deploy.yml/dispatches -f ref=main; then
+            echo "::notice::site deploy started: https://github.com/Bemesko/bemesko.github.io/actions/workflows/deploy.yml"
+          else
+            echo "::warning::could not start the site deploy. ${later}"
+          fi
