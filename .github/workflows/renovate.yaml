@@ -52,7 +52,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
-      RENOVATE_IMAGE: ghcr.io/renovatebot/renovate:45.6.0@sha256:7ade80da764bf37c73da80bed54df334f90b071356e66a374dcf482a1d8dbfdc
+      RENOVATE_IMAGE: ghcr.io/renovatebot/renovate:45.6.2@sha256:a54deea89f5a706ec635d47ee52903497bf1ad06161d1549977f6a9d5d653b5a
     steps:
       # The App token (not GITHUB_TOKEN) is what makes CI run on the pull requests Renovate opens.
       - name: GitHub App token

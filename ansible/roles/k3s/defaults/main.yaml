@@ -7,3 +7,8 @@ k3s_registry_mirrors: {}
 # The node IP is the first IPv4 tailnet address, so it does not change when the default route moves
 # between the wired port and Wi-Fi (ADR 017). Empty when Tailscale is off (CI).
 k3s_node_ip: "{{ ((tailscale_check_ips | default([]) | select('match', '^[0-9.]+$') | list | first) | default('')) if (tailscale_enabled | bool) else '' }}"
+# Kubelet image garbage collection (percent of the filesystem that holds containerd). The k3s defaults
+# (85/80) never fire on this 113G disk before the Renovate rollouts have piled up old image versions.
+# GC starts above the high threshold and deletes unused images until usage is below the low one.
+k3s_image_gc_high_threshold: 70
+k3s_image_gc_low_threshold: 60
