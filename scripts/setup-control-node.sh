@@ -23,7 +23,7 @@ readonly ANSIBLE_LINT_VERSION="26.10.1"
 # renovate: datasource=pypi depName=pre-commit
 readonly PRE_COMMIT_VERSION="4.7.0"
 # renovate: datasource=pypi depName=kubernetes
-readonly KUBERNETES_PY_VERSION="37.0.1"
+readonly KUBERNETES_PY_VERSION="37.0.3"
 # For the Ansible OpenTelemetry callback, enabled only on the control node (see the Makefile).
 # renovate: datasource=pypi depName=opentelemetry-sdk
 readonly OTEL_PY_VERSION="1.45.2"
