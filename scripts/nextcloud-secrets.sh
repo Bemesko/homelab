@@ -28,7 +28,7 @@ for name in "${tailnet_fqdn}" "${lan_domain}"; do
   fi
 done
 
-# Space separated: the image's entrypoint splits NEXTCLOUD_TRUSTED_DOMAINS on spaces.
+# Space separated: the start hook (before-starting.sh) splits it on spaces.
 domains="${tailnet_fqdn} ${lan_domain}"
 sops set "${CREDENTIALS}" '["stringData"]["NEXTCLOUD_TRUSTED_DOMAINS"]' "$(jq -Rn --arg v "${domains}" '$v')"
 

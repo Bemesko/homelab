@@ -15,6 +15,15 @@ for app in files_external calendar contacts tasks deck; do
   fi
 done
 
+# Trusted domains. The chart only passes `localhost` to the installer (the tailnet name must not be versioned);
+# the real names come from the Secret, space separated, and go to indices 10 and up, so the installer's own
+# entries (0 and 1) are never touched. Setting the same value again changes nothing.
+index=10
+for domain in ${NC_EXTRA_TRUSTED_DOMAINS:-}; do
+  occ config:system:set trusted_domains "${index}" --value="${domain}"
+  index=$((index + 1))
+done
+
 # Settings. The cache and the file locking (APCu + Valkey) come from REDIS_HOST: the image writes
 # its own redis.config.php, so they are not repeated here.
 occ config:system:set default_phone_region --value=BR

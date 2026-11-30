@@ -12,7 +12,17 @@ metadata:
 spec:
   project: default
   sources:
-    # Tailscale Ingress, SOPS credentials and the NAS SSD root only on the laptop; CI uses base.
+    - repoURL: {{ .Values.charts.nextcloud.repoURL }}
+      chart: {{ .Values.charts.nextcloud.chart }}
+      targetRevision: {{ .Values.charts.nextcloud.version | quote }}
+      helm:
+        releaseName: nextcloud
+        valueFiles:
+          - $values/kubernetes/values/nextcloud.yaml
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      ref: values
+    # Valkey, the start hook and (on the laptop) the Tailscale Ingress and the SOPS credentials; CI uses base.
     - repoURL: {{ .Values.repoURL }}
       targetRevision: {{ .Values.targetRevision }}
       path: kubernetes/workloads/nextcloud/{{ ternary "overlays/tailscale" "base" .Values.tailscaleOperator.enabled }}

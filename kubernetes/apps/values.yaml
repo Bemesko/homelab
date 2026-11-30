@@ -83,6 +83,11 @@ charts:
     repoURL: oci://ghcr.io/immich-app/immich-charts
     chart: immich
     version: 0.13.4
+  # Nextcloud (docs/adr/028). Its optional Redis/PostgreSQL/MariaDB subcharts stay off: the database is CNPG.
+  nextcloud:
+    repoURL: https://nextcloud.github.io/helm/
+    chart: nextcloud
+    version: 9.4.6
   # Observability (docs/adr/008). The Grafana charts moved to grafana-community.
   prometheus:
     repoURL: https://prometheus-community.github.io/helm-charts

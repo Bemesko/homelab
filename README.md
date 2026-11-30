@@ -342,7 +342,7 @@ Nextcloud gives Bernardo and Natalia a Google Drive-like interface (web, desktop
 
 ### 1. NAS: the `nextcloud` export (once, in the OMV UI)
 
-Create a shared folder **inside `data-with-backup`** (so the NAS replica and the off-site backup include it) and an NFS share, **Read/Write**, for the laptop's Tailscale IP `/32`, with the same options as the other exports. The folder must be writable by uid/gid **33** (`www-data`): either make it the owner, or add `all_squash,anonuid=33,anongid=33` to the share's extra options. The SSD root (the `photos` export) must be readable by uid 33. PVCs are immutable, so the export must exist before the first sync.
+Create a shared folder **inside `data-with-backup`** (so the NAS replica and the off-site backup include it) and an NFS share, **Read/Write**, for the laptop's Tailscale IP `/32`, with the same options as the other exports. The folder must be writable by uid/gid **33** (`www-data`): either make it the owner, or add `all_squash,anonuid=33,anongid=33` to the share's extra options. The SSD root (the `photos` export) must be readable by uid 33. Nextcloud keeps the users' files in a `data` folder inside it, created on the first start. PVCs are immutable, so the export must exist before the first sync.
 
 ### 2. Inventory (`ansible/inventory/local.yaml`)
 

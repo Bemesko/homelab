@@ -1,8 +1,6 @@
 # The PVCs, synced by the same Application that mounts them (local-path only binds a PVC
 # when a pod uses it: WaitForFirstConsumer).
-# base = CI (local-path); overlays/nas = the user data on an NFS PV of the NAS (nas_storage role).
-# The SSD root (read-only) only exists with the NAS: CI has nothing to show, and the Deployment
-# mounts it from overlays/tailscale.
+# base = CI (local-path); overlays/nas = NFS PVs of the NAS (nas_storage role).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: nextcloud

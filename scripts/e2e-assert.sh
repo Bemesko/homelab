@@ -539,6 +539,20 @@ for user in admin bernardo natalia; do
     exit 1
   }
 done
+# The SSD root of the NAS is an empty local volume in CI; the hook must still create the read-only External Storage.
+nc_occ files_external:list --output=json | python3 -c '
+import json, sys
+mounts = json.load(sys.stdin)
+ok = any(
+    m.get("configuration", {}).get("datadir") == "/mnt/nas-ssd"
+    and str(m.get("options", {}).get("readonly")).lower() == "true"
+    for m in mounts
+)
+sys.exit(0 if ok else 1)' || {
+  echo "ERROR: the read-only External Storage /mnt/nas-ssd was not created" >&2
+  nc_occ files_external:list --output=json >&2
+  exit 1
+}
 mode="$(nc_occ config:app:get core backgroundjobs_mode)"
 [[ "${mode}" == "cron" ]] || {
   echo "ERROR: Nextcloud background jobs mode is '${mode}', expected cron" >&2

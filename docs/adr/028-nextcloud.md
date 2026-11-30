@@ -9,15 +9,16 @@ Issue [Bemesko/homelab#106](https://github.com/Bemesko/homelab/issues/106) asks 
 
 ## Decision
 
-- **Plain manifests (kustomize), not the Helm chart.** This is a judgment call, not a constraint: the official chart (`nextcloud/helm` 9.4.x, same Nextcloud 35.0.3) could do most of it, with an external database through `existingSecret`, hooks, a cron sidecar, `extraVolumes` and `extraEnv`. Its Redis, PostgreSQL and MariaDB subcharts are optional and off by default, but they use `bitnamilegacy/*` images, so they are not an option either way. What tipped it: the start hook is a real shell file (checked by shellcheck) instead of a string in the values, the CI/laptop split of credentials and NAS volumes is a kustomize overlay as in Home Assistant, and the CNPG cluster and Valkey would be separate manifests next to the chart anyway. Immich does use a chart, so both styles already exist in the repo. The app follows the Home Assistant layout ([ADR 009](009-home-assistant.md)): the Deployment, a CNPG database ([ADR 014](014-postgres-backups-barman-rustfs.md)) and the PVCs in separate Applications, and every image pinned by digest for Renovate ([ADR 021](021-dependency-updates-renovate.md)).
-- **Apache image + a `cron` container.** Both run the same image. Background jobs run through `cron.php` every 5 minutes, so nothing waits for someone to open the page. Valkey (no persistence) holds the cache and the file locks.
+- **The official Helm chart** (`nextcloud/helm`, version in `kubernetes/apps/values.yaml` like the other charts, values in `kubernetes/values/nextcloud.yaml`), the same way as Immich ([ADR 005](005-immich-nas-nfs.md)). It provides the Deployment, the Service, the cron sidecar and the probes. Its optional Redis, PostgreSQL and MariaDB subcharts stay off (they use `bitnamilegacy/*` images): the database is a CNPG cluster ([ADR 014](014-postgres-backups-barman-rustfs.md)) wired through `externalDatabase.existingSecret`, and the cache is a small Valkey Deployment. The Nextcloud image is pinned by digest in the values, and Renovate moves it apart from the chart, as with Immich ([ADR 021](021-dependency-updates-renovate.md)).
+- **What stays in kustomize** (`workloads/nextcloud`, extra sources of the same Application): Valkey, the start hook as a ConfigMap (a real shell file, checked by shellcheck, mounted through `extraVolumes`), the Tailscale Ingress, the SOPS credentials and the PVCs. The chart's own `/var/www/html` PVC stays on `local-path`.
+- **Cron sidecar + Valkey.** Background jobs run through `cron.php` every 5 minutes, so nothing waits for someone to open the page. Valkey (no persistence) holds the cache and the file locks.
 - **Two kinds of files on the NAS:**
 
   | Data | Where | Why |
   |---|---|---|
-  | The users' own files (`data/`) | NAS, new `rw` export `nextcloud` (PV `nextcloud-data`) | Nextcloud owns this tree and indexes it; it should not be edited through SMB |
+  | The users' own files (`data/`) | NAS, new `rw` export `nextcloud` (PV `nextcloud-data`), in its `data` folder | Nextcloud owns this tree and indexes it; it should not be edited through SMB |
   | The SSD root | NAS, the existing `photos` export, **read-only** (PV `nextcloud-ssd`), mounted as an External Storage | Browse and download what already lives on the NAS, with no copy and no change to its layout |
-  | Code, `config.php`, installed apps (`/var/www/html`) | laptop disk (`local-path`) | PHP on NFS is slow; the image and the database rebuild it |
+  | Code, `config.php`, installed apps (`/var/www/html`) | laptop disk (`local-path`, the chart's PVC) | PHP on NFS is slow; the image and the database rebuild it |
   | Postgres | laptop disk (`local-path`), backups to RustFS | a database on NFS corrupts easily |
 
   The External Storage is read-only on purpose: Nextcloud keeps its own file index and would not see changes made through SMB or Syncthing until the next scan, and a write through two paths could race. Its previews and sharing are off, so browsing does not make Nextcloud thumbnail the whole collection.
@@ -30,7 +31,7 @@ Issue [Bemesko/homelab#106](https://github.com/Bemesko/homelab/issues/106) asks 
 
 ## Rejected alternatives
 
-- **The official Helm chart.** A reasonable alternative, as explained above; not chosen for the hook, the overlays and the extra manifests it would still need. Switching later means a `charts.nextcloud` entry in `kubernetes/apps/values.yaml` and the same PVs, database and Secret names.
+- **Plain kustomize manifests for everything.** It was the first draft (the PR's first commits). It worked, but it meant owning a Deployment the chart already maintains. The chart wins on upkeep; the cost is that the start hook and the credentials sit beside it as extra sources.
 - **Everything as Nextcloud primary storage, or only External Storage.** The first would force a migration of what is already on the NAS; the second would leave nowhere for the phone, the calendar and the users' own files. Both are used, each for what it does well.
 - **A writable External Storage over the SSD root.** Convenient, but it hides the index problem above and puts the whole NAS one click from a mistake. It can be added later with its own export.
 - **Redis from the Bitnami chart or the `redis` image.** Valkey is the same protocol without the licence change.
@@ -40,7 +41,9 @@ Issue [Bemesko/homelab#106](https://github.com/Bemesko/homelab/issues/106) asks 
 - **Changes made outside Nextcloud** (SMB, Syncthing) show up in the read-only mount when a folder is opened (`filesystem_check_changes`), not instantly, and are not searchable by content.
 - **The first start needs the internet** to install the apps from the Nextcloud app store. Later starts do not, because the apps live in the `nextcloud-html` volume; a failing hook keeps the pod from becoming Ready.
 - **A `make reset`** loses `/var/www/html` and the database. The image recreates the code, the database comes back through the Barman backup, and the files stay on the NAS. The start hook recreates the users only if the database is empty.
-- **Uid 33.** The `nextcloud` export must be writable by uid/gid 33 (`www-data`), and the SSD root must be readable by it.
+- **Uid 33.** The `nextcloud` export must be writable by uid/gid 33 (`www-data`), and the SSD root must be readable by it. The chart mounts the data PVC with `subPath: data`, so the files live in `<export>/data` and the kubelet creates that folder.
+- **The trusted domains are set by the start hook**, not by the chart: the chart only lets us pass them as plain values, and the tailnet name must not be versioned. The installer only sees `localhost`.
+- **The CI has an empty SSD root.** The `nextcloud-ssd` PVC is an empty local volume in CI, so the e2e checks that the read-only External Storage gets created, but not the NFS path.
 - **The apps from the app store** are not pinned by digest: their versions follow the Nextcloud release, and their updates go through the app store, outside Renovate.
-- **No e2e of the NAS path.** CI uses `local-path` and has no SSD root, so the External Storage mount is covered only on the laptop (`nas_storage` assert and test mount).
-- **HTTP in the pod network.** The probes and the LAN proxy talk plain HTTP to the Service; only the Tailscale and DuckDNS edges terminate TLS.
+- **No e2e of the NAS path.** CI uses `local-path`, so the NFS mounts are covered only on the laptop (`nas_storage` assert and test mount).
+- **HTTP in the pod network.** The probes and the LAN proxy talk plain HTTP to the chart's Service; only the Tailscale and DuckDNS edges terminate TLS.
