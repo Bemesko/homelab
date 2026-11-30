@@ -13,7 +13,7 @@ Until now only Immich had a backup, through its own job (a daily `pg_dump` to th
 ## Decision
 
 **One CNPG-native mechanism for every cluster:**
-- a daily base backup at 02:00;
+- a daily base backup, staggered 20 minutes apart from 02:00 UTC (immich 02:00, home-assistant 02:20, grocery-ops 02:40, bernats-finances 03:00), so the backups do not hit the NAS together;
 - continuous WAL archiving;
 - a 14-day point-in-time recovery window;
 - the data stored on the NAS.
@@ -27,7 +27,7 @@ Until now only Immich had a backup, through its own job (a daily `pg_dump` to th
 - **Per cluster:**
   - an `ObjectStore` (zstd for WAL and data, `retentionPolicy: 14d`);
   - the plugin as WAL archiver on the `Cluster`;
-  - a `ScheduledBackup` (`method: plugin`, 02:00, before the 03:00 replica).
+  - a `ScheduledBackup` (`method: plugin`, staggered as above; the 03:00 NAS-local replica is 06:00 UTC, so no clash).
   - In this repo they live in `database/overlays/nas`. The external apps get them from the template (`repotpl-k8s-app`), in their tailscale overlay.
 - **Without the NAS (CI)** neither RustFS nor the backups exist. cert-manager and the plugin still run and are checked in the e2e.
 
