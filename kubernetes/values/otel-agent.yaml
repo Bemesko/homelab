@@ -38,7 +38,7 @@ securityContext:
     drop: [ALL]
     add: [DAC_READ_SEARCH]
 
-# Also runs on the cloud worker nodes (ADR 027), which carry the node.homelab/location=cloud taint.
+# Also runs on the cloud worker nodes (ADR 028), which carry the node.homelab/location=cloud taint.
 tolerations:
   - key: node.homelab/location
     operator: Equal

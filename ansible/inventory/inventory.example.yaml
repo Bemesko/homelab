@@ -49,7 +49,7 @@ all:
             - <nas-tailnet-ipv4>
             - <nas-tailnet-ipv6>
             - <nas-lan-ip>
-    # Cloud worker nodes (issue #44, ADR 027): free-tier a VM created by `make oracle-apply`
+    # Cloud worker nodes (issue #44, ADR 028): free-tier a VM created by `make oracle-apply`
     # (the cloud-init puts them on the tailnet). They join the notebook's k3s as agents; nothing runs on
     # them unless it tolerates the node.homelab/location=cloud taint. Needs k3s_agent_token in the secrets.
     k3s_agent:
