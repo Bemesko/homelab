@@ -7,6 +7,11 @@ SHELL := /usr/bin/env bash
 export ANSIBLE_CONFIG := $(CURDIR)/ansible/ansible.cfg
 export PATH := $(HOME)/.local/bin:$(PATH)
 
+# Colored Ansible output even when piped (JOURNAL's tee, assert-idempotent.sh). NO_COLOR=1 make ... disables it.
+ifndef NO_COLOR
+export ANSIBLE_FORCE_COLOR := 1
+endif
+
 # ASK_BECOME_PASS=0 when the laptop's sudo does not ask for a password (NOPASSWD).
 ASK_BECOME_PASS ?= 1
 BECOME_FLAGS := $(if $(filter 1,$(ASK_BECOME_PASS)),--ask-become-pass,)
