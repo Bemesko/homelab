@@ -14,6 +14,7 @@ templates:
   - templates/observability.yaml
   - templates/obsidian.yaml
   - templates/natsidian.yaml
+  - templates/lan-proxy.yaml
   - templates/opencost.yaml
   - templates/otel-agent.yaml
   - templates/otel-gateway.yaml

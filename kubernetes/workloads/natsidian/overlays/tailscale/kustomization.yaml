@@ -1,4 +1,5 @@
-# Laptop: exposed on the tailnet as https://natsidian.<your-tailnet>, with basic auth.
+# Laptop: exposed on the tailnet as https://natsidian.<your-tailnet>, with basic auth, and on the home
+# network (service-lan.yaml and workloads/lan-proxy, docs/adr/027).
 # The secret lives only here because CI does not decrypt secrets outside hello-world.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -6,6 +7,7 @@ namespace: natsidian
 resources:
   - ../../base
   - ingress.yaml
+  - service-lan.yaml
 generators:
   - secret-generator.yaml
 patches:
