@@ -1,10 +1,17 @@
 #!/bin/sh
 # Runs on every start of the nextcloud container, after the installation/upgrade and before Apache
 # (/docker-entrypoint-hooks.d/before-starting). Everything here is idempotent: a second run changes nothing.
-# It runs as root, so occ goes through runuser (the files belong to www-data).
+# The image's entrypoint runs hook scripts as www-data, who owns the files; run by hand as root (the e2e does),
+# occ goes through runuser. Either way occ ends up running as www-data.
 set -eu
 
-occ() { runuser -u www-data -- php /var/www/html/occ "$@"; }
+occ() {
+  if [ "$(id -u)" = 0 ]; then
+    runuser -u www-data -- php /var/www/html/occ "$@"
+  else
+    php /var/www/html/occ "$@"
+  fi
+}
 # Progress markers for the container log (never a password or a domain).
 step() { echo "before-starting: $*"; }
 
