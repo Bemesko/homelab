@@ -77,6 +77,30 @@
   become: false
   when: (ansible_connection | default('ssh')) != 'local'
 
+# `make kubeconfig` writes ~/.kube/notebook.yaml; ~/.kube/config points at it so a plain `kubectl` or
+# `helm` on the Pi reaches the cluster without KUBECONFIG. The link may dangle until the first
+# `make kubeconfig`. A real file already at ~/.kube/config is left alone.
+- name: Check ~/.kube/config
+  ansible.builtin.stat:
+    path: "{{ control_node_toolchain_home }}/.kube/config"
+  register: control_node_toolchain_kube_config
+  become: false
+
+- name: Create ~/.kube
+  ansible.builtin.file:
+    path: "{{ control_node_toolchain_home }}/.kube"
+    state: directory
+    mode: "0700"
+  become: false
+
+- name: Make the cluster kubeconfig the default one
+  ansible.builtin.file:
+    src: notebook.yaml
+    dest: "{{ control_node_toolchain_home }}/.kube/config"
+    state: link
+  become: false
+  when: not control_node_toolchain_kube_config.stat.exists or control_node_toolchain_kube_config.stat.islnk
+
 - name: Check the installed tools run
   ansible.builtin.command: "{{ control_node_toolchain_home }}/.local/bin/{{ item }}"
   loop:
