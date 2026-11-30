@@ -3,6 +3,9 @@ write-kubeconfig-mode: "0600"
 disable:
   - traefik
 tls-san: {{ k3s_tls_sans | to_json }}
+kubelet-arg:
+  - "image-gc-high-threshold={{ k3s_image_gc_high_threshold }}"
+  - "image-gc-low-threshold={{ k3s_image_gc_low_threshold }}"
 {% if tailscale_enabled | bool %}
 # The node keeps its tailnet address whichever port carries the default route, and flannel
 # stays on the tailnet interface (ADR 017).
