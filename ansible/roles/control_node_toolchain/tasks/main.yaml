@@ -54,6 +54,7 @@
   args:
     chdir: "{{ control_node_toolchain_repo_path }}"
     creates: "{{ control_node_toolchain_stamp }}"
+  register: control_node_toolchain_install
   environment:
     SETUP_SKIP_APT: "1"
     PATH: "{{ control_node_toolchain_home }}/.local/bin:{{ ansible_facts['env']['PATH'] | default('/usr/local/bin:/usr/bin:/bin') }}"
@@ -66,6 +67,16 @@
     mode: "0644"
     force: false
   become: false
+
+# On the Pi the play runs with `--connection local` from the very ansible-core the setup script just
+# reinstalled (pipx --force). The running process keeps the old code in memory but reads the new
+# module_utils from disk, so the next module dies with `run_module() missing ... 'secrets'`. After a
+# real install, stop here; the stamp is already written, so the second run continues at changed=0.
+- name: Stop after reinstalling the Ansible that runs this play
+  ansible.builtin.meta: end_play
+  when:
+    - control_node_toolchain_install is changed
+    - (ansible_connection | default('ssh')) == 'local'
 
 # The private inventory is not in git: the PC pushes its copy. On the Pi itself (local connection)
 # the inventory already is the checkout's, so there is nothing to copy.
