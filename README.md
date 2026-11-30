@@ -258,7 +258,7 @@ Every Postgres (Immich, Home Assistant and the external apps) is backed up by Cl
 
 - **What is kept:**
   - WAL archived continuously (at most every 5 min while there are writes);
-  - a base backup every day at 02:00;
+  - a base backup every day, staggered 20 minutes apart from 02:00 UTC (immich 02:00, home-assistant 02:20, grocery-ops 02:40, bernats-finances 03:00);
   - a 14-day window for restoring to any point in time.
 - **Status:**
   - `kubectl -n <ns> get cluster <cluster> -o jsonpath='{.status.conditions[?(@.type=="ContinuousArchiving")].message}'`

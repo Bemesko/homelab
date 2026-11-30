@@ -22,7 +22,7 @@ secrets_file: "{{ playbook_dir }}/secrets/secrets.sops.yaml"
 
 # Pinned versions of the binaries installed on the laptop
 # renovate: datasource=github-releases depName=k3s-io/k3s versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\+k3s(?<build>\d+)$
-k3s_version: v1.37.1+k3s1
+k3s_version: v1.37.2+k3s1
 k3s_install_script_sha256: ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b
 # renovate: datasource=github-releases depName=helm/helm
 helm_version: v4.3.2

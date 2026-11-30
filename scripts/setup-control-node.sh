@@ -17,13 +17,13 @@ readonly REPO_ROOT
 
 # --- pinned versions (Renovate bumps them; after a manual edit: scripts/update-checksums.sh) ----
 # renovate: datasource=pypi depName=ansible-core
-readonly ANSIBLE_CORE_VERSION="2.21.5"
+readonly ANSIBLE_CORE_VERSION="2.22.0"
 # renovate: datasource=pypi depName=ansible-lint
-readonly ANSIBLE_LINT_VERSION="26.10.1"
+readonly ANSIBLE_LINT_VERSION="26.11.1"
 # renovate: datasource=pypi depName=pre-commit
 readonly PRE_COMMIT_VERSION="4.7.0"
 # renovate: datasource=pypi depName=kubernetes
-readonly KUBERNETES_PY_VERSION="37.0.1"
+readonly KUBERNETES_PY_VERSION="37.0.3"
 # For the Ansible OpenTelemetry callback, enabled only on the control node (see the Makefile).
 # renovate: datasource=pypi depName=opentelemetry-sdk
 readonly OTEL_PY_VERSION="1.45.2"
@@ -41,14 +41,14 @@ readonly HELM_VERSION="v4.3.2"
 readonly HELM_SHA256_AMD64="d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983"
 readonly HELM_SHA256_ARM64="df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0"
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
-readonly KUBECTL_VERSION="v1.37.1"
-readonly KUBECTL_SHA256_AMD64="65691ff77eb6fa44c908b77a1082c9f092c3b9733b5cefabec0d1104890e21a8"
-readonly KUBECTL_SHA256_ARM64="ff749f4b78d9c4f1ec87307df9b50119ed819e2094aa9810cb9acffc3286c8c7"
+readonly KUBECTL_VERSION="v1.37.3"
+readonly KUBECTL_SHA256_AMD64="9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c"
+readonly KUBECTL_SHA256_ARM64="da160b41491cc5c5e575d78bb665810fb900f70fad666d834094b24ec56d304f"
 # OpenTofu for infra/hetzner (`make tofu-plan/tofu-apply`, ADR 019).
 # renovate: datasource=github-releases depName=opentofu/opentofu
-readonly TOFU_VERSION="v1.13.9"
-readonly TOFU_SHA256_AMD64="b34b327cc1ef07178207b6f2cd1f5276537d3e5b7be316500f6dac50d4c0a857"
-readonly TOFU_SHA256_ARM64="5dc196dde75b667e4806d358310ec96742774cd0993c54c1237efee5644b69b8"
+readonly TOFU_VERSION="v1.13.10"
+readonly TOFU_SHA256_AMD64="f606b6117ee03177374806d56d580bde7b512aff69f86d2b9f3148dced4ca375"
+readonly TOFU_SHA256_ARM64="9dcdabf93c5209feaa35a7bb6d41f4d71b0880c4c4dfaf275d612f5b6facc28a"
 
 # Dev/test tools: x86_64 only.
 # renovate: datasource=github-releases depName=yannh/kubeconform

@@ -48,3 +48,11 @@ argument_specs:
         type: list
         elements: str
         default: []
+      k3s_image_gc_high_threshold:
+        description: Disk usage percent above which the kubelet starts deleting unused images
+        type: int
+        default: 70
+      k3s_image_gc_low_threshold:
+        description: Disk usage percent the image garbage collection tries to reach (must be below the high one)
+        type: int
+        default: 60

@@ -17,6 +17,9 @@ tls-san: {{ k3s_tls_sans | to_json }}
 agent-token: {{ k3s_agent_token | to_json }}
 {% endif %}
 {% endif %}
+kubelet-arg:
+  - "image-gc-high-threshold={{ k3s_image_gc_high_threshold }}"
+  - "image-gc-low-threshold={{ k3s_image_gc_low_threshold }}"
 {% if tailscale_enabled | bool %}
 # The node keeps its tailnet address whichever port carries the default route, and flannel
 # stays on the tailnet interface (ADR 017).

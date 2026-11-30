@@ -34,6 +34,14 @@
       An agent needs k3s_agent_token (ansible/secrets) and the server URL. Run the k3s_server play in the same
       run (or set k3s_server_url) so that its MagicDNS name is known.
   when: k3s_mode == 'agent'
+# The kubelet refuses to start when the low threshold is not below the high one.
+- name: Ensure the image GC thresholds are consistent
+  ansible.builtin.assert:
+    that:
+      - 0 < k3s_image_gc_low_threshold | int
+      - k3s_image_gc_low_threshold | int < k3s_image_gc_high_threshold | int
+      - k3s_image_gc_high_threshold | int <= 100
+    fail_msg: The k3s image GC thresholds must satisfy 0 < low < high <= 100.
 
 - name: Configure k3s
   ansible.builtin.template:

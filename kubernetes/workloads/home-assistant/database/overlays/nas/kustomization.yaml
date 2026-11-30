@@ -1,4 +1,4 @@
-# Backups of the home-assistant-database Postgres (docs/adr/014): base backup every day at 02:00 + WAL
+# Backups of the home-assistant-database Postgres (docs/adr/014): base backup every day at 02:20 UTC + WAL
 # archiving to RustFS (s3://cnpg/home-assistant/), 14-day point-in-time window. Only with the NAS:
 # in CI there is no RustFS, so base stays as it is.
 apiVersion: kustomize.config.k8s.io/v1beta1
