@@ -70,7 +70,7 @@ argument_specs:
             description: Key in nas_storage_exports
             type: str
             required: true
-            choices: [photos, data, obsidian, natsidian, home_assistant, backups]
+            choices: [photos, data, obsidian, natsidian, nextcloud, home_assistant, backups]
           namespace:
             type: str
             required: true
