@@ -364,7 +364,7 @@ The vault reaches the phone through the NAS's Syncthing. Together with power man
 
 ## Nextcloud (files from the NAS)
 
-Nextcloud gives Bernardo and Natalia a Google Drive-like interface (web, desktop and phone apps, WebDAV) over the NAS, plus Calendar, Contacts, Tasks and Deck. The users' own files live in a dedicated export; the SSD root of the NAS appears as a **read-only** External Storage. Photos stay in Immich. See [ADR 028](docs/adr/028-nextcloud.md).
+Nextcloud gives Bernardo and Natalia a Google Drive-like interface (web, desktop and phone apps, WebDAV) over the NAS, plus Calendar, Contacts, Tasks and Deck. The users' own files live in a dedicated export; the SSD root of the NAS appears as a **read-only** External Storage. Photos stay in Immich. See [ADR 030](docs/adr/030-nextcloud.md).
 
 ### 1. NAS: the `nextcloud` export (once, in the OMV UI)
 

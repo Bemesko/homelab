@@ -43,7 +43,7 @@ nas_storage_volumes:
     read_only: false
     write_test: true
     capacity: 5Gi
-  # Nextcloud (docs/adr/028): the users' files, and the SSD root read-only for the External Storage.
+  # Nextcloud (docs/adr/030): the users' files, and the SSD root read-only for the External Storage.
   - name: nextcloud-data
     export: nextcloud
     namespace: nextcloud

@@ -186,7 +186,7 @@
       "automerge": false
     },
     {
-      "description": "Nextcloud cannot skip a major version and its upgrade runs migrations: a person reads the notes and merges the majors one by one. Minor and patch releases keep the automerge (docs/adr/028)",
+      "description": "Nextcloud cannot skip a major version and its upgrade runs migrations: a person reads the notes and merges the majors one by one. Minor and patch releases keep the automerge (docs/adr/030)",
       "matchDepNames": ["nextcloud", "docker.io/library/nextcloud"],
       "matchUpdateTypes": ["major"],
       "automerge": false

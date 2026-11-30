@@ -513,7 +513,7 @@ grep -q "Home Assistant" <<<"${manifest}" || {
 echo "==> Nextcloud Postgres (CNPG) ready"
 kubectl -n nextcloud wait cluster.postgresql.cnpg.io/nextcloud-database --for=condition=Ready --timeout=600s
 
-echo "==> Nextcloud is installed and its apps, users and background jobs are configured (docs/adr/028)"
+echo "==> Nextcloud is installed and its apps, users and background jobs are configured (docs/adr/030)"
 kubectl -n nextcloud rollout status deployment/nextcloud --timeout=900s
 nc_exec() { kubectl -n nextcloud exec deployment/nextcloud -c nextcloud -- "$@"; }
 nc_occ() { nc_exec runuser -u www-data -- php /var/www/html/occ "$@"; }
@@ -574,7 +574,7 @@ after="$(
   exit 1
 }
 
-echo "==> lan-proxy routes the Nextcloud host name (docs/adr/027, docs/adr/028)"
+echo "==> lan-proxy routes the Nextcloud host name (docs/adr/027, docs/adr/030)"
 nc_status="$(curl -fsSk --retry 12 --retry-delay 5 --retry-all-errors --max-time 20 \
   --connect-to "nextcloud.lan.test:443:${node_ip}:443" "https://nextcloud.lan.test/status.php")"
 grep -q '"installed":true' <<<"${nc_status}" || {

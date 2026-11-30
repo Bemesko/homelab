@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Finishes the Nextcloud secrets (docs/adr/028). Run it on the control node (the Pi), where the age key is,
+# Finishes the Nextcloud secrets (docs/adr/030). Run it on the control node (the Pi), where the age key is,
 # once before the first sync:
 #   scripts/nextcloud-secrets.sh <tailnet-fqdn> <lan-domain>
 #   e.g. nextcloud.<tailnet>.ts.net  nextcloud.<name>.duckdns.org

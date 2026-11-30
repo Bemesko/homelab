@@ -1,4 +1,4 @@
-# Cache and file locking for Nextcloud (docs/adr/028). No persistence: losing it only
+# Cache and file locking for Nextcloud (docs/adr/030). No persistence: losing it only
 # cold-starts the cache. Valkey is the Redis-compatible server (BSD licence).
 apiVersion: apps/v1
 kind: Deployment

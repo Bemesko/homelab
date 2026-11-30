@@ -1,4 +1,4 @@
-# 028 — Nextcloud: files from the NAS in a browser and apps
+# 030 — Nextcloud: files from the NAS in a browser and apps
 
 - **Status:** accepted
 - **Date:** 2026-11-30

@@ -1,5 +1,5 @@
 # Values for the nextcloud chart (https://nextcloud.github.io/helm/, version in kubernetes/apps/values.yaml,
-# docs/adr/028). The database (CNPG), Valkey, the start hook, the credentials Secret, the Tailscale Ingress
+# docs/adr/030). The database (CNPG), Valkey, the start hook, the credentials Secret, the Tailscale Ingress
 # and the PVCs come from kubernetes/workloads/nextcloud (same Application, other sources).
 image:
   # The chart does not follow the Nextcloud releases: version pinned here, by digest. Majors are merged by hand

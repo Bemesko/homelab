@@ -17,7 +17,7 @@ all:
             data: </export/immich-data>
             obsidian: </export/borbsidian>
             natsidian: </export/natsidian>
-            # Nextcloud user files (docs/adr/028): owned by uid/gid 33 (www-data), or all_squash with anonuid/anongid 33.
+            # Nextcloud user files (docs/adr/030): owned by uid/gid 33 (www-data), or all_squash with anonuid/anongid 33.
             nextcloud: </export/nextcloud>
             home_assistant: </export/home-assistant>
             backups: </export/cnpg-backups>

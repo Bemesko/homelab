@@ -12,7 +12,7 @@ spec:
     requests:
       storage: 1Gi
 ---
-# The SSD root of the NAS, shown read-only as an External Storage (docs/adr/028). In base (CI) it is an empty
+# The SSD root of the NAS, shown read-only as an External Storage (docs/adr/030). In base (CI) it is an empty
 # local-path volume, so the start hook creates the same mount there; with the NAS see overlays/nas.
 apiVersion: v1
 kind: PersistentVolumeClaim

@@ -15,7 +15,7 @@ occ() {
 # Progress markers for the container log (never a password or a domain).
 step() { echo "before-starting: $*"; }
 
-# Apps of this installation (docs/adr/028). app:install fails when the app is already installed (and for
+# Apps of this installation (docs/adr/030). app:install fails when the app is already installed (and for
 # the apps that ship with Nextcloud, such as files_external, which only need enabling), so it is only tried
 # when the app is missing from the enabled list. The app store needs the internet: when an app cannot be
 # installed the server still starts (it is a file server first) and the failure is logged, never fatal.

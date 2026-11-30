@@ -1,4 +1,4 @@
-# Journey: open and share files (docs/adr/024, docs/adr/028). The user files and the SSD root live on the NAS,
+# Journey: open and share files (docs/adr/024, docs/adr/030). The user files and the SSD root live on the NAS,
 # so its NFS port counts too.
 version: "prometheus/v1"
 service: "files"

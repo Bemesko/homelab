@@ -1,4 +1,4 @@
-# What the chart does not provide (kubernetes/values/nextcloud.yaml, docs/adr/028): Valkey and the start hook.
+# What the chart does not provide (kubernetes/values/nextcloud.yaml, docs/adr/030): Valkey and the start hook.
 # base = CI (no Ingress). The credentials Secret comes from ../ci in CI and from overlays/tailscale (KSOPS) on the
 # laptop; the PVCs come from ../storage (same Application).
 # overlays/tailscale = laptop (https://nextcloud.<your-tailnet>).

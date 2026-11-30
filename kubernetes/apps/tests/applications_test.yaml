@@ -536,7 +536,7 @@ tests:
           value: cnpg-system
         template: templates/barman-cloud-plugin.yaml
 
-  - it: Nextcloud is the official chart plus the overlay and the NAS volumes on the laptop (docs/adr/028)
+  - it: Nextcloud is the official chart plus the overlay and the NAS volumes on the laptop (docs/adr/030)
     template: templates/nextcloud.yaml
     set:
       nasStorage.enabled: true

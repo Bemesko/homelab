@@ -31,7 +31,7 @@ spec:
       targetRevision: {{ .Values.targetRevision }}
       path: kubernetes/workloads/nextcloud/storage/{{ ternary "overlays/nas" "base" .Values.nasStorage.enabled }}
     {{- if not .Values.tailscaleOperator.enabled }}
-    # Throwaway credentials: CI does not decrypt secrets outside hello-world (docs/adr/028).
+    # Throwaway credentials: CI does not decrypt secrets outside hello-world (docs/adr/030).
     - repoURL: {{ .Values.repoURL }}
       targetRevision: {{ .Values.targetRevision }}
       path: kubernetes/workloads/nextcloud/ci

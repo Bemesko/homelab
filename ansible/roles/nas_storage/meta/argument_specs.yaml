@@ -32,7 +32,7 @@ argument_specs:
             type: str
             required: true
           nextcloud:
-            description: Writable export for the Nextcloud user files (docs/adr/028); owned by uid/gid 33 (www-data)
+            description: Writable export for the Nextcloud user files (docs/adr/030); owned by uid/gid 33 (www-data)
             type: str
             required: true
           backups:
