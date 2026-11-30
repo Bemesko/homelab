@@ -35,6 +35,20 @@ config:
     # NFS adds latency: the scanner and drive timeouts get the relaxed profile.
     timeout_profile: high_latency
 
+# A short NFS stall (the NAS under load) must not kill the pod mid-write: the default liveness
+# (3s timeout, 3 failures every 5s) did, in the first concurrent backups. Readiness stays quick.
+livenessProbe:
+  enabled: true
+  httpGet:
+    path: /health
+    port: 9000
+    scheme: HTTP
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  timeoutSeconds: 10
+  successThreshold: 1
+  failureThreshold: 6
+
 ingress:
   enabled: false
 

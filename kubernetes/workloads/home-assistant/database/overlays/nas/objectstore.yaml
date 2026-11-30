@@ -25,6 +25,8 @@ spec:
       compression: zstd
     data:
       compression: zstd
+      # One upload worker: parallel uploads overloaded the NAS (NFS) and killed RustFS.
+      jobs: 1
   instanceSidecarConfiguration:
     env:
       # Recent boto3 sends checksums that non-AWS S3 servers may reject (plugin docs).
