@@ -41,6 +41,35 @@
       when: claude_code_enabled | bool
       tags: [claude]
 
+# The cloud worker nodes (issue #44, ADR 029): free-tier VMs provisioned by OpenTofu (infra/oracle)
+# that join the notebook's k3s as agents. Without a `k3s_agent` group (CI), it does not run. After the
+# server play, so that the server's MagicDNS name and the agent token exist.
+- name: Join the cloud worker nodes to the cluster
+  hosts: k3s_agent
+  become: true
+  gather_facts: true
+  pre_tasks:
+    - name: Load the SOPS secrets (decrypted on the controller)
+      community.sops.load_vars:
+        file: "{{ secrets_file }}"
+      no_log: true
+      tags: [always]
+  roles:
+    - role: preflight
+      tags: [preflight, always]
+    - role: base
+      tags: [base]
+    - role: os_updates
+      tags: [os_updates]
+    - role: tailscale_check
+      when: tailscale_enabled | bool
+      tags: [tailscale, always]
+    - role: k3s
+      tags: [k3s]
+    - role: otel_host_agent
+      when: otel_host_agent_enabled | bool
+      tags: [otel]
+
 # The exceptions to "Ansible does not change the NAS": Syncthing (ADR 011), which
 # the openmediavault UI cannot manage, and power (ADR 012). Without a `nas` group (CI), it does not run.
 - name: NAS Syncthing and power

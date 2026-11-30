@@ -1,6 +1,6 @@
 argument_specs:
   main:
-    short_description: Installs and configures single-node k3s
+    short_description: Installs and configures k3s (the server on the notebook, agents on the cloud nodes)
     options:
       k3s_version:
         type: str
@@ -24,6 +24,30 @@ argument_specs:
         type: str
         default: ""
         no_log: true
+      k3s_mode:
+        description: server (the notebook) or agent (a cloud worker node, ADR 029)
+        type: str
+        default: server
+        choices: [server, agent]
+      k3s_agent_token:
+        description: Token agents join with. Server - set as `agent-token` when not empty. Agent - required.
+        type: str
+        default: ""
+        no_log: true
+      k3s_server_url:
+        description: Agent only - https://<server MagicDNS>:6443. Derived from the first k3s_server host when empty.
+        type: str
+        default: ""
+      k3s_node_labels:
+        description: Agent only - key=value labels the node registers with
+        type: list
+        elements: str
+        default: []
+      k3s_node_taints:
+        description: Agent only - key=value:Effect taints the node registers with
+        type: list
+        elements: str
+        default: []
       k3s_image_gc_high_threshold:
         description: Disk usage percent above which the kubelet starts deleting unused images
         type: int

@@ -35,32 +35,36 @@
   when: base_apparmor.stat.exists
   notify: Reload the containers' AppArmor profile
 
-- name: Download helm
-  ansible.builtin.get_url:
-    url: "https://get.helm.sh/helm-{{ helm_version }}-linux-amd64.tar.gz"
-    dest: "/var/cache/helm-{{ helm_version }}-linux-amd64.tar.gz"
-    checksum: "sha256:{{ helm_sha256 }}"
-    mode: "0644"
-  register: base_helm_archive
+# helm is only used by the server (cluster_bootstrap); the agents have no use for it.
+- name: Install helm
+  when: base_helm_enabled | bool
+  block:
+    - name: Download helm
+      ansible.builtin.get_url:
+        url: "https://get.helm.sh/helm-{{ helm_version }}-linux-amd64.tar.gz"
+        dest: "/var/cache/helm-{{ helm_version }}-linux-amd64.tar.gz"
+        checksum: "sha256:{{ helm_sha256 }}"
+        mode: "0644"
+      register: base_helm_archive
 
-- name: Create the versioned helm directory
-  ansible.builtin.file:
-    path: "/opt/helm-{{ helm_version }}"
-    state: directory
-    mode: "0755"
+    - name: Create the versioned helm directory
+      ansible.builtin.file:
+        path: "/opt/helm-{{ helm_version }}"
+        state: directory
+        mode: "0755"
 
-- name: Extract helm
-  ansible.builtin.unarchive:
-    src: "/var/cache/helm-{{ helm_version }}-linux-amd64.tar.gz"
-    dest: "/opt/helm-{{ helm_version }}"
-    remote_src: true
-    creates: "/opt/helm-{{ helm_version }}/linux-amd64/helm"
-  # In check mode get_url does not download the file, so there is nothing to extract.
-  when: not (ansible_check_mode and base_helm_archive is changed)
+    - name: Extract helm
+      ansible.builtin.unarchive:
+        src: "/var/cache/helm-{{ helm_version }}-linux-amd64.tar.gz"
+        dest: "/opt/helm-{{ helm_version }}"
+        remote_src: true
+        creates: "/opt/helm-{{ helm_version }}/linux-amd64/helm"
+      # In check mode get_url does not download the file, so there is nothing to extract.
+      when: not (ansible_check_mode and base_helm_archive is changed)
 
-- name: Link helm into /usr/local/bin
-  ansible.builtin.file:
-    src: "/opt/helm-{{ helm_version }}/linux-amd64/helm"
-    dest: /usr/local/bin/helm
-    state: link
-    force: true
+    - name: Link helm into /usr/local/bin
+      ansible.builtin.file:
+        src: "/opt/helm-{{ helm_version }}/linux-amd64/helm"
+        dest: /usr/local/bin/helm
+        state: link
+        force: true
