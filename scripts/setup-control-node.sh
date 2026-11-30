@@ -69,7 +69,7 @@ readonly SLOTH_SHA256="1cecaa50853abbb3669a928612b523df8174d258ea6f2a3c8f048e5fc
 readonly PROMTOOL_VERSION="v3.16.0"
 readonly PROMTOOL_SHA256="68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34"
 # renovate: datasource=github-releases depName=helm-unittest/helm-unittest
-readonly HELM_UNITTEST_VERSION="v1.2.1"
+readonly HELM_UNITTEST_VERSION="v1.3.0"
 # ---------------------------------------------------------------------------------------------
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
