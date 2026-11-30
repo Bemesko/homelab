@@ -19,7 +19,7 @@ readonly REPO_ROOT
 # renovate: datasource=pypi depName=ansible-core
 readonly ANSIBLE_CORE_VERSION="2.22.0"
 # renovate: datasource=pypi depName=ansible-lint
-readonly ANSIBLE_LINT_VERSION="26.10.1"
+readonly ANSIBLE_LINT_VERSION="26.11.1"
 # renovate: datasource=pypi depName=pre-commit
 readonly PRE_COMMIT_VERSION="4.7.0"
 # renovate: datasource=pypi depName=kubernetes

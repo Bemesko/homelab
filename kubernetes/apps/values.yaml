@@ -55,7 +55,7 @@ charts:
   argocd:
     repoURL: https://argoproj.github.io/argo-helm
     chart: argo-cd
-    version: 10.11.6
+    version: 10.20.0
   tailscaleOperator:
     repoURL: https://pkgs.tailscale.com/helmcharts
     chart: tailscale-operator
@@ -63,7 +63,7 @@ charts:
   cloudnativePg:
     repoURL: https://cloudnative-pg.github.io/charts
     chart: cloudnative-pg
-    version: 0.29.1
+    version: 0.29.2
   # Postgres backups (docs/adr/014): the Barman Cloud plugin needs CNPG >= 1.30 and
   # cert-manager (it talks to the operator over mTLS); RustFS is the S3 store, on the NAS.
   barmanCloudPlugin:
