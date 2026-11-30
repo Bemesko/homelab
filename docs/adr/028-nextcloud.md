@@ -9,7 +9,7 @@ Issue [Bemesko/homelab#106](https://github.com/Bemesko/homelab/issues/106) asks 
 
 ## Decision
 
-- **Plain manifests (kustomize), not the Helm chart.** The chart pulls Bitnami subcharts for Redis and Postgres, which this repo does not use. The app follows the Home Assistant layout ([ADR 009](009-home-assistant.md)): the Deployment, a CNPG database ([ADR 014](014-postgres-backups-barman-rustfs.md)) and the PVCs in separate Applications, and every image pinned by digest for Renovate ([ADR 021](021-dependency-updates-renovate.md)).
+- **Plain manifests (kustomize), not the Helm chart.** This is a judgment call, not a constraint: the official chart (`nextcloud/helm` 9.4.x, same Nextcloud 35.0.3) could do most of it, with an external database through `existingSecret`, hooks, a cron sidecar, `extraVolumes` and `extraEnv`. Its Redis, PostgreSQL and MariaDB subcharts are optional and off by default, but they use `bitnamilegacy/*` images, so they are not an option either way. What tipped it: the start hook is a real shell file (checked by shellcheck) instead of a string in the values, the CI/laptop split of credentials and NAS volumes is a kustomize overlay as in Home Assistant, and the CNPG cluster and Valkey would be separate manifests next to the chart anyway. Immich does use a chart, so both styles already exist in the repo. The app follows the Home Assistant layout ([ADR 009](009-home-assistant.md)): the Deployment, a CNPG database ([ADR 014](014-postgres-backups-barman-rustfs.md)) and the PVCs in separate Applications, and every image pinned by digest for Renovate ([ADR 021](021-dependency-updates-renovate.md)).
 - **Apache image + a `cron` container.** Both run the same image. Background jobs run through `cron.php` every 5 minutes, so nothing waits for someone to open the page. Valkey (no persistence) holds the cache and the file locks.
 - **Two kinds of files on the NAS:**
 
@@ -30,7 +30,7 @@ Issue [Bemesko/homelab#106](https://github.com/Bemesko/homelab/issues/106) asks 
 
 ## Rejected alternatives
 
-- **The official Helm chart.** More moving parts (subcharts, a second way to configure Postgres) than three Deployments and a CNPG cluster need.
+- **The official Helm chart.** A reasonable alternative, as explained above; not chosen for the hook, the overlays and the extra manifests it would still need. Switching later means a `charts.nextcloud` entry in `kubernetes/apps/values.yaml` and the same PVs, database and Secret names.
 - **Everything as Nextcloud primary storage, or only External Storage.** The first would force a migration of what is already on the NAS; the second would leave nowhere for the phone, the calendar and the users' own files. Both are used, each for what it does well.
 - **A writable External Storage over the SSD root.** Convenient, but it hides the index problem above and puts the whole NAS one click from a mistake. It can be added later with its own export.
 - **Redis from the Bitnami chart or the `redis` image.** Valkey is the same protocol without the licence change.
