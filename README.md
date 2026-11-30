@@ -103,7 +103,7 @@ The playbooks run from a Raspberry Pi 3B (Debian 13, aarch64, wired, on the tail
 
 ### Day to day
 
-SSH into the Pi over the tailnet (`ssh <user>@<pi-magicdns-name>`; with the Pi user's password from the tailnet or the home network, or with a key) and run the usual targets from its checkout (`~/homelab`): `make plan`, `make apply`, `make idempotency`, `make kubeconfig`. Edit secrets there too (`sops ansible/secrets/secrets.sops.yaml`). Every run is also written to the journal as `homelab-ansible` and traced; a run that ends with `failed=` or `unreachable=` above zero raises the `control-node-apply-failed` alert, and `control-node-silent` fires if the Pi stops reporting.
+SSH into the Pi over the tailnet (`ssh <user>@<pi-magicdns-name>`; with the Pi user's password from the tailnet or the home network, or with a key) and run the usual targets from its checkout (`~/homelab`): `make plan`, `make apply`, `make idempotency`, `make kubeconfig`; on the Pi `~/.kube/config` is a link to `~/.kube/notebook.yaml`, so plain `kubectl`/`helm` reach the cluster. Edit secrets there too (`sops ansible/secrets/secrets.sops.yaml`). Every run is also written to the journal as `homelab-ansible` and traced; a run that ends with `failed=` or `unreachable=` above zero raises the `control-node-apply-failed` alert, and `control-node-silent` fires if the Pi stops reporting.
 
 `make control-node` also refreshes the Pi's checkout (`git_revision`, `main`) and the tools. On the Pi it runs on the local machine; from another machine it connects over SSH.
 
