@@ -1,0 +1,38 @@
+# Binds the PVCs to the NFS PVs created by Ansible (nas_storage role), which keeps the NAS hostname and
+# paths out of the repo. The SSD root PV is read-only and has its own PV because the claimRef binds each PV
+# to a single PVC. PVCs are immutable: switch from base to nas before the first sync.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: nextcloud
+resources:
+  - ../../base
+patches:
+  - target:
+      kind: PersistentVolumeClaim
+      name: nextcloud-data
+    patch: |
+      - op: replace
+        path: /spec/storageClassName
+        value: ""
+      - op: add
+        path: /spec/volumeName
+        value: nextcloud-data
+      - op: replace
+        path: /spec/resources/requests/storage
+        value: 500Gi
+  - target:
+      kind: PersistentVolumeClaim
+      name: nextcloud-ssd
+    patch: |
+      - op: replace
+        path: /spec/accessModes
+        value: [ReadOnlyMany]
+      - op: replace
+        path: /spec/storageClassName
+        value: ""
+      - op: add
+        path: /spec/volumeName
+        value: nextcloud-ssd
+      - op: replace
+        path: /spec/resources/requests/storage
+        value: 1Ti

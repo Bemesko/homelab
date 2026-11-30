@@ -186,6 +186,12 @@
       "automerge": false
     },
     {
+      "description": "Nextcloud cannot skip a major version and its upgrade runs migrations: a person reads the notes and merges the majors one by one. Minor and patch releases keep the automerge (docs/adr/030)",
+      "matchDepNames": ["nextcloud", "docker.io/library/nextcloud"],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
       "description": "Providers only take effect with a manual `make *-apply`",
       "matchManagers": ["terraform"],
       "automerge": false

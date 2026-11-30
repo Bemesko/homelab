@@ -1,0 +1,48 @@
+{{- if not .Values.minimal }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nextcloud
+  namespace: argocd
+  annotations:
+    # After the database (nextcloud-database, wave 2): the first start installs Nextcloud into it.
+    argocd.argoproj.io/sync-wave: "3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: {{ .Values.charts.nextcloud.repoURL }}
+      chart: {{ .Values.charts.nextcloud.chart }}
+      targetRevision: {{ .Values.charts.nextcloud.version | quote }}
+      helm:
+        releaseName: nextcloud
+        valueFiles:
+          - $values/kubernetes/values/nextcloud.yaml
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      ref: values
+    # Valkey, the start hook and (on the laptop) the Tailscale Ingress and the SOPS credentials; CI uses base.
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      path: kubernetes/workloads/nextcloud/{{ ternary "overlays/tailscale" "base" .Values.tailscaleOperator.enabled }}
+    # The PVCs live in the same Application as the Deployment that mounts them.
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      path: kubernetes/workloads/nextcloud/storage/{{ ternary "overlays/nas" "base" .Values.nasStorage.enabled }}
+    {{- if not .Values.tailscaleOperator.enabled }}
+    # Throwaway credentials: CI does not decrypt secrets outside hello-world (docs/adr/030).
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      path: kubernetes/workloads/nextcloud/ci
+    {{- end }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: nextcloud
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}

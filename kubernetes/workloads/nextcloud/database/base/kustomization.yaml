@@ -1,0 +1,9 @@
+# Nextcloud's database: CloudNativePG on the laptop disk (local-path), like the Home Assistant recorder.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: nextcloud
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: nextcloud
+resources:
+  - database-cluster.yaml

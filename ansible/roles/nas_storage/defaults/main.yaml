@@ -43,6 +43,22 @@ nas_storage_volumes:
     read_only: false
     write_test: true
     capacity: 5Gi
+  # Nextcloud (docs/adr/030): the users' files, and the SSD root read-only for the External Storage.
+  - name: nextcloud-data
+    export: nextcloud
+    namespace: nextcloud
+    access_mode: ReadWriteOnce
+    read_only: false
+    write_test: true
+    capacity: 500Gi
+  # Same export as the photos, with its own PV because the claimRef binds each PV to a single PVC.
+  - name: nextcloud-ssd
+    export: photos
+    namespace: nextcloud
+    access_mode: ReadOnlyMany
+    read_only: true
+    write_test: false
+    capacity: 1Ti
   # RustFS data: the S3 store of the Postgres backups (docs/adr/014).
   - name: rustfs-data
     export: backups

@@ -1,0 +1,18 @@
+# https://nextcloud.<your-tailnet>, with automatic Tailscale TLS (the mobile and desktop apps need
+# https). The backend (the chart's Service) speaks HTTP on 80; the proxy comes through the pod network (TRUSTED_PROXIES).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nextcloud
+  annotations:
+    ignore-check.kube-linter.io/dangling-ingress: "the Service nextcloud comes from the Helm chart, in the same Application"
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: nextcloud
+      port:
+        name: http
+  tls:
+    - hosts:
+        - nextcloud

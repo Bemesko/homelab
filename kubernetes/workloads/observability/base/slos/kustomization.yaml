@@ -9,6 +9,7 @@ configMapGenerator:
     files:
       - rules/bernats-finances.yaml
       - rules/data-protection.yaml
+      - rules/files.yaml
       - rules/grocery-ops.yaml
       - rules/notes.yaml
       - rules/observability.yaml

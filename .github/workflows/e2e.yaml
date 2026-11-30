@@ -123,6 +123,10 @@ jobs:
           sudo k3s kubectl -n immich get cluster,database,pvc,pods -o wide || true
           sudo k3s kubectl -n immich logs deploy/immich-server --tail=100 || true
           sudo k3s kubectl -n k8s-app-smoke get all -o wide || true
+          sudo k3s kubectl -n nextcloud get cluster,pvc,pods,events -o wide || true
+          sudo k3s kubectl -n nextcloud describe pods -l app.kubernetes.io/name=nextcloud || true
+          sudo k3s kubectl -n nextcloud logs deploy/nextcloud -c nextcloud --tail=200 || true
+          sudo k3s kubectl -n nextcloud logs deploy/nextcloud -c nextcloud --previous --tail=200 || true
           sudo journalctl -u k3s --no-pager -n 200 || true
           # Claude Code (docs/adr/026): the user units, the home mount, the slice and the AppArmor profile
           XDG_RUNTIME_DIR="/run/user/$(id -u claude)"

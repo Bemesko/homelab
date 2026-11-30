@@ -1,0 +1,11 @@
+# Laptop: https://nextcloud.<your-tailnet> and on the home network through workloads/lan-proxy (docs/adr/027,
+# docs/adr/030). The credentials Secret lives only here because CI does not decrypt secrets outside hello-world
+# (CI gets ../../ci instead).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: nextcloud
+resources:
+  - ../../base
+  - ingress.yaml
+generators:
+  - secret-generator.yaml

@@ -1,0 +1,18 @@
+# What the chart does not provide (kubernetes/values/nextcloud.yaml, docs/adr/030): Valkey and the start hook.
+# base = CI (no Ingress). The credentials Secret comes from ../ci in CI and from overlays/tailscale (KSOPS) on the
+# laptop; the PVCs come from ../storage (same Application).
+# overlays/tailscale = laptop (https://nextcloud.<your-tailnet>).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: nextcloud
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: nextcloud
+resources:
+  - valkey.yaml
+configMapGenerator:
+  - name: nextcloud-start-hook
+    files:
+      - before-starting.sh
+    options:
+      disableNameSuffixHash: true

@@ -29,7 +29,7 @@ if [[ "${profile}" == "full" ]]; then
   if grep -A1 '^offsiteBackup:' kubernetes/apps/values.yaml | grep -q 'enabled: true'; then
     offsite_backup=true
   fi
-  apps=(root argocd hello-world cloudnative-pg cert-manager barman-cloud-plugin immich-database immich obsidian natsidian lan-proxy home-assistant-database home-assistant k8s-app-smoke grocery-ops prometheus loki tempo observability otel-gateway otel-agent grafana opencost)
+  apps=(root argocd hello-world cloudnative-pg cert-manager barman-cloud-plugin immich-database immich obsidian natsidian lan-proxy home-assistant-database home-assistant nextcloud-database nextcloud k8s-app-smoke grocery-ops prometheus loki tempo observability otel-gateway otel-agent grafana opencost)
   if [[ "${offsite_backup}" == "true" ]]; then
     apps+=(backup)
   fi
@@ -507,6 +507,79 @@ manifest="$(kubectl -n home-assistant exec deployment/home-assistant -c home-ass
 grep -q "Home Assistant" <<<"${manifest}" || {
   echo "ERROR: unexpected response from Home Assistant:" >&2
   head -c 500 <<<"${manifest}" >&2
+  exit 1
+}
+
+echo "==> Nextcloud Postgres (CNPG) ready"
+kubectl -n nextcloud wait cluster.postgresql.cnpg.io/nextcloud-database --for=condition=Ready --timeout=600s
+
+echo "==> Nextcloud is installed and its apps, users and background jobs are configured (docs/adr/030)"
+kubectl -n nextcloud rollout status deployment/nextcloud --timeout=900s
+nc_exec() { kubectl -n nextcloud exec deployment/nextcloud -c nextcloud -- "$@"; }
+nc_occ() { nc_exec runuser -u www-data -- php /var/www/html/occ "$@"; }
+# status.php answers 200 only once installed; from inside the pod, with the trusted host `localhost`.
+status="$(nc_exec curl -fsS http://localhost/status.php)"
+grep -q '"installed":true' <<<"${status}" || {
+  echo "ERROR: Nextcloud is not installed:" >&2
+  echo "${status}" >&2
+  exit 1
+}
+nc_apps="$(nc_occ app:list --output=json)"
+for app in files_external calendar contacts tasks deck; do
+  python3 -c 'import json, sys; sys.exit(0 if sys.argv[1] in json.load(sys.stdin)["enabled"] else 1)' "${app}" <<<"${nc_apps}" || {
+    echo "ERROR: Nextcloud app ${app} is not enabled" >&2
+    exit 1
+  }
+done
+users="$(nc_occ user:list --output=json)"
+for user in admin bernardo natalia; do
+  grep -q "\"${user}\"" <<<"${users}" || {
+    echo "ERROR: Nextcloud user ${user} is missing:" >&2
+    echo "${users}" >&2
+    exit 1
+  }
+done
+# The SSD root of the NAS is an empty local volume in CI; the hook must still create the read-only External Storage.
+nc_occ files_external:list --output=json | python3 -c '
+import json, sys
+mounts = json.load(sys.stdin)
+ok = any(
+    m.get("configuration", {}).get("datadir") == "/mnt/nas-ssd"
+    and str(m.get("options", {}).get("readonly")).lower() == "true"
+    for m in mounts
+)
+sys.exit(0 if ok else 1)' || {
+  echo "ERROR: the read-only External Storage /mnt/nas-ssd was not created" >&2
+  nc_occ files_external:list --output=json >&2
+  exit 1
+}
+mode="$(nc_occ config:app:get core backgroundjobs_mode)"
+[[ "${mode}" == "cron" ]] || {
+  echo "ERROR: Nextcloud background jobs mode is '${mode}', expected cron" >&2
+  exit 1
+}
+# The hook runs on every start: a second run must succeed and change nothing (same users, same mounts).
+before="$(
+  nc_occ user:list --output=json
+  nc_occ files_external:list --output=json
+)"
+nc_exec /docker-entrypoint-hooks.d/before-starting/before-starting.sh
+after="$(
+  nc_occ user:list --output=json
+  nc_occ files_external:list --output=json
+)"
+[[ "${before}" == "${after}" ]] || {
+  echo "ERROR: the Nextcloud start hook is not idempotent" >&2
+  diff <(echo "${before}") <(echo "${after}") >&2 || true
+  exit 1
+}
+
+echo "==> lan-proxy routes the Nextcloud host name (docs/adr/027, docs/adr/030)"
+nc_status="$(curl -fsSk --retry 12 --retry-delay 5 --retry-all-errors --max-time 20 \
+  --connect-to "nextcloud.lan.test:443:${node_ip}:443" "https://nextcloud.lan.test/status.php")"
+grep -q '"installed":true' <<<"${nc_status}" || {
+  echo "ERROR: unexpected response from lan-proxy for nextcloud.lan.test:" >&2
+  echo "${nc_status}" >&2
   exit 1
 }
 

@@ -1,0 +1,11 @@
+# The PVCs, synced by the same Application that mounts them (local-path only binds a PVC
+# when a pod uses it: WaitForFirstConsumer).
+# base = CI (local-path); overlays/nas = NFS PVs of the NAS (nas_storage role).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: nextcloud
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: nextcloud
+resources:
+  - pvc.yaml

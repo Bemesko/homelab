@@ -1,0 +1,26 @@
+# The users' files. In base it lives on local-path (CI); with the NAS see overlays/nas. The chart mounts it at
+# /var/www/html/data, in its `data` folder (persistence.nextcloudData in kubernetes/values/nextcloud.yaml).
+# /var/www/html (code, config, apps) is a PVC of the chart itself, always on local-path.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nextcloud-data
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+# The SSD root of the NAS, shown read-only as an External Storage (docs/adr/030). In base (CI) it is an empty
+# local-path volume, so the start hook creates the same mount there; with the NAS see overlays/nas.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nextcloud-ssd
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi

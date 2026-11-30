@@ -1,0 +1,21 @@
+# Journey: open and share files (docs/adr/024, docs/adr/030). The user files and the SSD root live on the NAS,
+# so its NFS port counts too.
+version: "prometheus/v1"
+service: "files"
+labels:
+  tier: "journey"
+slos:
+  - name: "availability"
+    objective: 99
+    description: "Nextcloud answers (and reaches its database) and the NAS that holds the files accepts NFS connections"
+    sli:
+      raw:
+        error_ratio_query: |
+          max(
+            sum by (probe) (increase(probe_failures_total{probe=~"nextcloud|nas-nfs"}[{{.window}}]))
+            /
+            sum by (probe) (increase(probe_checks_total{probe=~"nextcloud|nas-nfs"}[{{.window}}]))
+          )
+    alerting:
+      page_alert: {disable: true}
+      ticket_alert: {disable: true}

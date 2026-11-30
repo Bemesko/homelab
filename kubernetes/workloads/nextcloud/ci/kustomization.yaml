@@ -1,0 +1,8 @@
+# CI only (the app-of-apps adds this path when the Tailscale operator is off): CI does not decrypt
+# secrets outside hello-world, so the Nextcloud credentials here are throwaway values for a
+# cluster that lives for the duration of one job. On the laptop they come from overlays/tailscale (SOPS).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: nextcloud
+resources:
+  - credentials.yaml
