@@ -39,7 +39,7 @@ BASE_REF ?= origin/main
 TOFU_DIR := infra/hetzner
 TOFU := sops exec-env $(TOFU_DIR)/secrets.sops.yaml
 
-# OpenTofu (cloud worker nodes, ADR 028): the credentials and TF_VAR_* come from each directory's secrets.sops.yaml.
+# OpenTofu (cloud worker nodes, ADR 029): the credentials and TF_VAR_* come from each directory's secrets.sops.yaml.
 ORACLE_DIR := infra/oracle
 ORACLE_TOFU := sops exec-env $(ORACLE_DIR)/secrets.sops.yaml
 

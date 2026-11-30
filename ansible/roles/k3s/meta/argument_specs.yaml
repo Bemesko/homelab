@@ -25,7 +25,7 @@ argument_specs:
         default: ""
         no_log: true
       k3s_mode:
-        description: server (the notebook) or agent (a cloud worker node, ADR 028)
+        description: server (the notebook) or agent (a cloud worker node, ADR 029)
         type: str
         default: server
         choices: [server, agent]

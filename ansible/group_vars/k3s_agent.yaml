@@ -1,14 +1,14 @@
-# Cloud worker nodes (free-tier VMs, ADR 028): k3s agents that join the notebook's server over the tailnet.
+# Cloud worker nodes (free-tier VMs, ADR 029): k3s agents that join the notebook's server over the tailnet.
 # Nothing here is the notebook's: no NAS, no host network, no Claude Code, no kubeconfig, no helm.
 k3s_mode: agent
 # Oracle's Ampere A1 is aarch64.
 preflight_supported_architectures: ["x86_64", "aarch64"]
 base_helm_enabled: false
-# The NFS client is of no use: the NAS is not reachable from the cloud (ADR 028).
+# The NFS client is of no use: the NAS is not reachable from the cloud (ADR 029).
 base_packages:
   - curl
   - jq
-# Workloads only land here with an explicit toleration (opt-in, ADR 028).
+# Workloads only land here with an explicit toleration (opt-in, ADR 029).
 k3s_node_taints:
   - node.homelab/location=cloud:NoSchedule
 k3s_node_labels:

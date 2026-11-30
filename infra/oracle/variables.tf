@@ -27,7 +27,7 @@ variable "compartment_ocid" {
   default     = ""
 }
 
-# Only for a tenancy upgraded to Pay As You Go (ADR 028). A free-only tenancy cannot be billed, so there is
+# Only for a tenancy upgraded to Pay As You Go (ADR 029). A free-only tenancy cannot be billed, so there is
 # nothing to guard; budgets only alert, they never stop spending.
 variable "payg_budget_guard" {
   type    = bool

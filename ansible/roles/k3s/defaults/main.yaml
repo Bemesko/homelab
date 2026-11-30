@@ -8,7 +8,7 @@ k3s_registry_mirrors: {}
 # between the wired port and Wi-Fi (ADR 017). Empty when Tailscale is off (CI).
 k3s_node_ip: "{{ ((tailscale_check_ips | default([]) | select('match', '^[0-9.]+$') | list | first) | default('')) if (tailscale_enabled | bool) else '' }}"
 
-# server (the notebook) or agent (the cloud worker nodes, ADR 028).
+# server (the notebook) or agent (the cloud worker nodes, ADR 029).
 k3s_mode: server
 k3s_service_name: "{{ 'k3s-agent' if k3s_mode == 'agent' else 'k3s' }}"
 # Shared secret that lets agents join (never servers). Empty = the server does not set `agent-token`
