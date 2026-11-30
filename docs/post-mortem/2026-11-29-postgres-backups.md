@@ -48,6 +48,8 @@ status: published
 ## Follow Up Actions
 
 - Bemesko/homelab#122
+- Bemesko/homelab#141
+- Bemesko/homelab#142
 - Bemesko/grocery-ops#88
 - bernats-homelab/repotpl-k8s-app#5
 - bernats-homelab/bernats-finances-v4#30
