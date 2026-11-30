@@ -51,11 +51,18 @@ Revisit when (a) #43 is done, (b) the NAS-free workloads justify depending on th
 
 ## Billing and spending limits (Oracle)
 
-Oracle has **no hard spending cap on a paid account**: budgets and alert rules only send e-mails. What can be a hard limit is the account state. This is how it works as far as I could establish (the Oracle documentation was not reachable when this ADR was written: confirm it at sign-up and in the cost-management console):
+Oracle has **no hard spending cap on a paid account**: budgets and alert rules only send e-mails. What is a hard limit is the account state. Checked on 2026-11-30 against Oracle's [Free Tier FAQ](https://www.oracle.com/cloud/free/faq/) (the `docs.oracle.com` pages were not reachable, see "Not verified" below):
 
-- **Free-tier account, not upgraded.** Sign-up asks for a credit card, for identity verification only. A promotional credit (about US$ 300 for 30 days at the time of writing) pays for the trial. Afterwards the tenancy stays **Always Free only**: it cannot create paid resources, so there is nothing that could be billed. This is the closest thing to a hard limit.
-- **Pay As You Go.** Anything beyond the Always Free allowance is billed monthly, with no cap. Reports say upgraded tenancies are less exposed to idle reclamation and to "Out of host capacity", but that is unconfirmed.
+- **Sign-up.** One free account per person. The card (credit, or debit that works like one; no prepaid, virtual single-use or PIN-only debit) is for identity verification: Oracle may place a temporary authorization hold, removed by the bank in about 3 to 5 days, with no charge.
+- **Free Trial.** US$ 300 of credit for up to 30 days. Paid resources created during the trial are reclaimed when it ends.
+- **Free-tier account that is not upgraded.** After the trial it keeps the Always Free resources "for an unlimited period" and cannot create paid ones; Always Free resources cannot be turned into paid ones until the account is upgraded. With nothing paid to create, nothing can be billed. This is the closest thing to a hard limit.
+- **Pay As You Go.** Anything beyond Always Free is billed, with no cap. Oracle says such accounts "are subject to different capacity limits" than Always Free ones, which is the only support found for the reports that upgraded tenancies get capacity more easily.
+- **A1 above the allowance.** If a tenancy has more A1 OCPU or memory than the Always Free total when the trial ends, all its A1 instances are disabled and deleted after 30 days unless the account is upgraded. The OpenTofu validations keep the node inside the allowance, so this must not happen.
+- **"Out of host capacity"** is documented as a temporary lack of Always Free shapes in the home region that "might take several days" to clear.
+- **Idle accounts.** An account left idle for 30 days or more "may be deemed abandoned" and suspended or terminated. A running node is the activity, but keep logging in from time to time.
 
-**Decision: stay on the free-only account.** The owner wants a hard limit; an upgraded tenancy trades it for lower reclamation risk. The OpenTofu variables already refuse anything above the allowance, and a mistake would hit the tenancy's own limits (the apply fails) rather than the card. The `oci_budget_budget` and its alert rule exist but are off (`payg_budget_guard = false`): turn them on, with `budget_alert_email`, **if the tenancy is ever upgraded**, and remember they alert, never stop. Outbound traffic (10 TB/month free) is not a concern for this node.
+**Decision: stay on the free-only account.** The owner wants a hard limit; an upgraded tenancy trades it for better capacity. A mistake would hit the tenancy's own limits (the apply fails) rather than the card. The `oci_budget_budget` and its alert rule exist but are off (`payg_budget_guard = false`): turn them on, with `budget_alert_email`, **if the tenancy is ever upgraded**, and remember they alert, never stop.
 
-Consequences of staying free-only: the node may be stopped when idle and A1 capacity may be unavailable for days. Neither loses data on the notebook; both only reduce the extra capacity.
+**Not verified (needs `docs.oracle.com`):** the exact Always Free A1 total (2 OCPU / 12 GB, from secondary reports of Oracle's "Always Free Resources" page), the idle-instance reclamation rule (reported as p95 CPU below 20% over 7 days), the 200 GB block storage total and the 10 TB/month outbound transfer. The Ubuntu 26.04 image name in the home region is only visible in the console or the API.
+
+Consequences of staying free-only: the node may be stopped when idle and A1 capacity may be unavailable for days. Neither affects the notebook; both only reduce the extra capacity.
