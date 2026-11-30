@@ -82,8 +82,9 @@ all:
             - {name: grocery-ops, url: "https://grocery-ops.<your-tailnet>/api/categorias"}
             - {name: bernats-finances, url: "https://bernats-finances.<your-tailnet>/api/categorias"}
             - {name: grafana, url: "https://grafana.<your-tailnet>/api/health"}
-            # status.php answers 200 only once Nextcloud is installed and its database is reachable.
-            - {name: nextcloud, url: "https://nextcloud.<your-tailnet>/status.php"}
+            # The login page reads the app configuration from the database, so it only answers 200 while Nextcloud
+            # and its database are up. status.php would not do: it only reads config.php and never touches the database.
+            - {name: nextcloud, url: "https://nextcloud.<your-tailnet>/login"}
           otel_host_agent_tcp_probes:
             - {name: nas-nfs, endpoint: "<nas-lan-ip>:2049"}
             - {name: laptop-lan, endpoint: "<laptop-lan-ip>:6443"}

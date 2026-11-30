@@ -372,7 +372,7 @@ Create a shared folder **inside `data-with-backup`** (so the NAS replica and the
 
 ### 2. Inventory (`ansible/inventory/local.yaml`)
 
-Add `nas_storage_exports.nextcloud` (the `/export/...` path) and the `nextcloud` probe in `otel_host_agent_http_probes` (see `inventory.example.yaml`), then `make plan` and `make apply`.
+Add `nas_storage_exports.nextcloud` (the `/export/...` path), then `make plan` and `make apply`. The availability probe runs on the control node, not on the laptop: once Nextcloud answers, add the `nextcloud` entry of `otel_host_agent_http_probes` (see `inventory.example.yaml`, host `control`) to the Pi's `local.yaml` and run `make control-node` there. It feeds the `files` SLO.
 
 ### 3. Secrets (once, on the Pi)
 
