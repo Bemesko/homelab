@@ -41,9 +41,9 @@ readonly HELM_VERSION="v4.3.2"
 readonly HELM_SHA256_AMD64="d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983"
 readonly HELM_SHA256_ARM64="df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0"
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
-readonly KUBECTL_VERSION="v1.37.1"
-readonly KUBECTL_SHA256_AMD64="65691ff77eb6fa44c908b77a1082c9f092c3b9733b5cefabec0d1104890e21a8"
-readonly KUBECTL_SHA256_ARM64="ff749f4b78d9c4f1ec87307df9b50119ed819e2094aa9810cb9acffc3286c8c7"
+readonly KUBECTL_VERSION="v1.37.3"
+readonly KUBECTL_SHA256_AMD64="9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c"
+readonly KUBECTL_SHA256_ARM64="da160b41491cc5c5e575d78bb665810fb900f70fad666d834094b24ec56d304f"
 # OpenTofu for infra/hetzner (`make tofu-plan/tofu-apply`, ADR 019).
 # renovate: datasource=github-releases depName=opentofu/opentofu
 readonly TOFU_VERSION="v1.13.10"
