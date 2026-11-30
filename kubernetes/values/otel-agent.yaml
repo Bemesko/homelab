@@ -38,21 +38,12 @@ securityContext:
     drop: [ALL]
     add: [DAC_READ_SEARCH]
 
-# Also runs on the cloud worker nodes (ADR 027), which carry the node.homelab/location=cloud taint, except
-# the metered ones (GCP e2-micro: 1 GB/month of free egress, and every log and metric leaves the node).
+# Also runs on the cloud worker nodes (ADR 027), which carry the node.homelab/location=cloud taint.
 tolerations:
   - key: node.homelab/location
     operator: Equal
     value: cloud
     effect: NoSchedule
-affinity:
-  nodeAffinity:
-    requiredDuringSchedulingIgnoredDuringExecution:
-      nodeSelectorTerms:
-        - matchExpressions:
-            - key: node.homelab/metered
-              operator: NotIn
-              values: ["true"]
 
 # Apps speak OTLP to the otel-agent Service; no hostPort on the laptop.
 ports:

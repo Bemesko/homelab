@@ -41,7 +41,7 @@
       when: claude_code_enabled | bool
       tags: [claude]
 
-# The cloud worker nodes (issue #44, ADR 027): free-tier VMs provisioned by OpenTofu (infra/oracle, infra/gcp)
+# The cloud worker nodes (issue #44, ADR 027): free-tier VMs provisioned by OpenTofu (infra/oracle)
 # that join the notebook's k3s as agents. Without a `k3s_agent` group (CI), it does not run. After the
 # server play, so that the server's MagicDNS name and the agent token exist.
 - name: Join the cloud worker nodes to the cluster

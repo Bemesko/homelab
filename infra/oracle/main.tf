@@ -110,8 +110,10 @@ resource "oci_core_instance" "node" {
   }
 }
 
-# Anything that starts to be billed warns by e-mail: the free tier is a limit of the tenancy, not of Tofu.
+# Pay As You Go tenancies only: anything that starts to be billed warns by e-mail. A budget alerts, it does
+# not stop spending; a free-only tenancy cannot be billed at all, so it does not need one.
 resource "oci_budget_budget" "guard" {
+  count          = var.payg_budget_guard ? 1 : 0
   compartment_id = var.tenancy_ocid
   display_name   = "homelab-cloud-guard"
   amount         = 1
@@ -121,7 +123,8 @@ resource "oci_budget_budget" "guard" {
 }
 
 resource "oci_budget_alert_rule" "guard" {
-  budget_id      = oci_budget_budget.guard.id
+  count          = var.payg_budget_guard ? 1 : 0
+  budget_id      = oci_budget_budget.guard[0].id
   display_name   = "any-spend"
   type           = "ACTUAL"
   threshold      = 0.01

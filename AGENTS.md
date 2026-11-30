@@ -11,7 +11,7 @@
 - `kubernetes/apps/`: app-of-apps chart; `values.yaml` is the SINGLE SOURCE of chart versions (Ansible reads it too)
 - `kubernetes/workloads/<app>/{base,overlays/tailscale}`: `base` is what CI uses (no Tailscale)
 - Apps from other repos in the org or the personal `Bemesko` account, public only (template `bernats-homelab/repotpl-k8s-app`): only the entry under `apps:` in `kubernetes/apps/values.yaml`; the kustomize lives in the app repo's `deploy/`
-- `infra/`: OpenTofu run from the control node, state encrypted and committed (`hetzner`, `github`, and `oracle`/`gcp` for the cloud worker nodes, ADR 027; `cloud-init/` is their shared first-boot template)
+- `infra/`: OpenTofu run from the control node, state encrypted and committed (`hetzner`, `github`, and `oracle` for the cloud worker node, ADR 027; `cloud-init/` is their shared first-boot template)
 - `pipelines/`: pipeline pieces the app repositories use by reference (composite actions; reusable workflows must be `.github/workflows/lib-*.yaml`). Never copy them into an app repo
 - `docs/adr/NNN-*.md`: architecture decisions
 
