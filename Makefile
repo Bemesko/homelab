@@ -34,12 +34,18 @@ BASE_REF ?= origin/main
 TOFU_DIR := infra/hetzner
 TOFU := sops exec-env $(TOFU_DIR)/secrets.sops.yaml
 
+# OpenTofu (cloud worker nodes, ADR 027): the credentials and TF_VAR_* come from each directory's secrets.sops.yaml.
+ORACLE_DIR := infra/oracle
+ORACLE_TOFU := sops exec-env $(ORACLE_DIR)/secrets.sops.yaml
+GCP_DIR := infra/gcp
+GCP_TOFU := sops exec-env $(GCP_DIR)/secrets.sops.yaml
+
 # OpenTofu (GitHub branch rules, ADR 020): TF_VAR_github_token_personal, TF_VAR_github_token_org and TF_VAR_state_passphrase come from SOPS.
 GITHUB_DIR := infra/github
 GITHUB_TOFU := sops exec-env $(GITHUB_DIR)/secrets.sops.yaml
 
 .PHONY: help deps lint test-changed test-unit test-render test check-inventory plan apply idempotency kernel-upgrade kubeconfig control-access control-node reset \
-	tofu-plan tofu-apply backup-secret github-plan github-apply
+	tofu-plan tofu-apply backup-secret github-plan github-apply oracle-plan oracle-apply gcp-plan gcp-apply
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -109,3 +115,15 @@ github-plan: ## OpenTofu: show what changes in the GitHub rulesets (read-only)
 
 github-apply: ## OpenTofu: apply the GitHub rulesets (changes who can push to main; asks for confirmation)
 	$(GITHUB_TOFU) 'tofu -chdir=$(GITHUB_DIR) init -input=false -lockfile=readonly >/dev/null && tofu -chdir=$(GITHUB_DIR) apply -input=false'
+
+oracle-plan: ## OpenTofu: show what changes on the Oracle Cloud node (read-only)
+	$(ORACLE_TOFU) 'tofu -chdir=$(ORACLE_DIR) init -input=false -lockfile=readonly >/dev/null && tofu -chdir=$(ORACLE_DIR) plan -input=false'
+
+oracle-apply: ## OpenTofu: create/update the Oracle Cloud node (Always Free; asks for confirmation)
+	$(ORACLE_TOFU) 'tofu -chdir=$(ORACLE_DIR) init -input=false -lockfile=readonly >/dev/null && tofu -chdir=$(ORACLE_DIR) apply -input=false'
+
+gcp-plan: ## OpenTofu: show what changes on the Google Cloud node (read-only)
+	$(GCP_TOFU) 'tofu -chdir=$(GCP_DIR) init -input=false -lockfile=readonly >/dev/null && tofu -chdir=$(GCP_DIR) plan -input=false'
+
+gcp-apply: ## OpenTofu: create/update the Google Cloud node (Always Free e2-micro; asks for confirmation)
+	$(GCP_TOFU) 'tofu -chdir=$(GCP_DIR) init -input=false -lockfile=readonly >/dev/null && tofu -chdir=$(GCP_DIR) apply -input=false'

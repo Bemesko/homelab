@@ -49,6 +49,23 @@ all:
             - <nas-tailnet-ipv4>
             - <nas-tailnet-ipv6>
             - <nas-lan-ip>
+    # Cloud worker nodes (issue #44, ADR 027): free-tier VMs created by `make oracle-apply` / `make gcp-apply`
+    # (the cloud-init puts them on the tailnet). They join the notebook's k3s as agents; nothing runs on
+    # them unless it tolerates the node.homelab/location=cloud taint. Needs k3s_agent_token in the secrets.
+    k3s_agent:
+      hosts:
+        oracle-a1:
+          ansible_host: <oracle-vm-magicdns-hostname>
+          ansible_user: <user>
+          cloud_provider: oracle
+          otel_host_agent_enabled: true
+          otel_host_agent_endpoint: <gateway-magicdns-name>:4317
+        gcp-micro:
+          ansible_host: <gcp-vm-magicdns-hostname>
+          ansible_user: <user>
+          cloud_provider: gcp
+          # 1 GB/month of free egress: the scrapes skip nodes labelled metered, and no host agent here.
+          cloud_metered: true
     # Control node (Raspberry Pi 3B, issue #32): runs `make control-node` by hand.
     control_node:
       hosts:

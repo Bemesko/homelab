@@ -25,6 +25,16 @@
     fail_msg: No IPv4 tailnet address was found for the k3s node IP. Check that Tailscale is running.
   when: tailscale_enabled | bool
 
+- name: Ensure an agent knows its server and the join token
+  ansible.builtin.assert:
+    that:
+      - k3s_server_url | length > 0
+      - k3s_agent_token | length > 0
+    fail_msg: >-
+      An agent needs k3s_agent_token (ansible/secrets) and the server URL. Run the k3s_server play in the same
+      run (or set k3s_server_url) so that its MagicDNS name is known.
+  when: k3s_mode == 'agent'
+
 - name: Configure k3s
   ansible.builtin.template:
     src: config.yaml.j2
@@ -32,13 +42,14 @@
     owner: root
     group: root
     mode: "0600"
+  no_log: true
   notify: Restart k3s
 
 # k3s starts after the Tailscale daemon, so that the node IP exists at boot (ADR 017).
 # Restart=always in the k3s unit covers the rare case where the address is still not there.
 - name: Create the k3s unit drop-in directory
   ansible.builtin.file:
-    path: /etc/systemd/system/k3s.service.d
+    path: /etc/systemd/system/{{ k3s_service_name }}.service.d
     state: directory
     owner: root
     group: root
@@ -48,7 +59,7 @@
 - name: Order k3s after the Tailscale daemon
   ansible.builtin.template:
     src: k3s-after-tailscale.conf.j2
-    dest: /etc/systemd/system/k3s.service.d/10-after-tailscale.conf
+    dest: /etc/systemd/system/{{ k3s_service_name }}.service.d/10-after-tailscale.conf
     owner: root
     group: root
     mode: "0644"
@@ -59,7 +70,7 @@
 
 - name: Remove the k3s ordering drop-in when Tailscale is off
   ansible.builtin.file:
-    path: /etc/systemd/system/k3s.service.d/10-after-tailscale.conf
+    path: /etc/systemd/system/{{ k3s_service_name }}.service.d/10-after-tailscale.conf
     state: absent
   when: not (tailscale_enabled | bool)
   notify:
@@ -117,7 +128,7 @@
   ansible.builtin.command: "{{ k3s_install_script }}"
   environment:
     INSTALL_K3S_VERSION: "{{ k3s_version }}"
-    INSTALL_K3S_EXEC: server
+    INSTALL_K3S_EXEC: "{{ k3s_mode }}"
   when: k3s_installed_version != k3s_version
   changed_when: true
 
@@ -126,7 +137,7 @@
 
 - name: Ensure k3s is enabled and running
   ansible.builtin.systemd_service:
-    name: k3s
+    name: "{{ k3s_service_name }}"
     enabled: true
     state: started
   when: not ansible_check_mode or k3s_installed_version | length > 0
@@ -142,10 +153,20 @@
   retries: 60
   delay: 5
   until: k3s_readyz.rc == 0 and k3s_readyz.stdout == 'ok'
-  when: not ansible_check_mode or k3s_installed_version | length > 0
+  when: k3s_mode == 'server' and (not ansible_check_mode or k3s_installed_version | length > 0)
 
 - name: Wait for the node to be Ready
   ansible.builtin.command: /usr/local/bin/k3s kubectl wait --for=condition=Ready node --all --timeout=300s
   changed_when: false
   check_mode: false
-  when: not ansible_check_mode or k3s_installed_version | length > 0
+  when: k3s_mode == 'server' and (not ansible_check_mode or k3s_installed_version | length > 0)
+
+# An agent has no API of its own: ask the server whether the node registered and is Ready.
+- name: Wait for the agent node to be Ready
+  ansible.builtin.command: >-
+    /usr/local/bin/k3s kubectl wait --for=condition=Ready
+    node/{{ ansible_facts['hostname'] | lower }} --timeout=300s
+  delegate_to: "{{ groups['k3s_server'][0] }}"
+  changed_when: false
+  check_mode: false
+  when: k3s_mode == 'agent' and (not ansible_check_mode or k3s_installed_version | length > 0)

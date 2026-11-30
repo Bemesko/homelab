@@ -3,10 +3,11 @@
     that:
       - ansible_facts['distribution'] == 'Ubuntu'
       - ansible_facts['distribution_version'] in preflight_supported_ubuntu_versions
-      - ansible_facts['architecture'] == 'x86_64'
+      - ansible_facts['architecture'] in preflight_supported_architectures
     fail_msg: >-
       Host is {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
-      ({{ ansible_facts['architecture'] }}); supported: Ubuntu {{ preflight_supported_ubuntu_versions | join(', ') }} x86_64.
+      ({{ ansible_facts['architecture'] }}); supported: Ubuntu {{ preflight_supported_ubuntu_versions | join(', ') }}
+      on {{ preflight_supported_architectures | join(', ') }}.
 
 - name: Ensure the connection is not made as root
   ansible.builtin.assert:

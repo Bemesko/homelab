@@ -1,0 +1,21 @@
+# Cloud worker nodes (free-tier VMs, ADR 027): k3s agents that join the notebook's server over the tailnet.
+# Nothing here is the notebook's: no NAS, no host network, no Claude Code, no kubeconfig, no helm.
+k3s_mode: agent
+# Oracle's Ampere A1 is aarch64; the GCP e2-micro is x86_64.
+preflight_supported_architectures: ["x86_64", "aarch64"]
+base_helm_enabled: false
+# The NFS client is of no use: the NAS is not reachable from the cloud (ADR 027).
+base_packages:
+  - curl
+  - jq
+# Workloads only land here with an explicit toleration (opt-in, ADR 027).
+k3s_node_taints:
+  - node.homelab/location=cloud:NoSchedule
+k3s_node_labels:
+  - node.homelab/location=cloud
+  - "node.homelab/provider={{ cloud_provider }}"
+  - "node.homelab/metered={{ cloud_metered | default(false) | bool | lower }}"
+# Set per host in ansible/inventory/local.yaml.
+cloud_provider: unknown
+cloud_metered: false
+otel_host_agent_service_name: cloud-node

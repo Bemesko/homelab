@@ -6,6 +6,6 @@
 
 - name: Restart k3s
   ansible.builtin.systemd_service:
-    name: k3s
+    name: "{{ k3s_service_name }}"
     state: restarted
   when: not ansible_check_mode or k3s_installed_version | default('') | length > 0
