@@ -38,6 +38,13 @@ securityContext:
     drop: [ALL]
     add: [DAC_READ_SEARCH]
 
+# Also runs on the cloud worker nodes (ADR 029), which carry the node.homelab/location=cloud taint.
+tolerations:
+  - key: node.homelab/location
+    operator: Equal
+    value: cloud
+    effect: NoSchedule
+
 # Apps speak OTLP to the otel-agent Service; no hostPort on the laptop.
 ports:
   otlp:

@@ -7,6 +7,22 @@ k3s_registry_mirrors: {}
 # The node IP is the first IPv4 tailnet address, so it does not change when the default route moves
 # between the wired port and Wi-Fi (ADR 017). Empty when Tailscale is off (CI).
 k3s_node_ip: "{{ ((tailscale_check_ips | default([]) | select('match', '^[0-9.]+$') | list | first) | default('')) if (tailscale_enabled | bool) else '' }}"
+
+# server (the notebook) or agent (the cloud worker nodes, ADR 029).
+k3s_mode: server
+k3s_service_name: "{{ 'k3s-agent' if k3s_mode == 'agent' else 'k3s' }}"
+# Shared secret that lets agents join (never servers). Empty = the server does not set `agent-token`
+# (CI), and the agent play must not run.
+k3s_agent_token: ""
+# Agent only: the API of the server over the tailnet, and the labels/taints the node registers with.
+# They only apply when the node first registers; to change them later, delete the Node and restart the agent.
+k3s_server_url: >-
+  {{ 'https://' ~ hostvars[groups['k3s_server'][0]]['tailscale_check_dns_name'] ~ ':6443'
+     if (groups['k3s_server'] | default([]) | length > 0
+         and hostvars[groups['k3s_server'][0]]['tailscale_check_dns_name'] is defined)
+     else '' }}
+k3s_node_labels: []
+k3s_node_taints: []
 # Kubelet image garbage collection (percent of the filesystem that holds containerd). The k3s defaults
 # (85/80) never fire on this 113G disk before the Renovate rollouts have piled up old image versions.
 # GC starts above the high threshold and deletes unused images until usage is below the low one.

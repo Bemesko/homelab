@@ -24,3 +24,29 @@
       loop:
         - /var/lib/k3s-bootstrap
         - /etc/rancher/k3s
+
+# The cloud worker nodes: only the agent. The Node object stays in the cluster until
+# `kubectl delete node` (README, "Removing a cloud node").
+- name: Remove the k3s agent from the cloud nodes (does not touch Tailscale or SSH)
+  hosts: k3s_agent
+  become: true
+  gather_facts: false
+  vars_prompt:
+    - name: reset_agent_confirm
+      prompt: "This removes the k3s agent from the cloud nodes. Type 'yes' to continue"
+      private: false
+  tasks:
+    - name: Require explicit confirmation
+      ansible.builtin.assert:
+        that: reset_agent_confirm == 'yes'
+        fail_msg: Reset cancelled.
+
+    - name: Uninstall the k3s agent
+      ansible.builtin.command: /usr/local/bin/k3s-agent-uninstall.sh
+      args:
+        removes: /usr/local/bin/k3s-agent-uninstall.sh
+
+    - name: Remove the agent configuration
+      ansible.builtin.file:
+        path: /etc/rancher/k3s
+        state: absent

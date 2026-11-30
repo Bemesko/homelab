@@ -1,1 +1,3 @@
 preflight_supported_ubuntu_versions: ["26.04"]
+# The notebook is x86_64; the cloud agents (group_vars/k3s_agent.yaml) may also be aarch64 (ADR 029).
+preflight_supported_architectures: ["x86_64"]
