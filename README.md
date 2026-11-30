@@ -198,10 +198,9 @@ Free-tier VMs join the cluster as k3s **agents** ([ADR 028](docs/adr/028-cloud-w
 2. **Secrets, on the Pi:**
    - `sops ansible/secrets/secrets.sops.yaml`: set `k3s_agent_token` (`openssl rand -hex 32`).
    - Oracle: `sops infra/oracle/secrets.sops.yaml` with `TF_VAR_tenancy_ocid`, `TF_VAR_user_ocid`, `TF_VAR_api_key_fingerprint`, `TF_VAR_api_private_key`, `TF_VAR_region` (the **home** region), `TF_VAR_tailscale_auth_key`, `TF_VAR_ssh_public_keys` (JSON list with the control node's public key) and `TF_VAR_state_passphrase`.
-3. **Providers lockfile (first time only):** `tofu -chdir=infra/oracle init` on the Pi, then commit `.terraform.lock.hcl`.
-4. **Create the VM:** `make oracle-plan`, then `make oracle-apply` (on "Out of host capacity" retry later or change `availability_domain_index`). The VM shows up in `tailscale status` with the tag within a couple of minutes.
-5. **Join the cluster:** add the VM to the `k3s_agent` group of `ansible/inventory/local.yaml` (see `inventory.example.yaml`: MagicDNS name, `cloud_provider`), then `make plan` and `make apply`. The first apply restarts k3s on the notebook once (the new `agent-token`).
-6. **Check:** `kubectl get nodes -o wide` shows the node Ready with the taint and the `node.homelab/*` labels; a test pod with the toleration below resolves DNS and reaches a Service on the notebook; a second `make apply` gives `changed=0`.
+3. **Create the VM:** `make oracle-plan`, then `make oracle-apply` (on "Out of host capacity" retry later or change `availability_domain_index`). The VM shows up in `tailscale status` with the tag within a couple of minutes.
+4. **Join the cluster:** add the VM to the `k3s_agent` group of `ansible/inventory/local.yaml` (see `inventory.example.yaml`: MagicDNS name, `cloud_provider`), then `make plan` and `make apply`. The first apply restarts k3s on the notebook once (the new `agent-token`).
+5. **Check:** `kubectl get nodes -o wide` shows the node Ready with the taint and the `node.homelab/*` labels; a test pod with the toleration below resolves DNS and reaches a Service on the notebook; a second `make apply` gives `changed=0`.
 
 Run something on the cloud nodes (stateless, no NAS, no `local-path`):
 
