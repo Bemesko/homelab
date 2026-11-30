@@ -212,7 +212,7 @@ The playbook does not change the NAS; it only checks what you configure here. Th
 
 ### 2. Inventory (`ansible/inventory/local.yaml`)
 
-Fill in the variables from `inventory.example.yaml`: `nas_storage_enabled: true`, `nas_storage_host` and `nas_storage_exports.{photos,data,obsidian,natsidian,home_assistant}`, which are the `/export/...` paths (`obsidian`, `natsidian` and `home_assistant` are described in each app's section). Do this **before** the first `make apply` with Immich. PVCs are immutable, and with `nas_storage_enabled: false` they would be created on `local-path`.
+Fill in the variables from `inventory.example.yaml`: `nas_storage_enabled: true`, `nas_storage_host` and `nas_storage_exports.{photos,data,obsidian,natsidian,nextcloud,home_assistant}`, which are the `/export/...` paths (`obsidian`, `natsidian`, `nextcloud` and `home_assistant` are described in each app's section). Do this **before** the first `make apply` with Immich. PVCs are immutable, and with `nas_storage_enabled: false` they would be created on `local-path`.
 
 Then run `make plan` and `make apply`. The `nas_storage` role checks the exports with `showmount` and test-mounts each one, including a write to `immich-data`. If something is wrong in OMV, it fails before creating the PVs.
 
@@ -335,6 +335,43 @@ The vault reaches the phone through the NAS's Syncthing. Together with power man
   ssh -L 8384:127.0.0.1:8384 root@<nas>
   ```
   Then open `http://localhost:8384`.
+
+## Nextcloud (files from the NAS)
+
+Nextcloud gives Bernardo and Natalia a Google Drive-like interface (web, desktop and phone apps, WebDAV) over the NAS, plus Calendar, Contacts, Tasks and Deck. The users' own files live in a dedicated export; the SSD root of the NAS appears as a **read-only** External Storage. Photos stay in Immich. See [ADR 028](docs/adr/028-nextcloud.md).
+
+### 1. NAS: the `nextcloud` export (once, in the OMV UI)
+
+Create a shared folder **inside `data-with-backup`** (so the NAS replica and the off-site backup include it) and an NFS share, **Read/Write**, for the laptop's Tailscale IP `/32`, with the same options as the other exports. The folder must be writable by uid/gid **33** (`www-data`): either make it the owner, or add `all_squash,anonuid=33,anongid=33` to the share's extra options. The SSD root (the `photos` export) must be readable by uid 33. PVCs are immutable, so the export must exist before the first sync.
+
+### 2. Inventory (`ansible/inventory/local.yaml`)
+
+Add `nas_storage_exports.nextcloud` (the `/export/...` path) and the `nextcloud` probe in `otel_host_agent_http_probes` (see `inventory.example.yaml`), then `make plan` and `make apply`.
+
+### 3. Secrets (once, on the Pi)
+
+The passwords were generated and encrypted with the PR. Set the domains Nextcloud accepts and the RustFS key of its database backups:
+
+```bash
+scripts/nextcloud-secrets.sh nextcloud.<your-tailnet> nextcloud.<name>.duckdns.org
+git add -p && git commit
+```
+
+Read the first passwords (users `admin`, `bernardo` and `natalia`) with:
+
+```bash
+sops -d kubernetes/workloads/nextcloud/overlays/tailscale/credentials.sops.yaml
+```
+
+The passwords only seed the users on the first start; change them in the UI afterwards (the hook never overwrites an existing user).
+
+### 4. Use it
+
+- **Web:** `https://nextcloud.<your-tailnet>`, or `https://nextcloud.<name>.duckdns.org` on the home network (the DuckDNS wildcard already resolves it).
+- **Desktop app:** the Nextcloud client, with *Virtual files* so nothing is downloaded until opened. Server address: one of the two URLs above.
+- **Phone:** the Nextcloud app for files. For Calendar and Contacts on Android, DAVx5 against the same URL; on iOS, the CalDAV/CardDAV account with `https://<server>/remote.php/dav`. Photos keep going through the Immich app.
+- **WebDAV mount:** `https://<server>/remote.php/dav/files/<user>/`, with an app password (Settings > Security).
+- **The SSD root** is the folder *NAS SSD*, visible to the group `familia` and read-only.
 
 ## Home Assistant (bridge for the Alexa shopping list)
 

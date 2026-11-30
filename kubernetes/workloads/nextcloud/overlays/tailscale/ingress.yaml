@@ -1,0 +1,16 @@
+# https://nextcloud.<your-tailnet>, with automatic Tailscale TLS (the mobile and desktop apps need
+# https). The backend speaks HTTP on 80; the proxy comes through the pod network (TRUSTED_PROXIES).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nextcloud
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: nextcloud
+      port:
+        name: http
+  tls:
+    - hosts:
+        - nextcloud

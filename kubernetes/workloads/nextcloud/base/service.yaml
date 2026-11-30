@@ -1,0 +1,14 @@
+# Also the backend of the LAN route (workloads/lan-proxy): http://nextcloud.nextcloud.svc.cluster.local
+apiVersion: v1
+kind: Service
+metadata:
+  name: nextcloud
+  labels:
+    app.kubernetes.io/name: nextcloud
+spec:
+  selector:
+    app.kubernetes.io/name: nextcloud
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

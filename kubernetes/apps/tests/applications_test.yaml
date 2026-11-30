@@ -11,6 +11,8 @@ templates:
   - templates/lan-proxy.yaml
   - templates/home-assistant-database.yaml
   - templates/home-assistant.yaml
+  - templates/nextcloud-database.yaml
+  - templates/nextcloud.yaml
   - templates/backup.yaml
   - templates/prometheus.yaml
   - templates/loki.yaml
@@ -87,6 +89,14 @@ tests:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "3"
         template: templates/home-assistant.yaml
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "2"
+        template: templates/nextcloud-database.yaml
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "3"
+        template: templates/nextcloud.yaml
       - equal:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "3"
@@ -238,6 +248,10 @@ tests:
           path: spec.source.path
           value: kubernetes/workloads/home-assistant/database/base
         template: templates/home-assistant-database.yaml
+      - equal:
+          path: spec.source.path
+          value: kubernetes/workloads/nextcloud/database/base
+        template: templates/nextcloud-database.yaml
 
   - it: with the NAS the databases add the backups (ObjectStore + ScheduledBackup, docs/adr/014)
     set:
@@ -251,6 +265,10 @@ tests:
           path: spec.source.path
           value: kubernetes/workloads/home-assistant/database/overlays/nas
         template: templates/home-assistant-database.yaml
+      - equal:
+          path: spec.source.path
+          value: kubernetes/workloads/nextcloud/database/overlays/nas
+        template: templates/nextcloud-database.yaml
 
   - it: PVCs go in the Immich Application (which mounts them), with the NAS in the nas overlay
     template: templates/immich.yaml
@@ -517,3 +535,34 @@ tests:
           path: spec.destination.namespace
           value: cnpg-system
         template: templates/barman-cloud-plugin.yaml
+
+  - it: Nextcloud uses the SOPS overlay and the NAS volumes on the laptop (docs/adr/028)
+    template: templates/nextcloud.yaml
+    set:
+      nasStorage.enabled: true
+    asserts:
+      - equal:
+          path: spec.sources[0].path
+          value: kubernetes/workloads/nextcloud/overlays/tailscale
+      - equal:
+          path: spec.sources[1].path
+          value: kubernetes/workloads/nextcloud/storage/overlays/nas
+      - lengthEqual:
+          path: spec.sources
+          count: 2
+
+  - it: Nextcloud in CI uses base with the throwaway credentials, because CI decrypts no secret
+    template: templates/nextcloud.yaml
+    set:
+      tailscaleOperator.enabled: false
+      nasStorage.enabled: false
+    asserts:
+      - equal:
+          path: spec.sources[0].path
+          value: kubernetes/workloads/nextcloud/base
+      - equal:
+          path: spec.sources[1].path
+          value: kubernetes/workloads/nextcloud/storage/base
+      - equal:
+          path: spec.sources[2].path
+          value: kubernetes/workloads/nextcloud/ci

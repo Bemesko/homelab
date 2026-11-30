@@ -1,0 +1,29 @@
+# Laptop: https://nextcloud.<your-tailnet>, on the home network through workloads/lan-proxy (docs/adr/027) and the
+# NAS SSD root mounted read-only (docs/adr/028). The credentials Secret lives only here because CI does not
+# decrypt secrets outside hello-world (CI gets ../../ci instead).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: nextcloud
+resources:
+  - ../../base
+  - ingress.yaml
+generators:
+  - secret-generator.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: nextcloud
+    patch: |
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value:
+          name: nas-ssd
+          persistentVolumeClaim:
+            claimName: nextcloud-ssd
+            readOnly: true
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value:
+          name: nas-ssd
+          mountPath: /mnt/nas-ssd
+          readOnly: true

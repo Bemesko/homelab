@@ -1,0 +1,24 @@
+# /var/www/html: code, config.php and installed apps. Always local: PHP on NFS is slow, and the
+# image recreates all of it. A `make reset` loses nothing the repo or the database does not rebuild.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nextcloud-html
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 3Gi
+---
+# The users' files. In base it lives on local-path (CI); with the NAS see overlays/nas.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nextcloud-data
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi

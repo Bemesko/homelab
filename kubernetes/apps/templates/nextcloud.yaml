@@ -1,0 +1,38 @@
+{{- if not .Values.minimal }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nextcloud
+  namespace: argocd
+  annotations:
+    # After the database (nextcloud-database, wave 2): the first start installs Nextcloud into it.
+    argocd.argoproj.io/sync-wave: "3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    # Tailscale Ingress, SOPS credentials and the NAS SSD root only on the laptop; CI uses base.
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      path: kubernetes/workloads/nextcloud/{{ ternary "overlays/tailscale" "base" .Values.tailscaleOperator.enabled }}
+    # The PVCs live in the same Application as the Deployment that mounts them.
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      path: kubernetes/workloads/nextcloud/storage/{{ ternary "overlays/nas" "base" .Values.nasStorage.enabled }}
+    {{- if not .Values.tailscaleOperator.enabled }}
+    # Throwaway credentials: CI does not decrypt secrets outside hello-world (docs/adr/028).
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      path: kubernetes/workloads/nextcloud/ci
+    {{- end }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: nextcloud
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}

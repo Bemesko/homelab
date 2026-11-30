@@ -31,6 +31,10 @@ argument_specs:
             description: Writable export for the second Obsidian vault (docs/adr/022)
             type: str
             required: true
+          nextcloud:
+            description: Writable export for the Nextcloud user files (docs/adr/028); owned by uid/gid 33 (www-data)
+            type: str
+            required: true
           backups:
             description: Writable export for the RustFS data (Postgres backups, ADR 014)
             type: str
@@ -51,6 +55,8 @@ argument_specs:
           - {name: immich-data, export: data, namespace: immich, access_mode: ReadWriteOnce, read_only: false, write_test: true, capacity: 200Gi}
           - {name: obsidian-vault, export: obsidian, namespace: obsidian, access_mode: ReadWriteOnce, read_only: false, write_test: true, capacity: 10Gi}
           - {name: natsidian-vault, export: natsidian, namespace: natsidian, access_mode: ReadWriteOnce, read_only: false, write_test: true, capacity: 10Gi}
+          - {name: nextcloud-data, export: nextcloud, namespace: nextcloud, access_mode: ReadWriteOnce, read_only: false, write_test: true, capacity: 500Gi}
+          - {name: nextcloud-ssd, export: photos, namespace: nextcloud, access_mode: ReadOnlyMany, read_only: true, write_test: false, capacity: 1Ti}
           - {name: home-assistant-config, export: home_assistant, namespace: home-assistant, access_mode: ReadWriteOnce,
              read_only: false, write_test: true, capacity: 5Gi}
           - {name: rustfs-data, export: backups, namespace: rustfs, access_mode: ReadWriteOnce, read_only: false, write_test: true,

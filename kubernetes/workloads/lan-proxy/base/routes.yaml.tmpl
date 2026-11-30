@@ -10,6 +10,10 @@ http:
       entryPoints: [websecure]
       rule: Host(`natsidian.{{ env "LAN_DOMAIN" }}`)
       service: natsidian
+    nextcloud:
+      entryPoints: [websecure]
+      rule: Host(`nextcloud.{{ env "LAN_DOMAIN" }}`)
+      service: nextcloud
   services:
     borbsidian:
       loadBalancer:
@@ -19,3 +23,7 @@ http:
       loadBalancer:
         servers:
           - url: http://obsidian.natsidian.svc.cluster.local
+    nextcloud:
+      loadBalancer:
+        servers:
+          - url: http://nextcloud.nextcloud.svc.cluster.local

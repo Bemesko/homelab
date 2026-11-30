@@ -17,6 +17,8 @@ all:
             data: </export/immich-data>
             obsidian: </export/borbsidian>
             natsidian: </export/natsidian>
+            # Nextcloud user files (docs/adr/028): owned by uid/gid 33 (www-data), or all_squash with anonuid/anongid 33.
+            nextcloud: </export/nextcloud>
             home_assistant: </export/home-assistant>
             backups: </export/cnpg-backups>
           # Wired-first network: DHCP on the Ethernet port, Wi-Fi power saving off, rollback on failure (ADR 017).
@@ -69,6 +71,8 @@ all:
             - {name: grocery-ops, url: "https://grocery-ops.<your-tailnet>/api/categorias"}
             - {name: bernats-finances, url: "https://bernats-finances.<your-tailnet>/api/categorias"}
             - {name: grafana, url: "https://grafana.<your-tailnet>/api/health"}
+            # status.php answers 200 only once Nextcloud is installed and its database is reachable.
+            - {name: nextcloud, url: "https://nextcloud.<your-tailnet>/status.php"}
           otel_host_agent_tcp_probes:
             - {name: nas-nfs, endpoint: "<nas-lan-ip>:2049"}
             - {name: laptop-lan, endpoint: "<laptop-lan-ip>:6443"}

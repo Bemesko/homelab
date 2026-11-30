@@ -1,0 +1,19 @@
+# base = CI (pod network, no Ingress, no NAS). The credentials Secret comes from ../ci in CI and from
+# overlays/tailscale (KSOPS) on the laptop; the PVCs come from ../storage (same Application).
+# overlays/tailscale = laptop (https://nextcloud.<your-tailnet>, the NAS SSD root read-only).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: nextcloud
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: nextcloud
+resources:
+  - deployment.yaml
+  - valkey.yaml
+  - service.yaml
+configMapGenerator:
+  - name: nextcloud-hooks
+    files:
+      - before-starting.sh
+    options:
+      disableNameSuffixHash: true

@@ -8,6 +8,8 @@ templates:
   - templates/grafana.yaml
   - templates/home-assistant-database.yaml
   - templates/home-assistant.yaml
+  - templates/nextcloud-database.yaml
+  - templates/nextcloud.yaml
   - templates/immich-database.yaml
   - templates/immich.yaml
   - templates/loki.yaml
