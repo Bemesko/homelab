@@ -46,9 +46,9 @@ readonly KUBECTL_SHA256_AMD64="65691ff77eb6fa44c908b77a1082c9f092c3b9733b5cefabe
 readonly KUBECTL_SHA256_ARM64="ff749f4b78d9c4f1ec87307df9b50119ed819e2094aa9810cb9acffc3286c8c7"
 # OpenTofu for infra/hetzner (`make tofu-plan/tofu-apply`, ADR 019).
 # renovate: datasource=github-releases depName=opentofu/opentofu
-readonly TOFU_VERSION="v1.13.9"
-readonly TOFU_SHA256_AMD64="b34b327cc1ef07178207b6f2cd1f5276537d3e5b7be316500f6dac50d4c0a857"
-readonly TOFU_SHA256_ARM64="5dc196dde75b667e4806d358310ec96742774cd0993c54c1237efee5644b69b8"
+readonly TOFU_VERSION="v1.13.10"
+readonly TOFU_SHA256_AMD64="f606b6117ee03177374806d56d580bde7b512aff69f86d2b9f3148dced4ca375"
+readonly TOFU_SHA256_ARM64="9dcdabf93c5209feaa35a7bb6d41f4d71b0880c4c4dfaf275d612f5b6facc28a"
 
 # Dev/test tools: x86_64 only.
 # renovate: datasource=github-releases depName=yannh/kubeconform
