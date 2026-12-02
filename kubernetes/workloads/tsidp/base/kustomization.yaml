@@ -11,3 +11,5 @@ labels:
 resources:
   - pvc.yaml
   - deployment.yaml
+generators:
+  - secret-generator.yaml

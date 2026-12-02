@@ -66,6 +66,7 @@
       },
       "additionalProperties": { "$ref": "#/definitions/app" }
     },
+    "tailnetDomain": { "type": "string", "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$" },
     "smokeApp": {
       "type": "object",
       "additionalProperties": false,

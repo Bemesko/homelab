@@ -535,7 +535,15 @@ Every app keeps its local admin account: Grafana (`admin`, Secret `grafana-admin
 
 The node identity and the signing keys live in the PVC. There is no backup of PVCs (Barman only covers Postgres). Recovery: delete the old `idp` machine in the Tailscale console (otherwise the new one becomes `idp-1` and the issuer URL changes) and let the pod register again. The OIDC clients are loaded from the SOPS Secret `tsidp-clients` on every start, so there is nothing to register again. Until that Secret exists (next PR), clients created in the admin UI live in the PVC and are lost with it.
 
-### 5. Pods and tailnet names
+### 5. Turn on the Grafana sign-in
+
+1. `make apply` once, so the root Application learns the tailnet name (`tailnetDomain`).
+2. On the Pi: `git pull`, then `scripts/sso-clients.sh <your-tailnet>.ts.net you@example.com[,other@example.com]` (the e-mails are the Grafana administrators; everyone else on the tailnet is a viewer). It generates the client id and secret, writes them to `grafana-sso.sops.yaml` and to the tsidp clients file, and never prints them. Commit the two files and merge.
+3. After ArgoCD syncs, restart both: `kubectl -n tsidp rollout restart deploy/tsidp` and `kubectl -n observability rollout restart deploy/grafana`.
+4. Open Grafana: the login page has a **Sign in with Tailscale** button next to the local form, which stays. Clients created by hand in the tsidp admin UI are replaced by this file on the next start (delete the test client).
+5. `--rotate` generates new credentials; run it, commit and restart both again.
+
+### 6. Pods and tailnet names
 
 Pods cannot resolve `*.ts.net` by default. `kubernetes/workloads/coredns-custom` makes CoreDNS forward that suffix to the Tailscale resolver (`100.100.100.100`). If an app cannot reach `https://idp.<your-tailnet>`, test from a pod: `kubectl run t --rm -i --restart=Never --image=curlimages/curl -- curl -sv https://idp.<your-tailnet>/.well-known/openid-configuration`.
 

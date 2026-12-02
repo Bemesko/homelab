@@ -2,3 +2,6 @@ cluster_bootstrap_kubeconfig: /etc/rancher/k3s/k3s.yaml
 cluster_bootstrap_workdir: /var/lib/k3s-bootstrap
 cluster_bootstrap_repo_root: "{{ playbook_dir }}/.."
 cluster_bootstrap_argocd_chart: "{{ apps_values.charts.argocd }}"
+# MagicDNS suffix (<name>.ts.net), taken from the host's own name; it goes only into the root Application in the cluster,
+# never into Git (docs/adr/031). Empty without Tailscale (CI).
+cluster_bootstrap_tailnet_domain: "{{ (tailscale_check_dns_name | regex_replace('^[^.]+\\.', '')) if (tailscale_enabled | bool) else '' }}"

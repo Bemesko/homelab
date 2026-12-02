@@ -40,9 +40,27 @@ spec:
           envFromSecrets:
             - name: grafana-public-url
               optional: true
+            # SSO (docs/adr/031): enabled, client id and secret, and the role rule, written by scripts/sso-clients.sh.
+            # Optional so Grafana starts without it, with the local login only.
+            - name: grafana-sso
+              optional: true
             # HEARTBEAT_URL of the dead-man's switch (ADR 023). Not optional: the contact point
             # cannot be provisioned without it.
             - name: grafana-heartbeat
+          {{- with .Values.tailnetDomain }}
+          # Sign-in with Tailscale (tsidp, docs/adr/031). The tailnet name comes from the root Application, not from Git.
+          # `enabled`, the client and the role rule come from the grafana-sso Secret (GF_AUTH_GENERIC_OAUTH_*).
+          grafana.ini:
+            auth.generic_oauth:
+              name: Tailscale
+              scopes: openid email profile
+              auth_url: https://idp.{{ . }}/authorize
+              token_url: https://idp.{{ . }}/token
+              api_url: https://idp.{{ . }}/userinfo
+              use_pkce: true
+              login_attribute_path: preferred_username
+              allow_sign_up: true
+          {{- end }}
         {{- end }}
     - repoURL: {{ .Values.repoURL }}
       targetRevision: {{ .Values.targetRevision }}

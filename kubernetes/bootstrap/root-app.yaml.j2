@@ -19,6 +19,7 @@ spec:
         minimal: {{ apps_minimal | bool | to_json }}
         tailscaleOperator:
           enabled: {{ tailscale_enabled | bool | to_json }}
+        tailnetDomain: {{ cluster_bootstrap_tailnet_domain | to_json }}
         nasStorage:
           enabled: {{ nas_storage_enabled | bool | to_json }}
         smokeApp:
