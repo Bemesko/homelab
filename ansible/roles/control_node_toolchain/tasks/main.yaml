@@ -119,7 +119,16 @@
     - age --version
     - helm version --short
     - kubectl version --client
+    - k9s version --short
     - ansible --version
+  changed_when: false
+  check_mode: false
+  become: false
+  when: not ansible_check_mode
+
+# tmux comes from apt, so it is on the system PATH rather than in ~/.local/bin.
+- name: Check tmux runs
+  ansible.builtin.command: tmux -V
   changed_when: false
   check_mode: false
   become: false

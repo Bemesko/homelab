@@ -211,6 +211,7 @@
         "FiloSottile/age",
         "kubernetes/kubernetes",
         "opentofu/opentofu",
+        "derailed/k9s",
         "yannh/kubeconform",
         "stackrox/kube-linter",
         "kubernetes-sigs/kustomize",

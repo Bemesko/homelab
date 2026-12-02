@@ -30,7 +30,7 @@ Pi (control)   ──ssh over Tailscale──▶  laptop (Ubuntu 26.04)
   - powering back on: both BIOSes ignore the RTC alarm, so the control node sends Wake-on-LAN packets after its own boot (see [Wake-on-LAN](#wake-on-lan-hosts-back-after-a-power-cut-issue-23), ADR 018). If a host still stays off, open the Acer lid or press the NAS button by hand.
   - Charge limit: neither firmware supports one (the ADR records what was tried).
 - **Ubuntu updates without surprises.** The `os_updates` role runs unattended-upgrades at 05:15 with idle CPU and I/O priority, and takes the kernel (`linux-*`) out of the automatic run: kernels only through `make kernel-upgrade`, which reboots and validates the cluster. See [ADR 010](docs/adr/010-notebook-os-updates.md).
-- **Versions pinned with sha256** for k3s (installer), helm, kubectl, sops, age, Tailscale, the OpenTelemetry collector, kubeconform, kube-linter and kustomize (one sha256 per architecture, x86_64 and aarch64). The hello-world image is pinned by digest.
+- **Versions pinned with sha256** for k3s (installer), helm, kubectl, k9s, sops, age, Tailscale, the OpenTelemetry collector, kubeconform, kube-linter and kustomize (one sha256 per architecture, x86_64 and aarch64). The hello-world image is pinned by digest.
 - **One source per version.** Chart versions live only in [kubernetes/apps/values.yaml](kubernetes/apps/values.yaml), which Ansible also reads during the bootstrap.
 
 ## Prerequisites (once)
