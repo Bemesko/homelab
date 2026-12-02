@@ -1,0 +1,15 @@
+# The CoreDNS that k3s ships imports /etc/coredns/custom/*.server from this ConfigMap.
+# Pods do not resolve MagicDNS names (https://idp.<tailnet>.ts.net) because the node's resolv.conf does not
+# list the Tailscale resolver, so the apps could not reach the SSO provider (docs/adr/031, spike). Forwarding
+# the whole ts.net suffix keeps the tailnet name out of the repo.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+data:
+  tailnet.server: |
+    ts.net:53 {
+        errors
+        cache 30
+        forward . 100.100.100.100
+    }

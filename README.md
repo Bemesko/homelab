@@ -533,7 +533,11 @@ Every app keeps its local admin account: Grafana (`admin`, Secret `grafana-admin
 
 ### 4. Losing the state (`tsidp-state` PVC, `make reset`)
 
-The node, its signing keys and the registered clients live in the PVC. There is no backup of PVCs (Barman only covers Postgres). Recovery: delete the old `idp` machine in the Tailscale console (otherwise the new one becomes `idp-1` and the issuer URL changes), let the pod register again, register every client again in the admin UI and re-encrypt their Secrets.
+The node identity and the signing keys live in the PVC. There is no backup of PVCs (Barman only covers Postgres). Recovery: delete the old `idp` machine in the Tailscale console (otherwise the new one becomes `idp-1` and the issuer URL changes) and let the pod register again. The OIDC clients are loaded from the SOPS Secret `tsidp-clients` on every start, so there is nothing to register again. Until that Secret exists (next PR), clients created in the admin UI live in the PVC and are lost with it.
+
+### 5. Pods and tailnet names
+
+Pods cannot resolve `*.ts.net` by default. `kubernetes/workloads/coredns-custom` makes CoreDNS forward that suffix to the Tailscale resolver (`100.100.100.100`). If an app cannot reach `https://idp.<your-tailnet>`, test from a pod: `kubectl run t --rm -i --restart=Never --image=curlimages/curl -- curl -sv https://idp.<your-tailnet>/.well-known/openid-configuration`.
 
 ## App secrets (KSOPS)
 
