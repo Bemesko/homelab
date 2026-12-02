@@ -6,7 +6,7 @@ metadata:
     name: tsidp-clients
 type: Opaque
 stringData:
-    oidc-funnel-clients.json: ENC[AES256_GCM,data:eas=,iv:ivRLq8K7XPxz5jgn3KkZtsTpXUVIjyCXfGRK4HH8ADk=,tag:V5purQ8pTRNzxqwx8h7pow==,type:str]
+    oidc-funnel-clients.json: ENC[AES256_GCM,data:Qo7YJcc4lpb6Acnum1Kdc34nKdXPKCTuwe5wVvoYQZxw3H2siPtUhGLG/klsE2Y5j2aVbl5GyTyOrdHcKryww7MyNRiUJ8H9vDiPIRj7crlzqLxqm7WJGfn3qYDDy1a0bGf3R+cfha/hZ5CvHhx8dRyavZ39GhHwe0BJoounFY6V81Zj3ijzOWf8NLkZeKmVh3kEMjtUYG7uNASxGeAQLNNGAoWEhEnZWSFkCZ0qGJZ61ULnSOa6VSbJO3iJQ4+M6jNPldwS7isg7UxPRVSU1OgqYfkliB3wio6nArQ7pU+crRnO56/JdNwmsqVjirnR0HC3G2WqjKFGsO23nKjfVAwhEParELAKuhd8Km9hO05J024HG59WQlpecuUPWwjXkIgw/7YENzF597PW3Pxfify5wYoiDWL0rKOyVvaKdmG2bGlQ/JI0aTsOJMkn4QeZt91Tw/P795B5SRZ2kD7yOvVXWxrWSLBUJsQqujomwc5/9dGeVw==,iv:yXow4Ox6wBhyQrjqrF2BIALgNOcKjP59PZNv4DR7uFg=,tag:VgJsk5AWrVEf+yiu9Eza4g==,type:str]
 sops:
     age:
         - enc: |
@@ -36,7 +36,7 @@ sops:
             KimYXP36hDOqyjB7jHMxtcSRhknM808wMt8/G3qsuKqtGtkiCuZimA==
             -----END AGE ENCRYPTED FILE-----
           recipient: age1kn09fr57m2vz4jhpw6e8k9qswm0sl702h6kecry5rn0kpjyyuf4sf33yde
-    lastmodified: "2026-12-02T19:22:25Z"
-    mac: ENC[AES256_GCM,data:zo8jzv8EpOlW6tBMflKHP9Cq6Bf/FOcIVbWp8GjX2Xmjeq/FLyM9dq2+/cQi1rpL1LEXD8qpDPaD0Oc0rmUo7IKHWKt0Edr3czNL6ElJgGklvy9IcHAtVSeRivMPaVrD/iZfMnm63b0M6iY9QWhTjec0yh1wuTnoHj7lVLNIaLo=,iv:cNKMzBYuDLxJ7EDkkSeAkWifLyHdfuwLKs7T4lFpcrc=,tag:Uxk6ZCy+2Dqp27LdgHKNXQ==,type:str]
+    lastmodified: "2026-12-02T19:47:01Z"
+    mac: ENC[AES256_GCM,data:fvzuAMTl325Z33WpI068AuJD8pyd+bd5dD7E8i65ye2rnG0xroSpflPZusVavvAB6AN21aV7gjBiF5ni1C83sKWYeVjDswMJ9GwmC+/NvUQ0A5H79vxMCDlvo6HvJSTvHlRGVOyqzRQdjTnqUyziVPXWavOqNK0arkfX5axqDYo=,iv:aWymaK/74tqOhx7UTXLVCMbqRmuHI6sMMITch1VLVg8=,tag:UYAf9gNulqlPeiXas96sKg==,type:str]
     unencrypted_regex: ^(apiVersion|metadata|kind|type)$
     version: 3.13.3
