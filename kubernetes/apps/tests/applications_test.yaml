@@ -23,6 +23,7 @@ templates:
   - templates/grafana.yaml
   - templates/opencost.yaml
   - templates/tsidp.yaml
+  - templates/coredns-custom.yaml
   - templates/cert-manager.yaml
   - templates/barman-cloud-plugin.yaml
 # offsiteBackup is false in values.yaml (the backup Application is only rendered once activated, ADR 019);
@@ -138,6 +139,10 @@ tests:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "2"
         template: templates/tsidp.yaml
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "0"
+        template: templates/coredns-custom.yaml
       # Postgres backups (docs/adr/014): cert-manager -> plugin -> databases (wave 2).
       - equal:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
@@ -160,6 +165,24 @@ tests:
 
   - it: tsidp is not rendered in CI (Tailscale off)
     template: templates/tsidp.yaml
+    set:
+      tailscaleOperator.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: pods resolve tailnet names through CoreDNS, only with the tailnet (docs/adr/031)
+    template: templates/coredns-custom.yaml
+    asserts:
+      - equal:
+          path: spec.source.path
+          value: kubernetes/workloads/coredns-custom/base
+      - equal:
+          path: spec.destination.namespace
+          value: kube-system
+
+  - it: the CoreDNS override is not rendered in CI (Tailscale off)
+    template: templates/coredns-custom.yaml
     set:
       tailscaleOperator.enabled: false
     asserts:

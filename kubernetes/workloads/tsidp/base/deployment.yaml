@@ -19,6 +19,40 @@ spec:
         fsGroup: 1001
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        # OIDC clients as code: when the Secret `tsidp-clients` exists, its file replaces the one in the state
+        # directory on every start, so Git (SOPS) is the source of truth and the UI is only for looking.
+        # Without the Secret nothing changes and the clients created in the UI stay.
+        - name: clients
+          image: ghcr.io/tailscale/tsidp:v0.0.21@sha256:cf03611ba9e642a0e6cd7cd92954ecd314731a06756a763be5f0148a92d9f306
+          command: [sh, -c]
+          args:
+            - |
+              set -eu
+              if [ -f /clients/oidc-funnel-clients.json ]; then
+                install -m 600 /clients/oidc-funnel-clients.json /data/oidc-funnel-clients.json
+                echo "clients loaded from the Secret"
+              else
+                echo "no clients Secret: keeping the state as it is"
+              fi
+          resources:
+            requests:
+              cpu: 10m
+              memory: 8Mi
+            limits:
+              cpu: 100m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: state
+              mountPath: /data
+            - name: clients
+              mountPath: /clients
+              readOnly: true
       containers:
         - name: tsidp
           image: ghcr.io/tailscale/tsidp:v0.0.21@sha256:cf03611ba9e642a0e6cd7cd92954ecd314731a06756a763be5f0148a92d9f306
@@ -52,10 +86,10 @@ spec:
           resources:
             requests:
               cpu: 10m
-              memory: 48Mi
+              memory: 24Mi
             limits:
               cpu: 200m
-              memory: 256Mi
+              memory: 96Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -77,5 +111,9 @@ spec:
           secret:
             secretName: tsidp-auth
             defaultMode: 288 # 0440
+        - name: clients
+          secret:
+            secretName: tsidp-clients
+            optional: true
         - name: tmp
           emptyDir: {}

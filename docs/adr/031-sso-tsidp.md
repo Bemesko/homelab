@@ -1,6 +1,6 @@
 # 031 — SSO with tsidp: one list of people, the tailnet
 
-- **Status:** proposed (issue #38). The provider is deployed, but no app uses it until the spike below passes; then this becomes *accepted*
+- **Status:** proposed (issue #38). The provider is deployed and the spike below passed except for the ArgoCD URL and `groups` through `extraClaims`; this becomes *accepted* when those two are checked and the first app (Grafana) signs in
 - **Date:** 2026-12-02
 
 ## Context
@@ -16,9 +16,13 @@ Constraints that shape the choice:
 ## Decision
 
 - **tsidp** (`ghcr.io/tailscale/tsidp`, BSD-3-Clause) as the OIDC provider, running as a node of the tailnet called `idp` (`https://idp.<tailnet>.ts.net`). It identifies the person from the Tailscale identity of the device, so **the list of people is the tailnet's**: inviting someone to the tailnet is the only step to let them sign in. There is no second user database, and no Google or GitHub project to create.
-- **Workload** `kubernetes/workloads/tsidp/base`: one replica (`Recreate`, there is a single node identity), a 100 Mi `local-path` PVC for the state directory, image pinned by tag and digest. There is **no Ingress**: tsidp needs the caller's tailnet IP, so it cannot sit behind the operator's proxy. It is **only `base`** (no `overlays/tailscale`): nothing differs between CI and the laptop, because the Application is rendered only with `tailscaleOperator.enabled` (CI has no tailnet).
+- **Workload** `kubernetes/workloads/tsidp/base`: one replica (`Recreate`, there is a single node identity, 24 Mi requested), a 100 Mi `local-path` PVC for the state directory, image pinned by tag and digest. There is **no Ingress**: tsidp needs the caller's tailnet IP, so it cannot sit behind the operator's proxy. It is **only `base`** (no `overlays/tailscale`): nothing differs between CI and the laptop, because the Application is rendered only with `tailscaleOperator.enabled` (CI has no tailnet).
 - **Node credential:** a tagged (`tag:idp`) pre-authorized key, kept in `ansible/secrets` (`tsidp_auth_key`, optional) and turned into the Secret `tsidp/tsidp-auth` by `cluster_bootstrap`, like the operator's OAuth client. The playbook only creates a Kubernetes Secret; it changes nothing in Tailscale, SSH or the firewall. The namespace is on the AppProject deny list, so external apps cannot deploy next to the key.
-- **Authorization model.** Signing in is open to every person of the tailnet; the default role is low (Grafana *Viewer*, ArgoCD `role:readonly`, an ordinary user in Immich and Nextcloud, created at the first login). Elevated roles come from a list of e-mails in SOPS, because e-mails are not versioned. This assumes the tailnet is the household; if people from outside join it, restrict who may sign in through the `users` field of the `tailscale.com/cap/tsidp` grant.
+- **Authorization model.** Signing in is open to every person of the tailnet; the default role is low (Grafana *Viewer*, ArgoCD `role:readonly`, an ordinary user in Immich and Nextcloud, created at the first login). Elevated roles come from a `groups` claim that the tailnet policy adds with `extraClaims` in the `tailscale.com/cap/tsidp` grant, so there is one list for all apps, kept next to the tailnet's. tsidp does not emit `groups` itself, and `extraClaims` may not overwrite the claims it supports (`email`, `sub`, `tailnet`, ...), which leaves `groups` and `email_verified` free. This is read from the tsidp source, not yet tried: until it is, the fallback is a list of e-mails in SOPS per app (e-mails are not versioned). This assumes the tailnet is the household; if people from outside join it, restrict who may sign in through the `users` field of the grant. The policy itself is still edited by hand in the console; [#164](https://github.com/Bemesko/homelab/issues/164) moves it to code.
+- **One Tailscale account per person.** tsidp identifies the person by the account that owns the device, not by who is holding it. A device signed in with someone else's account signs in to the apps as that person, administrators included. The apps link existing users by **e-mail**, never by `sub` (`userid:<n>`), so a later move to Dex does not duplicate users.
+- **What the token carries.** The ID token has `email`, `preferred_username` (the part of the e-mail before the `@`) and `picture`; the display `name` is only in `/userinfo`, which Grafana reads. There is no `email_verified`, no `groups` and no `end_session_endpoint`: logging out of an app ends its own session, not the one in tsidp.
+- **Pods resolve tailnet names through CoreDNS.** Pods could not resolve `idp.<tailnet>.ts.net`, because the node's `resolv.conf` does not list the Tailscale resolver. `workloads/coredns-custom` (a ConfigMap that k3s' CoreDNS imports) forwards the whole `ts.net` suffix to `100.100.100.100`, which keeps the tailnet name out of the repo. Pod traffic to the tailnet leaves through the node. It is rendered only with the tailnet.
+- **OIDC clients as code.** tsidp keeps its clients in `oidc-funnel-clients.json` in the state directory, with the secret in plain text, and reads it on start. An init container copies the file from the optional Secret `tsidp-clients` (SOPS) over the one in the volume on every start. The `client_id` and `client_secret` are generated by us and put in the same SOPS files that the apps read, so there is no copy and paste, and losing the PVC no longer means registering clients again. Clients created in the UI do not survive a restart once the Secret exists. The file is an internal format of an experimental project: the code already migrated it once.
 - **Emergency access.** Every app keeps its local admin account (Grafana, ArgoCD, Immich, Nextcloud with `?direct=1`). An outage of tsidp only blocks new SSO logins, never recovery. Restarting is deleting the pod.
 - **Tailnet name out of the repo.** The issuer URL comes from a Secret created by Ansible with the name found at runtime, the same pattern as `grafana-public-url`.
 - **Rollout order**, each step one PR:
@@ -33,28 +37,30 @@ Constraints that shape the choice:
 - **Home Assistant.** A proxy in front would break the phone app and the long-lived token of the bridge, and `hostNetwork` (`:8123`) bypasses the Ingress anyway. It keeps its local login until the OIDC custom component (`hass-oidc-auth`) is evaluated in a spike of its own.
 - **Internal apps.** A pattern for a new app to start with SSO: an `oauth2-proxy` in the app's own `deploy/` (from the `repotpl-k8s-app` template), because the homelab repo only holds the `apps:` entry and external apps follow `vX.Y.Z` tags. This needs changes in other repositories and is decided in its own step.
 
-## Spike (before this ADR is *accepted*)
+## Spike (on the laptop, 2026-12-02)
 
-On the notebook, with the provider running. If one criterion fails, switch to the fallback below.
+| # | Check | Result |
+|---|---|---|
+| 1 | A pod reaches `https://idp.<tailnet>.ts.net` | Failed on DNS at first; passes with the CoreDNS override above (token exchange from a pod worked) |
+| 2 | Browser login returns an ID token with `email` | Passed |
+| 3 | The state survives a restart and the node keeps the name `idp` | Passed (the test client was still there, the node stayed `idp`) |
+| 4 | Registering clients | The control node has `tag:control-node` and tsidp answers `tagged node doesn't have a user identity`, so it cannot register or sign in from there. The admin UI works from a person's device. Clients as code (above) makes the registration moot |
+| 5 | ArgoCD URL | Open: OIDC needs `configs.cm.url`, which holds the tailnet name and cannot reference a Secret. Check whether Ansible can pass it as a parameter of the root Application and whether self-heal keeps it |
+| 6 | Memory | About 10 MiB and 3 m CPU at rest |
 
-1. **Back channel.** A pod reaches `https://idp.<tailnet>.ts.net` (MagicDNS through CoreDNS and a route through the node). No pod resolves tailnet names today. If it does not work, use an operator egress Service (`tailscale.com/tailnet-fqdn`) plus a CoreDNS rewrite for the same name, so the certificate stays valid.
-2. **Browser login** from a person's device returns an ID token with `email`.
-3. **State.** It survives a pod restart and the node keeps the name `idp`.
-4. **Registering clients.** The control node has `tag:control-node`, and tsidp rejects tagged nodes at `/authorize`, so dynamic registration probably does not work from it. The default is the admin UI from a person's device, then `sops` on the Pi (secrets are edited there only). A script is added only if registration works from a person's device.
-5. **ArgoCD URL.** OIDC needs `configs.cm.url`, which holds the tailnet name and cannot reference a Secret. Check whether Ansible can pass it as a parameter of the root Application and whether self-heal keeps it.
-6. **Memory.** Measure the real RAM of tsidp for the table below.
+Still to try: `groups` through `extraClaims`, and a client loaded from the Secret.
 
 ## Comparison
 
 | Option | RAM | Users and groups | Fit |
 |---|---|---|---|
-| **tsidp** | measured in the spike (a small Go process) | the tailnet's | Chosen: no second list, nothing to administer, experimental |
+| **tsidp** | about 10 MiB measured (a small Go process) | the tailnet's | Chosen: no second list, nothing to administer, experimental |
 | Dex + Google | about 30–50 MB (estimate) | none of its own; the Google connector filters by domain or Workspace group, **not by e-mail** | Fallback. With plain Gmail accounts any Google account could authenticate, so each app would need its own allow list |
 | Pocket ID | small (estimate) | its own users and passkeys | A second user database, which the issue wanted to avoid |
 | Authentik | about 1 GB with Postgres and worker (estimate) | full | Too heavy for the notebook |
 | Keycloak | about 1 GB (estimate) | full | Too heavy for the notebook, more to operate |
 
-The figures of the alternatives are published estimates, not measured here.
+The figures of the alternatives are published estimates, not measured here; the one of tsidp was measured on the laptop.
 
 ## Rejected alternatives
 
@@ -64,9 +70,9 @@ The figures of the alternatives are published estimates, not measured here.
 
 ## Consequences
 
-- **tsidp is experimental.** Its README says it may break between releases and calls it a community project. Mitigations: the digest is pinned, Renovate does not automerge it, the local admins stay, an `info` alert (`sso-idp-down`) and a probe (`idp`) watch it. The grants schema, the claims (groups are not documented) and logout are not guaranteed, which is why roles come from e-mails.
+- **tsidp is experimental.** Its README says it may break between releases and calls it a community project. Mitigations: the digest is pinned, Renovate does not automerge it, the local admins stay, an `info` alert (`sso-idp-down`) and a probe (`idp`) watch it. The grants schema, the claims and the client file are not guaranteed, and there is no single logout.
 - **Fallback.** If the spike fails, the provider becomes Dex with the Google connector and per-app authorization (an e-mail list in SOPS per app). Everything else in the plan (secrets, local admins, rollout order, proxies) is kept; the tsidp workload and the client registration are replaced.
-- **Manual steps outside the repo:** the policy (the `tag:idp` tag, the key and the grant) and the registration of one client per app in the admin UI. They are written down in the README.
-- **Recovery.** Clients and signing keys live in the state PVC, and there is no backup of PVCs (Barman covers only Postgres). Losing it means removing the old `idp` machine in the Tailscale console, letting the pod register again and registering the clients again. The procedure is in the README and replaces a backup.
+- **Manual steps outside the repo:** the policy (the `tag:idp` tag, the key and the grant), until [#164](https://github.com/Bemesko/homelab/issues/164). They are written down in the README.
+- **Recovery.** The node identity and the signing keys live in the state PVC, and there is no backup of PVCs (Barman covers only Postgres). Losing it means removing the old `idp` machine in the Tailscale console and letting the pod register again; the clients come back from the SOPS Secret. The apps' sessions are the only thing lost. The procedure is in the README and replaces a backup.
 - **No e2e of the login.** CI has no tailnet; it checks only the rendering, kubeconform and kube-linter. The login is checked on the laptop.
 - **Not covered by SSO:** the home-network path of Obsidian, Home Assistant (for now), OMV and the NAS.

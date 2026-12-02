@@ -1,0 +1,28 @@
+{{- if and (not .Values.minimal) .Values.tailscaleOperator.enabled }}
+# Lets pods resolve tailnet names (docs/adr/031). Only with the tailnet: the CI has none.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: coredns-custom
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: {{ .Values.repoURL }}
+    targetRevision: {{ .Values.targetRevision }}
+    path: kubernetes/workloads/coredns-custom/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # Takes over the ConfigMap that was first applied by hand during the spike.
+      - ServerSideApply=true
+{{- end }}
