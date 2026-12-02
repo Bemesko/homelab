@@ -11,6 +11,10 @@ tailscaleOperator:
   # false only in CI (no tailnet): removes the operator and the Tailscale Ingresses.
   enabled: true
 
+# MagicDNS suffix of the tailnet (<name>.ts.net), set only by the root Application that Ansible applies, so the real
+# name never reaches Git. It is empty in CI, where nothing needing it (SSO) is configured (docs/adr/031).
+tailnetDomain: ""
+
 nasStorage:
   # true: Immich PVCs bound to the NAS NFS PVs (created by Ansible, nas_storage role).
   # false (CI): PVCs on local-path.
