@@ -1,0 +1,13 @@
+# tsidp: the Tailscale OIDC server, a node of its own on the tailnet (docs/adr/031).
+# Only `base`: the Application is rendered only with tailscaleOperator.enabled (the CI has no tailnet),
+# and there is no Ingress, because tsidp identifies the caller by its tailnet IP.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tsidp
+labels:
+  - pairs:
+      app.kubernetes.io/name: tsidp
+    includeSelectors: true
+resources:
+  - pvc.yaml
+  - deployment.yaml

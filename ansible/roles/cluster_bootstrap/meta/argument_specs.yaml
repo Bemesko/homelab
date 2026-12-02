@@ -49,3 +49,8 @@ argument_specs:
         type: str
         default: ""
         no_log: true
+      tsidp_auth_key:
+        description: Tagged (tag:idp), pre-authorized Tailscale auth key for the tsidp node, docs/adr/031 (empty = no SSO provider)
+        type: str
+        default: ""
+        no_log: true

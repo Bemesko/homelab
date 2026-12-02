@@ -505,6 +505,36 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
 - **Alert states:** the status and the counts read `GRAFANA_ALERTS`, which Grafana writes to Prometheus (`unified_alerting.state_history` in `kubernetes/values/grafana.yaml`). The always-firing heartbeat rule doubles as the sign that this works.
 - **Limit:** Grafana runs on the laptop, so the screen cannot report that the laptop is down. That is the dead-man's switch above.
 
+## Single sign-on (tsidp, issue #38)
+
+One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed, but no app uses it yet** (the spike in the ADR comes first).
+
+### 1. Tailscale admin console (once)
+
+1. Under `tagOwners`, add `"tag:idp": ["autogroup:admin"]`.
+2. Create a **tagged (`tag:idp`), pre-authorized, reusable auth key** (Settings → Keys). It goes in `ansible/secrets/secrets.sops.yaml` as `tsidp_auth_key` (edit it on the Pi); `make apply` creates the Secret `tsidp/tsidp-auth`. Without the key the tsidp pod simply waits.
+3. In the policy, add a grant that opens the admin UI to the owner only (the UI and the client registration are denied by default). The shape comes from the tsidp README and the schema may change: check it there before pasting.
+   ```json
+   "grants": [{
+     "src": ["autogroup:admin"],
+     "dst": ["tag:idp"],
+     "app": {"tailscale.com/cap/tsidp": [{"allow_admin_ui": true, "allow_dcr": true}]}
+   }]
+   ```
+   Every tailnet device that signs in to an app also needs network access to `tag:idp` on port 443: add it to your policy.
+
+### 2. A new person
+
+Invite them to the tailnet. They sign in to each app with the "Tailscale" button and get the default role (viewer). Extra rights (admin in Grafana and ArgoCD) come from the e-mail list kept in SOPS, never from the repo. Removing someone from the tailnet cuts them from everything.
+
+### 3. If the SSO is down
+
+Every app keeps its local admin account: Grafana (`admin`, Secret `grafana-admin`), ArgoCD (`admin`, `argocd-initial-admin-secret`), Immich, Nextcloud (`/login?direct=1`). Restarting the provider is deleting its pod: `kubectl -n tsidp delete pod -l app.kubernetes.io/name=tsidp`.
+
+### 4. Losing the state (`tsidp-state` PVC, `make reset`)
+
+The node, its signing keys and the registered clients live in the PVC. There is no backup of PVCs (Barman only covers Postgres). Recovery: delete the old `idp` machine in the Tailscale console (otherwise the new one becomes `idp-1` and the issuer URL changes), let the pod register again, register every client again in the admin UI and re-encrypt their Secrets.
+
 ## App secrets (KSOPS)
 
 1. Create the Secret in plain text next to the app, for example `kubernetes/workloads/<app>/base/<name>.sops.yaml`, and encrypt it **in place**:

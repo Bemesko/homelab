@@ -121,3 +121,34 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [5]}
+
+      # SSO provider (docs/adr/031). Info only: the apps keep their local admin accounts, so nobody is locked out,
+      # and no SLO sees the problem until the login journeys exist.
+      - uid: sso-idp-down
+        title: SSO provider (tsidp) not answering
+        condition: B
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: info}
+        annotations:
+          summary: "The idp probe has failed for 10 min: new SSO logins fail; local admin logins still work"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                sum(increase(probe_failures_total{probe="idp"}[10m]))
+                /
+                sum(increase(probe_checks_total{probe="idp"}[10m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0.5]}

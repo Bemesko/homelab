@@ -22,6 +22,7 @@ templates:
   - templates/otel-agent.yaml
   - templates/grafana.yaml
   - templates/opencost.yaml
+  - templates/tsidp.yaml
   - templates/cert-manager.yaml
   - templates/barman-cloud-plugin.yaml
 # offsiteBackup is false in values.yaml (the backup Application is only rendered once activated, ADR 019);
@@ -133,6 +134,10 @@ tests:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "3"
         template: templates/opencost.yaml
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "2"
+        template: templates/tsidp.yaml
       # Postgres backups (docs/adr/014): cert-manager -> plugin -> databases (wave 2).
       - equal:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
@@ -142,6 +147,24 @@ tests:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "1"
         template: templates/barman-cloud-plugin.yaml
+
+  - it: tsidp (SSO provider, docs/adr/031) only exists with the tailnet, because it is a node of it
+    template: templates/tsidp.yaml
+    asserts:
+      - equal:
+          path: spec.source.path
+          value: kubernetes/workloads/tsidp/base
+      - equal:
+          path: spec.destination.namespace
+          value: tsidp
+
+  - it: tsidp is not rendered in CI (Tailscale off)
+    template: templates/tsidp.yaml
+    set:
+      tailscaleOperator.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
 
   - it: the ArgoCD Application has no finalizer (it does not delete itself)
     template: templates/argocd.yaml

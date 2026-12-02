@@ -85,6 +85,8 @@ all:
             # The login page reads the app configuration from the database, so it only answers 200 while Nextcloud
             # and its database are up. status.php would not do: it only reads config.php and never touches the database.
             - {name: nextcloud, url: "https://nextcloud.<your-tailnet>/login"}
+            # SSO provider (docs/adr/031). Only reachable from tailnet devices; the discovery document needs no login.
+            - {name: idp, url: "https://idp.<your-tailnet>/.well-known/openid-configuration"}
           otel_host_agent_tcp_probes:
             - {name: nas-nfs, endpoint: "<nas-lan-ip>:2049"}
             - {name: laptop-lan, endpoint: "<laptop-lan-ip>:6443"}

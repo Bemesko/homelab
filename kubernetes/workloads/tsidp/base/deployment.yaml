@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tsidp
+spec:
+  replicas: 1
+  # One node identity: the new pod must not start while the old one still holds the state.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {}
+  template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tsidp
+          image: ghcr.io/tailscale/tsidp:v0.0.21@sha256:cf03611ba9e642a0e6cd7cd92954ecd314731a06756a763be5f0148a92d9f306
+          env:
+            # Required while the project is below 1.0.0.
+            - name: TAILSCALE_USE_WIP_CODE
+              value: "1"
+            # The node becomes https://idp.<tailnet>.ts.net.
+            - name: TS_HOSTNAME
+              value: idp
+            - name: TS_STATE_DIR
+              value: /data
+            # Tagged key: the node is not tied to a person. The tag must be allowed in the tailnet policy.
+            - name: TS_ADVERTISE_TAGS
+              value: tag:idp
+            - name: TS_AUTHKEY_FILE
+              value: /secrets/authkey
+            # Plain HTTP on 127.0.0.1 only, used by the probes.
+            - name: TSIDP_LOCAL_PORT
+              value: "8080"
+          readinessProbe:
+            exec:
+              command: [nc, -z, 127.0.0.1, "8080"]
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: [nc, -z, 127.0.0.1, "8080"]
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: state
+              mountPath: /data
+            - name: authkey
+              mountPath: /secrets
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: tsidp-state
+        - name: authkey
+          secret:
+            secretName: tsidp-auth
+            defaultMode: 288 # 0440
+        - name: tmp
+          emptyDir: {}

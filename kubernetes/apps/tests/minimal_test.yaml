@@ -23,6 +23,7 @@ templates:
   - templates/prometheus.yaml
   - templates/rustfs.yaml
   - templates/tempo.yaml
+  - templates/tsidp.yaml
 set:
   minimal: true
   nasStorage:
