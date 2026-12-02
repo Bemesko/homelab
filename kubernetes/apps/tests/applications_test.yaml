@@ -23,6 +23,7 @@ templates:
   - templates/grafana.yaml
   - templates/opencost.yaml
   - templates/tsidp.yaml
+  - templates/argocd-sso.yaml
   - templates/coredns-custom.yaml
   - templates/cert-manager.yaml
   - templates/barman-cloud-plugin.yaml
@@ -141,6 +142,10 @@ tests:
         template: templates/tsidp.yaml
       - equal:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "2"
+        template: templates/argocd-sso.yaml
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "0"
         template: templates/coredns-custom.yaml
       # Postgres backups (docs/adr/014): cert-manager -> plugin -> databases (wave 2).
@@ -171,6 +176,24 @@ tests:
       - hasDocuments:
           count: 0
 
+  - it: the ArgoCD client Secret (docs/adr/031) lives in the argocd namespace and only exists with the tailnet
+    template: templates/argocd-sso.yaml
+    asserts:
+      - equal:
+          path: spec.source.path
+          value: kubernetes/workloads/argocd-sso/base
+      - equal:
+          path: spec.destination.namespace
+          value: argocd
+
+  - it: the ArgoCD client Secret is not rendered in CI (Tailscale off)
+    template: templates/argocd-sso.yaml
+    set:
+      tailscaleOperator.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
   - it: pods resolve tailnet names through CoreDNS, only with the tailnet (docs/adr/031)
     template: templates/coredns-custom.yaml
     asserts:
@@ -192,22 +215,64 @@ tests:
   - it: Grafana signs in with Tailscale only when the tailnet name is known (it comes from the root Application, docs/adr/031)
     template: templates/grafana.yaml
     set:
-      tailnetDomain: example.ts.net
+      tailnetDomain: tailnet.example.com
     asserts:
       - equal:
           path: spec.sources[0].helm.valuesObject["grafana.ini"]["auth.generic_oauth"].auth_url
-          value: https://idp.example.ts.net/authorize
+          value: https://idp.tailnet.example.com/authorize
       - equal:
           path: spec.sources[0].helm.valuesObject["grafana.ini"]["auth.generic_oauth"].token_url
-          value: https://idp.example.ts.net/token
+          value: https://idp.tailnet.example.com/token
       - equal:
           path: spec.sources[0].helm.valuesObject["grafana.ini"]["auth.generic_oauth"].api_url
-          value: https://idp.example.ts.net/userinfo
+          value: https://idp.tailnet.example.com/userinfo
       - contains:
           path: spec.sources[0].helm.valuesObject.envFromSecrets
           content:
             name: grafana-sso
             optional: true
+
+  - it: Grafana administrators come from the homelab-admins group, never from an e-mail list (docs/adr/031)
+    template: templates/grafana.yaml
+    set:
+      tailnetDomain: tailnet.example.com
+    asserts:
+      - equal:
+          path: spec.sources[0].helm.valuesObject["grafana.ini"]["auth.generic_oauth"].role_attribute_path
+          value: "contains(groups[*], 'homelab-admins') && 'Admin' || 'Viewer'"
+
+  - it: ArgoCD signs in with Tailscale only when the tailnet name is known, with a read-only default and admins from the group
+    template: templates/argocd.yaml
+    set:
+      tailnetDomain: tailnet.example.com
+    asserts:
+      - equal:
+          path: spec.sources[0].helm.valuesObject.configs.cm.url
+          value: https://argocd.tailnet.example.com
+      - matchRegex:
+          path: spec.sources[0].helm.valuesObject.configs.cm["oidc.config"]
+          pattern: "issuer: https://idp.tailnet.example.com\n"
+      - matchRegex:
+          path: spec.sources[0].helm.valuesObject.configs.cm["oidc.config"]
+          pattern: "clientSecret: \\$argocd-sso:clientSecret"
+      - matchRegex:
+          path: spec.sources[0].helm.valuesObject.configs.cm["oidc.config"]
+          pattern: "enablePKCEAuthentication: true"
+      - equal:
+          path: spec.sources[0].helm.valuesObject.configs.rbac["policy.default"]
+          value: role:readonly
+      - matchRegex:
+          path: spec.sources[0].helm.valuesObject.configs.rbac["policy.csv"]
+          pattern: "g, homelab-admins, role:admin"
+      - equal:
+          path: spec.sources[0].helm.valuesObject.configs.rbac.scopes
+          value: "[groups]"
+
+  - it: without the tailnet name (CI) ArgoCD has no SSO settings
+    template: templates/argocd.yaml
+    asserts:
+      - notExists:
+          path: spec.sources[0].helm.valuesObject.configs
 
   - it: without the tailnet name (CI) Grafana has no SSO settings
     template: templates/grafana.yaml

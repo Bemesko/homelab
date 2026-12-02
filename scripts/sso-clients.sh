@@ -1,25 +1,27 @@
 #!/usr/bin/env bash
 # Finishes the SSO secrets (docs/adr/031). Run it on the control node (the Pi), where the age key is:
-#   scripts/sso-clients.sh <tailnet-domain> <admin-email>[,<admin-email>...] [--rotate]
-#   e.g. <name>.ts.net  you@example.com,other@example.com
-# 1. gives each app that signs in with Tailscale (today: Grafana) an OIDC client id and secret, generated here and
-#    written only to SOPS files, never shown;
-# 2. turns the app's sign-in on and sets who is an administrator (the e-mails; everyone else is a viewer);
+#   scripts/sso-clients.sh <tailnet-domain> [--rotate]
+#   e.g. <name>.ts.net
+# 1. gives each app that signs in with Tailscale (today: Grafana and ArgoCD) an OIDC client id and secret, generated
+#    here and written only to SOPS files, never shown;
+# 2. turns the app's sign-in on (Grafana; ArgoCD's is on in its Application). Who is an administrator is not decided
+#    here: it is the `homelab-admins` group, which the tailnet policy adds to the token (docs/adr/031);
 # 3. writes the clients file of tsidp (kubernetes/workloads/tsidp/base/clients.sops.yaml) from those same files, so
 #    the provider and the apps always agree.
-# Re-running it with the same arguments keeps the credentials and changes nothing but the SOPS metadata;
-# --rotate generates new ones. Afterwards commit the files and restart the pods (the script says which).
+# Re-running it keeps the credentials and changes nothing but the SOPS metadata; --rotate generates new ones.
+# Afterwards commit the files and restart the pods (the script says which).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly REPO_ROOT
+readonly ARGOCD_FILE="${REPO_ROOT}/kubernetes/workloads/argocd-sso/base/argocd-sso.sops.yaml"
 readonly CLIENTS_FILE="${REPO_ROOT}/kubernetes/workloads/tsidp/base/clients.sops.yaml"
 readonly GRAFANA_FILE="${REPO_ROOT}/kubernetes/workloads/observability/overlays/tailscale/grafana-sso.sops.yaml"
 # The clients file is read by tsidp as it is: the zero time stands for "not recorded", and it keeps re-runs identical.
 readonly CREATED_AT="0001-01-01T00:00:00Z"
 
 usage() {
-  echo "Usage: $0 <tailnet-domain> <admin-email>[,<admin-email>...] [--rotate]" >&2
+  echo "Usage: $0 <tailnet-domain> [--rotate]" >&2
   exit 1
 }
 
@@ -32,22 +34,13 @@ for arg in "$@"; do
     args+=("${arg}")
   fi
 done
-[[ ${#args[@]} -eq 2 ]] || usage
+[[ ${#args[@]} -eq 1 ]] || usage
 tailnet_domain="${args[0]}"
-admin_emails="${args[1]}"
 
 if ! [[ "${tailnet_domain}" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then
   echo "ERROR: '${tailnet_domain}' is not a host name (lower case letters, digits, dots and dashes)" >&2
   exit 1
 fi
-# The e-mails go inside single quotes in a JMESPath rule: no quotes, spaces or backslashes allowed.
-IFS=',' read -r -a emails <<<"${admin_emails}"
-for email in "${emails[@]}"; do
-  if ! [[ "${email}" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
-    echo "ERROR: '${email}' is not an e-mail address" >&2
-    exit 1
-  fi
-done
 
 # JSON string for `sops set`.
 json_string() {
@@ -78,34 +71,43 @@ ensure_credentials() { # <file> <id-key> <secret-key>; prints "<id> <secret>"
 }
 
 # One entry of the tsidp clients file (the format of oidc-funnel-clients.json).
-client_entry() { # <id> <secret> <name> <redirect-uri>
-  jq -cn --arg id "$1" --arg secret "$2" --arg name "$3" --arg uri "$4" --arg created "${CREATED_AT}" \
-    '{($id): {client_id: $id, client_secret: $secret, client_name: $name, redirect_uris: [$uri], redirect_uri: $uri, created_at: $created}}'
+client_entry() { # <id> <secret> <name> <redirect-uri>...; the first redirect URI is the main one
+  local id="$1" secret="$2" name="$3"
+  shift 3
+  jq -cn --arg id "${id}" --arg secret "${secret}" --arg name "${name}" --arg created "${CREATED_AT}" \
+    '{($id): {client_id: $id, client_secret: $secret, client_name: $name, redirect_uris: $ARGS.positional, redirect_uri: $ARGS.positional[0], created_at: $created}}' \
+    --args "$@"
 }
 
 # --- Grafana ----------------------------------------------------------------------------------------------------
 read -r grafana_id grafana_secret < <(
   ensure_credentials "${GRAFANA_FILE}" GF_AUTH_GENERIC_OAUTH_CLIENT_ID GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
 )
-quoted=()
-for email in "${emails[@]}"; do
-  quoted+=("'${email}'")
-done
-list="$(
-  IFS=,
-  echo "${quoted[*]}"
-)"
-sops_put "${GRAFANA_FILE}" GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH "contains([${list}], email) && 'Admin' || 'Viewer'"
+# The administrators used to be an e-mail list here; now the group in the token decides (grafana.ini in the Application),
+# so the old rule is removed: an environment variable would win over the Application's setting.
+if sops decrypt --extract '["stringData"]["GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH"]' "${GRAFANA_FILE}" >/dev/null 2>&1; then
+  sops unset "${GRAFANA_FILE}" '["stringData"]["GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH"]'
+fi
 sops_put "${GRAFANA_FILE}" GF_AUTH_GENERIC_OAUTH_ENABLED true
 
+# --- ArgoCD -----------------------------------------------------------------------------------------------------
+read -r argocd_id argocd_secret < <(ensure_credentials "${ARGOCD_FILE}" clientID clientSecret)
+
 # --- tsidp ------------------------------------------------------------------------------------------------------
-clients="$(client_entry "${grafana_id}" "${grafana_secret}" "Grafana" "https://grafana.${tailnet_domain}/login/generic_oauth" |
-  jq -sc 'add')"
+# The second redirect URI of ArgoCD is the one `argocd login --sso` uses (not tried yet).
+clients="$(
+  {
+    client_entry "${grafana_id}" "${grafana_secret}" "Grafana" "https://grafana.${tailnet_domain}/login/generic_oauth"
+    client_entry "${argocd_id}" "${argocd_secret}" "ArgoCD" "https://argocd.${tailnet_domain}/auth/callback" \
+      "http://localhost:8085/auth/callback"
+  } | jq -sc 'add'
+)"
 sops_put "${CLIENTS_FILE}" oidc-funnel-clients.json "${clients}"
 
-echo "OK: Grafana sign-in turned on, tsidp clients written. Review with 'sops <file>' and commit:"
+echo "OK: Grafana sign-in turned on, ArgoCD client set, tsidp clients written. Review with 'sops <file>' and commit:"
 echo "  ${GRAFANA_FILE#"${REPO_ROOT}"/}"
+echo "  ${ARGOCD_FILE#"${REPO_ROOT}"/}"
 echo "  ${CLIENTS_FILE#"${REPO_ROOT}"/}"
-echo "After ArgoCD syncs, restart both so they read them:"
+echo "After ArgoCD syncs, restart the provider and Grafana so they read them (ArgoCD reloads its own settings):"
 echo "  kubectl -n tsidp rollout restart deploy/tsidp"
 echo "  kubectl -n observability rollout restart deploy/grafana"

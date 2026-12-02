@@ -1,0 +1,26 @@
+{{- if and (not .Values.minimal) .Values.tailscaleOperator.enabled }}
+# The OIDC client Secret of ArgoCD's own sign-in with Tailscale (docs/adr/031). Only with the tailnet, like tsidp.
+# The ArgoCD settings that use it are in templates/argocd.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd-sso
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: {{ .Values.repoURL }}
+    targetRevision: {{ .Values.targetRevision }}
+    path: kubernetes/workloads/argocd-sso/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+{{- end }}
