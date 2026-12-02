@@ -507,7 +507,7 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
 
 ## Single sign-on (tsidp, issue #38)
 
-One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed, but no app uses it yet** (the spike in the ADR comes first).
+One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed; Grafana and ArgoCD sign in with it** (Immich, Nextcloud and the rest follow, see the ADR).
 
 ### 1. Tailscale admin console (once)
 
@@ -522,10 +522,30 @@ One list of people for every app: the tailnet. [tsidp](https://github.com/tailsc
    }]
    ```
    Every tailnet device that signs in to an app also needs network access to `tag:idp` on port 443: add it to your policy.
+4. **Who is an administrator.** The apps read a `groups` claim that the policy adds to the ID token with `extraClaims` (tested: both claims reach the token). Two more grants, one for everybody and one for the owners; the groups are only names the apps agree on, not Tailscale groups:
+   ```json
+   {
+     "src": ["autogroup:member"],
+     "dst": ["tag:idp"],
+     "app": {"tailscale.com/cap/tsidp": [{
+       "users": ["*"], "resources": ["*"],
+       "extraClaims": {"groups": ["homelab-users"], "email_verified": true}
+     }]}
+   },
+   {
+     "src": ["you@example.com"],
+     "dst": ["tag:idp"],
+     "app": {"tailscale.com/cap/tsidp": [{
+       "users": ["*"], "resources": ["*"],
+       "extraClaims": {"groups": ["homelab-admins"]}
+     }]}
+   }
+   ```
+   A person in both grants gets both groups. `homelab-admins` is Admin in Grafana and `role:admin` in ArgoCD; everybody else is a Viewer / `role:readonly`. Add another owner by adding their e-mail to the `src` of the second grant (this is in the console, not in the repository, until [#164](https://github.com/Bemesko/homelab/issues/164)).
 
 ### 2. A new person
 
-Invite them to the tailnet. They sign in to each app with the "Tailscale" button and get the default role (viewer). Extra rights (admin in Grafana and ArgoCD) come from the e-mail list kept in SOPS, never from the repo. Removing someone from the tailnet cuts them from everything.
+Invite them to the tailnet. They sign in to each app with the "Tailscale" button and get the default role (viewer). Extra rights (admin in Grafana and ArgoCD) come from the `homelab-admins` group: add their e-mail to the owners' grant (step 1.4). Removing someone from the tailnet cuts them from everything.
 
 ### 3. If the SSO is down
 
@@ -535,13 +555,13 @@ Every app keeps its local admin account: Grafana (`admin`, Secret `grafana-admin
 
 The node identity and the signing keys live in the PVC. There is no backup of PVCs (Barman only covers Postgres). Recovery: delete the old `idp` machine in the Tailscale console (otherwise the new one becomes `idp-1` and the issuer URL changes) and let the pod register again. The OIDC clients are loaded from the SOPS Secret `tsidp-clients` on every start, so there is nothing to register again. Until that Secret exists (next PR), clients created in the admin UI live in the PVC and are lost with it.
 
-### 5. Turn on the Grafana sign-in
+### 5. Turn on the Grafana and ArgoCD sign-in
 
 1. `make apply` once, so the root Application learns the tailnet name (`tailnetDomain`).
-2. On the Pi: `git pull`, then `scripts/sso-clients.sh <your-tailnet>.ts.net you@example.com[,other@example.com]` (the e-mails are the Grafana administrators; everyone else on the tailnet is a viewer). It generates the client id and secret, writes them to `grafana-sso.sops.yaml` and to the tsidp clients file, and never prints them. Commit the two files and merge.
-3. After ArgoCD syncs, restart both: `kubectl -n tsidp rollout restart deploy/tsidp` and `kubectl -n observability rollout restart deploy/grafana`.
-4. Open Grafana: the login page has a **Sign in with Tailscale** button next to the local form, which stays. Clients created by hand in the tsidp admin UI are replaced by this file on the next start (delete the test client).
-5. `--rotate` generates new credentials; run it, commit and restart both again.
+2. On the Pi: `git pull`, then `scripts/sso-clients.sh <your-tailnet>.ts.net`. It generates the client ids and secrets, writes them to `grafana-sso.sops.yaml`, `argocd-sso.sops.yaml` and the tsidp clients file, and never prints them. It also removes the old e-mail rule for Grafana administrators (the group decides now). Commit the three files and merge.
+3. After ArgoCD syncs, restart the provider and Grafana: `kubectl -n tsidp rollout restart deploy/tsidp` and `kubectl -n observability rollout restart deploy/grafana`. ArgoCD reloads its own settings; if the button fails, `kubectl -n argocd rollout restart deploy/argocd-server`.
+4. Open Grafana and ArgoCD: each login page has a **Sign in with Tailscale** button next to the local form, which stays. Clients created by hand in the tsidp admin UI are replaced by this file on the next start (delete the test client).
+5. `--rotate` generates new credentials; run it, commit and restart the provider and Grafana again.
 
 ### 6. Pods and tailnet names
 

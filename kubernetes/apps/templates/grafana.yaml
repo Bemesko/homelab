@@ -40,7 +40,7 @@ spec:
           envFromSecrets:
             - name: grafana-public-url
               optional: true
-            # SSO (docs/adr/031): enabled, client id and secret, and the role rule, written by scripts/sso-clients.sh.
+            # SSO (docs/adr/031): enabled, client id and secret, written by scripts/sso-clients.sh.
             # Optional so Grafana starts without it, with the local login only.
             - name: grafana-sso
               optional: true
@@ -49,7 +49,8 @@ spec:
             - name: grafana-heartbeat
           {{- with .Values.tailnetDomain }}
           # Sign-in with Tailscale (tsidp, docs/adr/031). The tailnet name comes from the root Application, not from Git.
-          # `enabled`, the client and the role rule come from the grafana-sso Secret (GF_AUTH_GENERIC_OAUTH_*).
+          # `enabled` and the client come from the grafana-sso Secret (GF_AUTH_GENERIC_OAUTH_*). Administrators are the
+          # `groups` claim `homelab-admins`, added by the tailnet policy; everyone else is a viewer.
           grafana.ini:
             auth.generic_oauth:
               name: Tailscale
@@ -59,6 +60,7 @@ spec:
               api_url: https://idp.{{ . }}/userinfo
               use_pkce: true
               login_attribute_path: preferred_username
+              role_attribute_path: "contains(groups[*], 'homelab-admins') && 'Admin' || 'Viewer'"
               allow_sign_up: true
           {{- end }}
         {{- end }}

@@ -24,6 +24,28 @@ spec:
               ingressClassName: tailscale
               hostname: argocd
               tls: true
+          {{- with .Values.tailnetDomain }}
+          # Sign-in with Tailscale (tsidp, docs/adr/031). The tailnet name comes from the root Application, not from Git.
+          # The client id and secret are in the Secret argocd-sso (kubernetes/workloads/argocd-sso), written by
+          # scripts/sso-clients.sh. The local `admin` account stays as the way in when the provider is down.
+          configs:
+            cm:
+              url: https://argocd.{{ . }}
+              oidc.config: |
+                name: Tailscale
+                issuer: https://idp.{{ . }}
+                clientID: $argocd-sso:clientID
+                clientSecret: $argocd-sso:clientSecret
+                enablePKCEAuthentication: true
+                requestedScopes: [openid, profile, email]
+            rbac:
+              # Everyone on the tailnet may look; administrators come from the `groups` claim, which the tailnet policy
+              # adds with extraClaims in the tailscale.com/cap/tsidp grant. No e-mail is kept here.
+              policy.default: role:readonly
+              policy.csv: |
+                g, homelab-admins, role:admin
+              scopes: "[groups]"
+          {{- end }}
         {{- end }}
     - repoURL: {{ .Values.repoURL }}
       targetRevision: {{ .Values.targetRevision }}

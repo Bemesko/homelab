@@ -24,6 +24,7 @@ templates:
   - templates/rustfs.yaml
   - templates/tempo.yaml
   - templates/tsidp.yaml
+  - templates/argocd-sso.yaml
   - templates/coredns-custom.yaml
 set:
   minimal: true
