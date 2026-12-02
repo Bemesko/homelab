@@ -28,6 +28,7 @@ readonly VERSION_PINS=(
   "FiloSottile/age ${SETUP} AGE_VERSION"
   "kubernetes/kubernetes ${SETUP} KUBECTL_VERSION"
   "opentofu/opentofu ${SETUP} TOFU_VERSION"
+  "derailed/k9s ${SETUP} K9S_VERSION"
   "yannh/kubeconform ${SETUP} KUBECONFORM_VERSION"
   "stackrox/kube-linter ${SETUP} KUBE_LINTER_VERSION"
   "kubernetes-sigs/kustomize ${SETUP} KUSTOMIZE_VERSION"
@@ -161,6 +162,13 @@ update() {
       for arch in amd64 arm64; do
         pin "${SETUP}" "TOFU_SHA256_${arch^^}" "${release}/tofu_${version#v}_linux_${arch}.tar.gz" \
           "${release}/tofu_${version#v}_SHA256SUMS"
+      done
+      ;;
+    derailed/k9s)
+      version="$(version_of "${SETUP}" K9S_VERSION)"
+      release="${GITHUB}/derailed/k9s/releases/download/${version}"
+      for arch in amd64 arm64; do
+        pin "${SETUP}" "K9S_SHA256_${arch^^}" "${release}/k9s_Linux_${arch}.tar.gz" "${release}/checksums.sha256"
       done
       ;;
     yannh/kubeconform)

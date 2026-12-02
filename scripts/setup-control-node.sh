@@ -6,7 +6,7 @@
 #   aarch64 (the Raspberry Pi)          runtime only                      (--runtime, the default)
 #
 # Runtime = what `make plan/apply/kubeconfig` needs: ansible-core, sops, age, helm, kubectl, tofu
-# (`make tofu-plan/tofu-apply`) and the collections. Dev/test tools (pre-commit, ansible-lint, kubeconform, kube-linter, kustomize,
+# (`make tofu-plan/tofu-apply`) and the collections, plus k9s (a terminal UI for the cluster). Dev/test tools (pre-commit, ansible-lint, kubeconform, kube-linter, kustomize,
 # sloth, promtool, helm-unittest) stay on x86_64 and in the CI.
 # SETUP_SKIP_APT=1 skips the apt step (the Ansible role control_node_toolchain installs the packages).
 set -euo pipefail
@@ -49,6 +49,11 @@ readonly KUBECTL_SHA256_ARM64="da160b41491cc5c5e575d78bb665810fb900f70fad666d834
 readonly TOFU_VERSION="v1.13.10"
 readonly TOFU_SHA256_AMD64="f606b6117ee03177374806d56d580bde7b512aff69f86d2b9f3148dced4ca375"
 readonly TOFU_SHA256_ARM64="9dcdabf93c5209feaa35a7bb6d41f4d71b0880c4c4dfaf275d612f5b6facc28a"
+# k9s: terminal UI for the cluster, mainly for the control node (the Pi's ~/.kube/config already points at it).
+# renovate: datasource=github-releases depName=derailed/k9s
+readonly K9S_VERSION="v0.51.0"
+readonly K9S_SHA256_AMD64="c3752ad51a5a4015a113819c4eeb6e55a4d0e4b8e652494797532f6fc8161dd7"
+readonly K9S_SHA256_ARM64="3ee05c82e5f9198928a4e86133608ba6a2c10a2244d6a7789e820f78319d640c"
 
 # Dev/test tools: x86_64 only.
 # renovate: datasource=github-releases depName=yannh/kubeconform
@@ -118,6 +123,7 @@ detect_platform() {
       HELM_SHA256="${HELM_SHA256_AMD64}"
       KUBECTL_SHA256="${KUBECTL_SHA256_AMD64}"
       TOFU_SHA256="${TOFU_SHA256_AMD64}"
+      K9S_SHA256="${K9S_SHA256_AMD64}"
       MODE="${mode_arg:-full}"
       ;;
     aarch64)
@@ -127,6 +133,7 @@ detect_platform() {
       HELM_SHA256="${HELM_SHA256_ARM64}"
       KUBECTL_SHA256="${KUBECTL_SHA256_ARM64}"
       TOFU_SHA256="${TOFU_SHA256_ARM64}"
+      K9S_SHA256="${K9S_SHA256_ARM64}"
       MODE="${mode_arg:-runtime}"
       ;;
     *)
@@ -208,6 +215,9 @@ main() {
   install_bin tofu "${TOFU_VERSION}" \
     "https://github.com/opentofu/opentofu/releases/download/${TOFU_VERSION}/tofu_${TOFU_VERSION#v}_linux_${ARCH}.tar.gz" \
     "${TOFU_SHA256}" tofu
+  install_bin k9s "${K9S_VERSION}" \
+    "https://github.com/derailed/k9s/releases/download/${K9S_VERSION}/k9s_Linux_${ARCH}.tar.gz" \
+    "${K9S_SHA256}" k9s
 
   if [[ "${MODE}" == "full" ]]; then
     install_bin kubeconform "${KUBECONFORM_VERSION}" \

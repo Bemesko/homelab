@@ -15,3 +15,4 @@ control_node_toolchain_apt_packages:
   - pipx
   - python3
   - python3-venv
+  - tmux
