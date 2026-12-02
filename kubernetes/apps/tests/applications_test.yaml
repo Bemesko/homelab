@@ -189,6 +189,39 @@ tests:
       - hasDocuments:
           count: 0
 
+  - it: Grafana signs in with Tailscale only when the tailnet name is known (it comes from the root Application, docs/adr/031)
+    template: templates/grafana.yaml
+    set:
+      tailnetDomain: example.ts.net
+    asserts:
+      - equal:
+          path: spec.sources[0].helm.valuesObject["grafana.ini"]["auth.generic_oauth"].auth_url
+          value: https://idp.example.ts.net/authorize
+      - equal:
+          path: spec.sources[0].helm.valuesObject["grafana.ini"]["auth.generic_oauth"].token_url
+          value: https://idp.example.ts.net/token
+      - equal:
+          path: spec.sources[0].helm.valuesObject["grafana.ini"]["auth.generic_oauth"].api_url
+          value: https://idp.example.ts.net/userinfo
+      - contains:
+          path: spec.sources[0].helm.valuesObject.envFromSecrets
+          content:
+            name: grafana-sso
+            optional: true
+
+  - it: without the tailnet name (CI) Grafana has no SSO settings
+    template: templates/grafana.yaml
+    asserts:
+      - notExists:
+          path: spec.sources[0].helm.valuesObject["grafana.ini"]
+
+  - it: a tailnet name that is not a host name is rejected by the schema
+    template: templates/grafana.yaml
+    set:
+      tailnetDomain: Not A Host
+    asserts:
+      - failedTemplate: {}
+
   - it: the ArgoCD Application has no finalizer (it does not delete itself)
     template: templates/argocd.yaml
     asserts:
@@ -512,6 +545,11 @@ tests:
           value: grafana-public-url
       - equal:
           path: spec.sources[0].helm.valuesObject.envFromSecrets[1]
+          value:
+            name: grafana-sso
+            optional: true
+      - equal:
+          path: spec.sources[0].helm.valuesObject.envFromSecrets[2]
           value:
             name: grafana-heartbeat
 
