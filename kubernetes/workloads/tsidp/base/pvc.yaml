@@ -1,0 +1,12 @@
+# The state dir (-dir): node identity, signing keys and the registered OIDC clients. Losing it means
+# re-registering every client (docs/adr/031, "Recovery").
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tsidp-state
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 100Mi

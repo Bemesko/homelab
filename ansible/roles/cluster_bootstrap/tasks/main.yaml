@@ -42,6 +42,36 @@
       no_log: true
       when: tailscale_enabled | bool
 
+    # SSO (docs/adr/031): tsidp joins the tailnet as its own node, so it needs a tagged auth key before
+    # its pod starts. The key is optional: without it the tsidp pod waits for it and nothing else changes.
+    # The namespace is created here (ArgoCD would only create it on sync) to hold the Secret.
+    - name: Create the tsidp namespace
+      kubernetes.core.k8s:
+        api_version: v1
+        kind: Namespace
+        name: tsidp
+        state: present
+      when:
+        - tailscale_enabled | bool
+        - tsidp_auth_key | length > 0
+
+    - name: Create the tsidp auth key Secret
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: tsidp-auth
+            namespace: tsidp
+          type: Opaque
+          data:
+            authkey: "{{ tsidp_auth_key | b64encode }}"
+      no_log: true
+      when:
+        - tailscale_enabled | bool
+        - tsidp_auth_key | length > 0
+
     # Created before ArgoCD so the operator starts with credentials already in place.
     - name: Create the Tailscale Operator OAuth Secret
       kubernetes.core.k8s:

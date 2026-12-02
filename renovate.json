@@ -192,6 +192,11 @@
       "automerge": false
     },
     {
+      "description": "tsidp is experimental (breaking changes between 0.0.x releases) and the CI has no tailnet to exercise it: a person reads the notes and merges (docs/adr/031)",
+      "matchDepNames": ["ghcr.io/tailscale/tsidp"],
+      "automerge": false
+    },
+    {
       "description": "Providers only take effect with a manual `make *-apply`",
       "matchManagers": ["terraform"],
       "automerge": false
