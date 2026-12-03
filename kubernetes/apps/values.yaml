@@ -87,6 +87,11 @@ charts:
     repoURL: oci://ghcr.io/immich-app/immich-charts
     chart: immich
     version: 0.13.4
+  # Restarts a Deployment when a Secret it uses changes (docs/adr/032).
+  reloader:
+    repoURL: https://stakater.github.io/stakater-charts
+    chart: reloader
+    version: 2.2.21
   # Nextcloud (docs/adr/030). Its optional Redis/PostgreSQL/MariaDB subcharts stay off: the database is CNPG.
   nextcloud:
     repoURL: https://nextcloud.github.io/helm/

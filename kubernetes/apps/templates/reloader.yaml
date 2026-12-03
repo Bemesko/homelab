@@ -1,0 +1,46 @@
+{{- if not .Values.minimal }}
+# Restarts the Deployments that use a Secret when the Secret changes, so a sync that brings a new Secret
+# (an SSO client, an SMTP password) needs no `kubectl rollout restart` (docs/adr/032).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: reloader
+  namespace: argocd
+  annotations:
+    # After the Applications whose namespaces it watches (it creates a Role in each one, so they must exist).
+    argocd.argoproj.io/sync-wave: "4"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: {{ .Values.charts.reloader.repoURL }}
+      chart: {{ .Values.charts.reloader.chart }}
+      targetRevision: {{ .Values.charts.reloader.version | quote }}
+      helm:
+        releaseName: reloader
+        valueFiles:
+          - $values/kubernetes/values/reloader.yaml
+        valuesObject:
+          reloader:
+            # Only where a Deployment asks for it: the apps that read the Secrets written by scripts/sso-clients.sh.
+            # tsidp exists only with the tailnet. The release namespace is always watched.
+            namespaces:
+              - observability
+              - nextcloud
+              {{- if .Values.tailscaleOperator.enabled }}
+              - tsidp
+              {{- end }}
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: reloader
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}

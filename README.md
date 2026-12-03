@@ -470,10 +470,7 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
      ```bash
      sops edit kubernetes/workloads/observability/overlays/tailscale/grafana-heartbeat.sops.yaml
      ```
-  3. After ArgoCD syncs the merge, restart Grafana so it reads the new value. The check turns green within a few minutes.
-     ```bash
-     kubectl -n observability rollout restart deployment grafana
-     ```
+  3. After ArgoCD syncs the merge, Grafana restarts by itself (Reloader, [ADR 032](docs/adr/032-reloader.md)) and reads the new value. The check turns green within a few minutes.
 
   **When the email arrives**, the cluster can no longer warn you: check that the house has power and internet, then that the laptop answers on the LAN, then Grafana and Prometheus (`kubectl -n observability get pods`). The alert *Heartbeat (always firing)* is expected to be firing.
 - **Laptop (journald and host metrics):** the `otel_host_agent` role installs `otelcol-contrib` as a service. Enable it in `local.yaml`, as a host var, with `otel_host_agent_enabled: true` and `otel_host_agent_endpoint: otel:4317`, and run `make apply`.
@@ -559,9 +556,9 @@ The node identity and the signing keys live in the PVC. There is no backup of PV
 
 1. `make apply` once, so the root Application learns the tailnet name (`tailnetDomain`).
 2. On the Pi: `git pull`, then `scripts/sso-clients.sh <your-tailnet>.ts.net`. It generates the client ids and secrets, writes them to `grafana-sso.sops.yaml`, `argocd-sso.sops.yaml`, `nextcloud-sso.sops.yaml` and the tsidp clients file, and never prints them. It also removes the old e-mail rule for Grafana administrators (the group decides now). Commit the files it lists and merge.
-3. After ArgoCD syncs, restart the provider, Grafana and Nextcloud: `kubectl -n tsidp rollout restart deploy/tsidp`, `kubectl -n observability rollout restart deploy/grafana` and `kubectl -n nextcloud rollout restart deploy/nextcloud` (the start hook registers the sign-in). ArgoCD reloads its own settings; if the button fails, `kubectl -n argocd rollout restart deploy/argocd-server`.
+3. After ArgoCD syncs, nothing to restart by hand: [Reloader](docs/adr/032-reloader.md) restarts tsidp, Grafana and Nextcloud when their Secrets change (Nextcloud takes a few minutes; its start hook registers the sign-in). To check: `kubectl -n tsidp get pods -w`, or `kubectl -n reloader logs deploy/reloader-reloader`. ArgoCD reloads its own settings; if the button fails, `kubectl -n argocd rollout restart deploy/argocd-server`.
 4. Open Grafana, ArgoCD and Nextcloud (by the tailnet address): each login page has a **Sign in with Tailscale** button next to the local form, which stays. Clients created by hand in the tsidp admin UI are replaced by this file on the next start (delete the test client).
-5. `--rotate` generates new credentials; run it, commit and restart the provider, Grafana and Nextcloud again.
+5. `--rotate` generates new credentials; run it and commit: the three restart again by themselves.
 
 ### 6. Nextcloud: from the first local users to the people who sign in
 

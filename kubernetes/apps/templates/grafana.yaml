@@ -32,6 +32,9 @@ spec:
             pathType: Prefix
             tls:
               - hosts: [grafana]
+          # Reloader (docs/adr/032) restarts Grafana when one of the Secrets it reads from the environment changes.
+          annotations:
+            secret.reloader.stakater.com/reload: grafana-admin,grafana-smtp,grafana-public-url,grafana-sso,grafana-heartbeat
           admin:
             existingSecret: grafana-admin
           envFromSecret: grafana-smtp

@@ -29,7 +29,7 @@ if [[ "${profile}" == "full" ]]; then
   if grep -A1 '^offsiteBackup:' kubernetes/apps/values.yaml | grep -q 'enabled: true'; then
     offsite_backup=true
   fi
-  apps=(root argocd hello-world cloudnative-pg cert-manager barman-cloud-plugin immich-database immich obsidian natsidian lan-proxy home-assistant-database home-assistant nextcloud-database nextcloud k8s-app-smoke grocery-ops prometheus loki tempo observability otel-gateway otel-agent grafana opencost)
+  apps=(root argocd hello-world cloudnative-pg cert-manager barman-cloud-plugin immich-database immich obsidian natsidian lan-proxy home-assistant-database home-assistant nextcloud-database nextcloud k8s-app-smoke grocery-ops prometheus loki tempo observability otel-gateway otel-agent grafana opencost reloader)
   if [[ "${offsite_backup}" == "true" ]]; then
     apps+=(backup)
   fi
@@ -695,5 +695,22 @@ sidecar_loaded_everything() {
   [[ "${dashboards}" -ge "${expected_dashboards}" && "${alerts}" -ge "${expected_alert_files}" ]]
 }
 retry "${expected_dashboards} dashboards e ${expected_alert_files} arquivos de alerta no sidecar" sidecar_loaded_everything
+
+echo "==> Reloader restarts a Deployment when the Secret it names changes (docs/adr/032)"
+# The release namespace is always watched, so a throwaway Deployment there proves the whole path: the scoped Role, the
+# annotation that names the Secret, and the pod-template annotation of the `annotations` strategy.
+kubectl -n reloader rollout status deploy/reloader-reloader --timeout=300s
+kubectl -n reloader create secret generic e2e-reload --from-literal=value=one
+kubectl -n reloader create deployment e2e-reload \
+  --image=busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec -- sleep 3600
+kubectl -n reloader annotate deployment/e2e-reload secret.reloader.stakater.com/reload=e2e-reload
+kubectl -n reloader set env deployment/e2e-reload --from=secret/e2e-reload
+kubectl -n reloader rollout status deploy/e2e-reload --timeout=300s
+kubectl -n reloader create secret generic e2e-reload --from-literal=value=two --dry-run=client -o yaml | kubectl apply -f -
+reloader_restarted() {
+  [[ -n "$(kubectl -n reloader get deploy/e2e-reload -o jsonpath='{.spec.template.metadata.annotations.reloader\.stakater\.com/last-reloaded-from}')" ]]
+}
+retry "Reloader restarting the Deployment of a changed Secret" reloader_restarted
+kubectl -n reloader delete deployment/e2e-reload secret/e2e-reload
 
 echo "OK: e2e passed."

@@ -24,6 +24,7 @@ templates:
   - templates/opencost.yaml
   - templates/tsidp.yaml
   - templates/argocd-sso.yaml
+  - templates/reloader.yaml
   - templates/coredns-custom.yaml
   - templates/cert-manager.yaml
   - templates/barman-cloud-plugin.yaml
@@ -144,6 +145,11 @@ tests:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "2"
         template: templates/argocd-sso.yaml
+      # After the Applications whose namespaces it watches (grafana, nextcloud: wave 3; tsidp: wave 2).
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "4"
+        template: templates/reloader.yaml
       - equal:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "0"
@@ -193,6 +199,32 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+
+  - it: Reloader (docs/adr/032) watches only the namespaces of the workloads that ask for it, tsidp only with the tailnet
+    template: templates/reloader.yaml
+    asserts:
+      - equal:
+          path: spec.sources[0].helm.valuesObject.reloader.namespaces
+          value: [observability, nextcloud, tsidp]
+      - equal:
+          path: spec.destination.namespace
+          value: reloader
+
+  - it: Reloader does not watch tsidp in CI (Tailscale off), where the namespace does not exist
+    template: templates/reloader.yaml
+    set:
+      tailscaleOperator.enabled: false
+    asserts:
+      - equal:
+          path: spec.sources[0].helm.valuesObject.reloader.namespaces
+          value: [observability, nextcloud]
+
+  - it: Grafana asks Reloader to restart it when the Secrets it reads change
+    template: templates/grafana.yaml
+    asserts:
+      - matchRegex:
+          path: spec.sources[0].helm.valuesObject.annotations["secret.reloader.stakater.com/reload"]
+          pattern: "grafana-sso"
 
   - it: pods resolve tailnet names through CoreDNS, only with the tailnet (docs/adr/031)
     template: templates/coredns-custom.yaml

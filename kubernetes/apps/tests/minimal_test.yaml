@@ -25,6 +25,7 @@ templates:
   - templates/tempo.yaml
   - templates/tsidp.yaml
   - templates/argocd-sso.yaml
+  - templates/reloader.yaml
   - templates/coredns-custom.yaml
 set:
   minimal: true

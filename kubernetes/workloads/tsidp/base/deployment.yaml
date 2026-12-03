@@ -2,6 +2,9 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: tsidp
+  annotations:
+    # Reloader (docs/adr/032) restarts it when the clients or the auth key change.
+    secret.reloader.stakater.com/reload: tsidp-clients,tsidp-auth
 spec:
   replicas: 1
   # One node identity: the new pod must not start while the old one still holds the state.

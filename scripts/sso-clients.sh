@@ -10,7 +10,7 @@
 # 3. writes the clients file of tsidp (kubernetes/workloads/tsidp/base/clients.sops.yaml) from those same files, so
 #    the provider and the apps always agree.
 # Re-running it keeps the credentials and changes nothing but the SOPS metadata; --rotate generates new ones.
-# Afterwards commit the files and restart the pods (the script says which).
+# Afterwards commit the files: once ArgoCD syncs them, Reloader restarts the pods that read them (docs/adr/032).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -124,7 +124,5 @@ echo "  ${ARGOCD_FILE#"${REPO_ROOT}"/}"
 echo "  ${NEXTCLOUD_FILE#"${REPO_ROOT}"/}"
 echo "  ${NEXTCLOUD_CREDENTIALS#"${REPO_ROOT}"/}"
 echo "  ${CLIENTS_FILE#"${REPO_ROOT}"/}"
-echo "After ArgoCD syncs, restart the provider, Grafana and Nextcloud (its start hook registers the client; ArgoCD reloads its own settings):"
-echo "  kubectl -n tsidp rollout restart deploy/tsidp"
-echo "  kubectl -n observability rollout restart deploy/grafana"
-echo "  kubectl -n nextcloud rollout restart deploy/nextcloud"
+echo "After ArgoCD syncs, tsidp, Grafana and Nextcloud restart by themselves (Reloader, docs/adr/032; Nextcloud takes a few minutes)."
+echo "If one does not: kubectl -n <namespace> rollout restart deploy/<name>"

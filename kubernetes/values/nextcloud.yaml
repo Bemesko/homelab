@@ -9,6 +9,11 @@ image:
 
 replicaCount: 1
 
+# Reloader (docs/adr/032) restarts it when the credentials or the SSO client change: the start hook reads them
+# on every start.
+deploymentAnnotations:
+  secret.reloader.stakater.com/reload: nextcloud-credentials,nextcloud-sso
+
 # Only the Host header of the probes and the first trusted domain. The real names (tailnet and LAN) are in the
 # SOPS Secret and are set by the start hook, because the tailnet name must not be versioned.
 nextcloud:
