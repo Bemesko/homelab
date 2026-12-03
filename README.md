@@ -252,6 +252,8 @@ Then run `make plan` and `make apply`. The `nas_storage` role checks the exports
 
 Server settings come from `kubernetes/values/immich.yaml` (`immich.configuration`), and the matching settings screens in the UI are read-only. To change something (enable ML, the scan schedule), edit the file and push.
 
+**Sign-in with Tailscale** ([ADR 031](docs/adr/031-sso-tsidp.md)). Immich reads one config file, so an init container joins the plain settings above to the `oauth` block of the SOPS Secret `immich-sso` (written by `scripts/sso-clients.sh`, which also holds the client secret) before the server starts. The login page gets a **Login with Tailscale** button next to the password form, which stays. A person who signs in for the first time gets an account, unless an Immich user with **the same e-mail as their Tailscale account** exists: then it is linked to it, with its photos and its role (the role is not changed by the sign-in). For the phone app, add `https://fotos.<your-tailnet>` as the server and use the same button; the app returns through `app.immich:///oauth-callback`, which is registered (not tried yet).
+
 ### Database backup and restore
 
 Every Postgres (Immich, Home Assistant and the external apps) is backed up by CloudNativePG through the Barman Cloud plugin to RustFS, whose data lives on the NAS (`cnpg-backups`, inside the replicated area). See [ADR 014](docs/adr/014-postgres-backups-barman-rustfs.md).
@@ -504,7 +506,7 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
 
 ## Single sign-on (tsidp, issue #38)
 
-One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed; Grafana, ArgoCD and Nextcloud sign in with it** (Immich and the rest follow, see the ADR).
+One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed; Grafana, ArgoCD, Nextcloud and Immich sign in with it** (Obsidian and Home Assistant follow, see the ADR).
 
 ### 1. Tailscale admin console (once)
 
@@ -546,19 +548,19 @@ Invite them to the tailnet. They sign in to each app with the "Tailscale" button
 
 ### 3. If the SSO is down
 
-Every app keeps its local admin account: Grafana (`admin`, Secret `grafana-admin`), ArgoCD (`admin`, `argocd-initial-admin-secret`), Immich, Nextcloud (`/login?direct=1`). Restarting the provider is deleting its pod: `kubectl -n tsidp delete pod -l app.kubernetes.io/name=tsidp`.
+Every app keeps its local admin account: Grafana (`admin`, Secret `grafana-admin`), ArgoCD (`admin`, `argocd-initial-admin-secret`), Immich (the password form) and Nextcloud (the local form on its login page). Restarting the provider is deleting its pod: `kubectl -n tsidp delete pod -l app.kubernetes.io/name=tsidp`.
 
 ### 4. Losing the state (`tsidp-state` PVC, `make reset`)
 
 The node identity and the signing keys live in the PVC. There is no backup of PVCs (Barman only covers Postgres). Recovery: delete the old `idp` machine in the Tailscale console (otherwise the new one becomes `idp-1` and the issuer URL changes) and let the pod register again. The OIDC clients are loaded from the SOPS Secret `tsidp-clients` on every start, so there is nothing to register again. Until that Secret exists (next PR), clients created in the admin UI live in the PVC and are lost with it.
 
-### 5. Turn on the Grafana, ArgoCD and Nextcloud sign-in
+### 5. Turn on the Grafana, ArgoCD, Nextcloud and Immich sign-in
 
 1. `make apply` once, so the root Application learns the tailnet name (`tailnetDomain`).
-2. On the Pi: `git pull`, then `scripts/sso-clients.sh <your-tailnet>.ts.net`. It generates the client ids and secrets, writes them to `grafana-sso.sops.yaml`, `argocd-sso.sops.yaml`, `nextcloud-sso.sops.yaml` and the tsidp clients file, and never prints them. It also removes the old e-mail rule for Grafana administrators (the group decides now). Commit the files it lists and merge.
-3. After ArgoCD syncs, nothing to restart by hand: [Reloader](docs/adr/032-reloader.md) restarts tsidp, Grafana and Nextcloud when their Secrets change (Nextcloud takes a few minutes; its start hook registers the sign-in). To check: `kubectl -n tsidp get pods -w`, or `kubectl -n reloader logs deploy/reloader-reloader`. ArgoCD reloads its own settings; if the button fails, `kubectl -n argocd rollout restart deploy/argocd-server`.
-4. Open Grafana, ArgoCD and Nextcloud (by the tailnet address): each login page has a **Sign in with Tailscale** button next to the local form, which stays. Clients created by hand in the tsidp admin UI are replaced by this file on the next start (delete the test client).
-5. `--rotate` generates new credentials; run it and commit: the three restart again by themselves.
+2. On the Pi: `git pull`, then `scripts/sso-clients.sh <your-tailnet>.ts.net`. It generates the client ids and secrets, writes them to `grafana-sso.sops.yaml`, `argocd-sso.sops.yaml`, `nextcloud-sso.sops.yaml`, `immich-sso.sops.yaml` and the tsidp clients file, and never prints them. It also removes the old e-mail rule for Grafana administrators (the group decides now). Commit the files it lists and merge.
+3. After ArgoCD syncs, nothing to restart by hand: [Reloader](docs/adr/032-reloader.md) restarts tsidp, Grafana, Nextcloud and Immich when their Secrets change (Nextcloud takes a few minutes; its start hook registers the sign-in). To check: `kubectl -n tsidp get pods -w`, or `kubectl -n reloader logs deploy/reloader-reloader`. ArgoCD reloads its own settings; if the button fails, `kubectl -n argocd rollout restart deploy/argocd-server`.
+4. Open Grafana, ArgoCD, Nextcloud and Immich (by the tailnet address): each login page has a **Sign in with Tailscale** button next to the local form, which stays. Clients created by hand in the tsidp admin UI are replaced by this file on the next start (delete the test client).
+5. `--rotate` generates new credentials; run it and commit: the four restart again by themselves.
 
 ### 6. Nextcloud: from the first local users to the people who sign in
 

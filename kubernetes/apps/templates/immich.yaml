@@ -44,6 +44,12 @@ spec:
     - repoURL: {{ .Values.repoURL }}
       targetRevision: {{ .Values.targetRevision }}
       path: kubernetes/workloads/immich/storage/{{ ternary "overlays/nas" "base" .Values.nasStorage.enabled }}
+    {{- if .Values.tailscaleOperator.enabled }}
+    # Sign-in with Tailscale (docs/adr/031): the OAuth settings, from SOPS. The CI has no tailnet and no SOPS keys.
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      path: kubernetes/workloads/immich/sso
+    {{- end }}
   destination:
     server: https://kubernetes.default.svc
     namespace: immich

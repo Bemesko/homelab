@@ -205,7 +205,7 @@ tests:
     asserts:
       - equal:
           path: spec.sources[0].helm.valuesObject.reloader.namespaces
-          value: [observability, nextcloud, tsidp]
+          value: [observability, nextcloud, immich, tsidp]
       - equal:
           path: spec.destination.namespace
           value: reloader
@@ -217,7 +217,26 @@ tests:
     asserts:
       - equal:
           path: spec.sources[0].helm.valuesObject.reloader.namespaces
-          value: [observability, nextcloud]
+          value: [observability, nextcloud, immich]
+
+  - it: Immich gets the SSO Secret (docs/adr/031) only with the tailnet
+    template: templates/immich.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.sources
+          count: 4
+      - equal:
+          path: spec.sources[3].path
+          value: kubernetes/workloads/immich/sso
+
+  - it: Immich has no SSO source in CI (Tailscale off)
+    template: templates/immich.yaml
+    set:
+      tailscaleOperator.enabled: false
+    asserts:
+      - lengthEqual:
+          path: spec.sources
+          count: 3
 
   - it: Grafana asks Reloader to restart it when the Secrets it reads change
     template: templates/grafana.yaml

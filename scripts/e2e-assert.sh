@@ -461,6 +461,18 @@ grep -q '"res":"pong"' <<<"${ping}" || {
   echo "ERROR: unexpected response from Immich: ${ping}" >&2
   exit 1
 }
+# The config file is the one the init container joined (docs/adr/031): the plain settings are in it (the SSO Secret
+# does not exist in CI, so no `oauth` block), and the server reads it.
+immich_config="$(kubectl -n immich exec deployment/immich-server -- cat /merged/immich-config.yaml)"
+grep -q 'machineLearning' <<<"${immich_config}" || {
+  echo "ERROR: the Immich config file does not have the plain settings:" >&2
+  echo "${immich_config}" >&2
+  exit 1
+}
+kubectl -n immich exec deployment/immich-server -- printenv IMMICH_CONFIG_FILE | grep -qx '/merged/immich-config.yaml' || {
+  echo "ERROR: IMMICH_CONFIG_FILE does not point at the merged file" >&2
+  exit 1
+}
 
 echo "==> Obsidian (Selkies) serves the web page, both instances (docs/adr/022)"
 for ns in obsidian natsidian; do
