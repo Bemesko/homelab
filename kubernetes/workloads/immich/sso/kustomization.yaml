@@ -1,0 +1,8 @@
+# The OAuth settings of Immich for the sign-in with Tailscale (docs/adr/031): the Secret `immich-sso`, whose
+# `oauth.yaml` the init container of the server joins to the plain config file (kubernetes/values/immich.yaml).
+# Only with the tailnet: the Application adds this path only then (the CI has none and Immich starts without it).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: immich
+generators:
+  - secret-generator.yaml

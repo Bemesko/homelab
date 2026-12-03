@@ -28,6 +28,7 @@ spec:
             namespaces:
               - observability
               - nextcloud
+              - immich
               {{- if .Values.tailscaleOperator.enabled }}
               - tsidp
               {{- end }}

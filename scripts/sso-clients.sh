@@ -2,7 +2,7 @@
 # Finishes the SSO secrets (docs/adr/031). Run it on the control node (the Pi), where the age key is:
 #   scripts/sso-clients.sh <tailnet-domain> [--rotate]
 #   e.g. <name>.ts.net
-# 1. gives each app that signs in with Tailscale (today: Grafana, ArgoCD and Nextcloud) an OIDC client id and secret, generated
+# 1. gives each app that signs in with Tailscale (today: Grafana, ArgoCD, Nextcloud and Immich) an OIDC client id and secret, generated
 #    here and written only to SOPS files, never shown;
 # 2. turns the app's sign-in on (Grafana; ArgoCD's is on in its Application; Nextcloud's start hook registers the
 #    provider once the client and the discovery URI are set). Who is an administrator is not decided
@@ -18,6 +18,7 @@ readonly REPO_ROOT
 readonly ARGOCD_FILE="${REPO_ROOT}/kubernetes/workloads/argocd-sso/base/argocd-sso.sops.yaml"
 readonly NEXTCLOUD_FILE="${REPO_ROOT}/kubernetes/workloads/nextcloud/overlays/tailscale/nextcloud-sso.sops.yaml"
 readonly NEXTCLOUD_CREDENTIALS="${REPO_ROOT}/kubernetes/workloads/nextcloud/overlays/tailscale/credentials.sops.yaml"
+readonly IMMICH_FILE="${REPO_ROOT}/kubernetes/workloads/immich/sso/immich-sso.sops.yaml"
 readonly CLIENTS_FILE="${REPO_ROOT}/kubernetes/workloads/tsidp/base/clients.sops.yaml"
 readonly GRAFANA_FILE="${REPO_ROOT}/kubernetes/workloads/observability/overlays/tailscale/grafana-sso.sops.yaml"
 # The clients file is read by tsidp as it is: the zero time stands for "not recorded", and it keeps re-runs identical.
@@ -106,6 +107,22 @@ for key in NC_USER_BERNARDO_PASSWORD NC_USER_NATALIA_PASSWORD; do
   fi
 done
 
+# --- Immich -----------------------------------------------------------------------------------------------------
+read -r immich_id immich_secret < <(ensure_credentials "${IMMICH_FILE}" clientId clientSecret)
+# The `oauth` block of the Immich config file; the server's init container joins it to the plain settings. A new
+# person who signs in gets an account (autoRegister), and a person whose e-mail already has one is linked to it.
+# The password login stays on (the default) as the way in when the provider is down.
+immich_oauth="oauth:
+  enabled: true
+  issuerUrl: https://idp.${tailnet_domain}
+  clientId: ${immich_id}
+  clientSecret: ${immich_secret}
+  scope: openid email profile
+  buttonText: Login with Tailscale
+  autoRegister: true
+  autoLaunch: false"
+sops_put "${IMMICH_FILE}" oauth.yaml "${immich_oauth}"
+
 # --- tsidp ------------------------------------------------------------------------------------------------------
 # The second redirect URI of ArgoCD is the one `argocd login --sso` uses (not tried yet).
 clients="$(
@@ -114,15 +131,19 @@ clients="$(
     client_entry "${argocd_id}" "${argocd_secret}" "ArgoCD" "https://argocd.${tailnet_domain}/auth/callback" \
       "http://localhost:8085/auth/callback"
     client_entry "${nextcloud_id}" "${nextcloud_secret}" "Nextcloud" "https://nextcloud.${tailnet_domain}/apps/user_oidc/code"
+    # The second and third are the user settings page (linking an account) and the mobile app.
+    client_entry "${immich_id}" "${immich_secret}" "Immich" "https://fotos.${tailnet_domain}/auth/login" \
+      "https://fotos.${tailnet_domain}/user-settings" "app.immich:///oauth-callback"
   } | jq -sc 'add'
 )"
 sops_put "${CLIENTS_FILE}" oidc-funnel-clients.json "${clients}"
 
-echo "OK: Grafana sign-in turned on, ArgoCD and Nextcloud clients set, tsidp clients written. Review with 'sops <file>' and commit:"
+echo "OK: Grafana sign-in turned on, ArgoCD, Nextcloud and Immich clients set, tsidp clients written. Review with 'sops <file>' and commit:"
 echo "  ${GRAFANA_FILE#"${REPO_ROOT}"/}"
 echo "  ${ARGOCD_FILE#"${REPO_ROOT}"/}"
 echo "  ${NEXTCLOUD_FILE#"${REPO_ROOT}"/}"
 echo "  ${NEXTCLOUD_CREDENTIALS#"${REPO_ROOT}"/}"
+echo "  ${IMMICH_FILE#"${REPO_ROOT}"/}"
 echo "  ${CLIENTS_FILE#"${REPO_ROOT}"/}"
-echo "After ArgoCD syncs, tsidp, Grafana and Nextcloud restart by themselves (Reloader, docs/adr/032; Nextcloud takes a few minutes)."
+echo "After ArgoCD syncs, tsidp, Grafana and Nextcloud restart by themselves (Reloader, docs/adr/032; Nextcloud takes a few minutes), and so does Immich."
 echo "If one does not: kubectl -n <namespace> rollout restart deploy/<name>"

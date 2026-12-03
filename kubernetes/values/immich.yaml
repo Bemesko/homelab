@@ -49,9 +49,47 @@ machine-learning:
 server:
   controllers:
     main:
+      # Reloader (docs/adr/032) restarts Immich when the sign-in Secret changes.
+      annotations:
+        secret.reloader.stakater.com/reload: immich-sso
+      # Sign-in with Tailscale (docs/adr/031). Immich takes ONE config file and, with it, locks every setting in the
+      # UI, so the plain settings above (a ConfigMap, in Git) and the `oauth` block (a SOPS Secret, with the client
+      # secret) are joined into one file before it starts. Without the Secret (CI, or before the script ran) the
+      # file is the plain settings and there is no OAuth button.
+      initContainers:
+        merge-config:
+          image:
+            repository: busybox
+            # renovate: image=busybox
+            tag: 1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: [sh, -c]
+          args:
+            - |
+              set -eu
+              cp /plain/immich-config.yaml /merged/immich-config.yaml
+              if grep -q '^oauth:' /sso/oauth.yaml 2>/dev/null; then
+                echo >> /merged/immich-config.yaml
+                cat /sso/oauth.yaml >> /merged/immich-config.yaml
+                echo "oauth settings merged into the config file"
+              else
+                echo "no oauth settings: the config file is the plain one"
+              fi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          resources:
+            requests: {cpu: 10m, memory: 8Mi}
+            limits: {memory: 32Mi}
       containers:
         main:
           env:
+            # The merged file (the chart points it at the plain ConfigMap, /config/immich-config.yaml).
+            IMMICH_CONFIG_FILE: /merged/immich-config.yaml
             # Prometheus metrics on :8081 (API) and :8082 (workers), read by the otel-agent.
             IMMICH_TELEMETRY_INCLUDE: all
             # v3.4.2 defaults to "::" and hands it to the metrics exporter, which builds the invalid
@@ -70,6 +108,40 @@ server:
             limits:
               memory: 3Gi
   persistence:
+    # The three volumes of the config merge above. The plain ConfigMap is the one the chart builds from
+    # `immich.configuration` (<release>-immich-config).
+    plain-config:
+      enabled: true
+      type: configMap
+      name: immich-immich-config
+      advancedMounts:
+        main:
+          merge-config:
+            - path: /plain
+              readOnly: true
+    # Optional: Immich starts without it. Written by scripts/sso-clients.sh (workloads/immich/sso).
+    sso:
+      enabled: true
+      type: custom
+      volumeSpec:
+        secret:
+          secretName: immich-sso
+          optional: true
+      advancedMounts:
+        main:
+          merge-config:
+            - path: /sso
+              readOnly: true
+    merged-config:
+      enabled: true
+      type: emptyDir
+      advancedMounts:
+        main:
+          merge-config:
+            - path: /merged
+          main:
+            - path: /merged
+              readOnly: true
     # NAS photos as an External Library (import path /mnt/nas/fotos in the UI).
     nas-photos:
       enabled: true
