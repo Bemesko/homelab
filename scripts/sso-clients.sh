@@ -2,19 +2,22 @@
 # Finishes the SSO secrets (docs/adr/031). Run it on the control node (the Pi), where the age key is:
 #   scripts/sso-clients.sh <tailnet-domain> [--rotate]
 #   e.g. <name>.ts.net
-# 1. gives each app that signs in with Tailscale (today: Grafana and ArgoCD) an OIDC client id and secret, generated
+# 1. gives each app that signs in with Tailscale (today: Grafana, ArgoCD and Nextcloud) an OIDC client id and secret, generated
 #    here and written only to SOPS files, never shown;
-# 2. turns the app's sign-in on (Grafana; ArgoCD's is on in its Application). Who is an administrator is not decided
+# 2. turns the app's sign-in on (Grafana; ArgoCD's is on in its Application; Nextcloud's start hook registers the
+#    provider once the client and the discovery URI are set). Who is an administrator is not decided
 #    here: it is the `homelab-admins` group, which the tailnet policy adds to the token (docs/adr/031);
 # 3. writes the clients file of tsidp (kubernetes/workloads/tsidp/base/clients.sops.yaml) from those same files, so
 #    the provider and the apps always agree.
 # Re-running it keeps the credentials and changes nothing but the SOPS metadata; --rotate generates new ones.
-# Afterwards commit the files and restart the pods (the script says which).
+# Afterwards commit the files: once ArgoCD syncs them, Reloader restarts the pods that read them (docs/adr/032).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly REPO_ROOT
 readonly ARGOCD_FILE="${REPO_ROOT}/kubernetes/workloads/argocd-sso/base/argocd-sso.sops.yaml"
+readonly NEXTCLOUD_FILE="${REPO_ROOT}/kubernetes/workloads/nextcloud/overlays/tailscale/nextcloud-sso.sops.yaml"
+readonly NEXTCLOUD_CREDENTIALS="${REPO_ROOT}/kubernetes/workloads/nextcloud/overlays/tailscale/credentials.sops.yaml"
 readonly CLIENTS_FILE="${REPO_ROOT}/kubernetes/workloads/tsidp/base/clients.sops.yaml"
 readonly GRAFANA_FILE="${REPO_ROOT}/kubernetes/workloads/observability/overlays/tailscale/grafana-sso.sops.yaml"
 # The clients file is read by tsidp as it is: the zero time stands for "not recorded", and it keeps re-runs identical.
@@ -93,6 +96,16 @@ sops_put "${GRAFANA_FILE}" GF_AUTH_GENERIC_OAUTH_ENABLED true
 # --- ArgoCD -----------------------------------------------------------------------------------------------------
 read -r argocd_id argocd_secret < <(ensure_credentials "${ARGOCD_FILE}" clientID clientSecret)
 
+# --- Nextcloud --------------------------------------------------------------------------------------------------
+read -r nextcloud_id nextcloud_secret < <(ensure_credentials "${NEXTCLOUD_FILE}" NC_OIDC_CLIENT_ID NC_OIDC_CLIENT_SECRET)
+sops_put "${NEXTCLOUD_FILE}" NC_OIDC_DISCOVERY_URI "https://idp.${tailnet_domain}/.well-known/openid-configuration"
+# The first passwords of the two local users are not used any more: the people sign in with Tailscale (docs/adr/031).
+for key in NC_USER_BERNARDO_PASSWORD NC_USER_NATALIA_PASSWORD; do
+  if sops decrypt --extract "[\"stringData\"][\"${key}\"]" "${NEXTCLOUD_CREDENTIALS}" >/dev/null 2>&1; then
+    sops unset "${NEXTCLOUD_CREDENTIALS}" "[\"stringData\"][\"${key}\"]"
+  fi
+done
+
 # --- tsidp ------------------------------------------------------------------------------------------------------
 # The second redirect URI of ArgoCD is the one `argocd login --sso` uses (not tried yet).
 clients="$(
@@ -100,14 +113,16 @@ clients="$(
     client_entry "${grafana_id}" "${grafana_secret}" "Grafana" "https://grafana.${tailnet_domain}/login/generic_oauth"
     client_entry "${argocd_id}" "${argocd_secret}" "ArgoCD" "https://argocd.${tailnet_domain}/auth/callback" \
       "http://localhost:8085/auth/callback"
+    client_entry "${nextcloud_id}" "${nextcloud_secret}" "Nextcloud" "https://nextcloud.${tailnet_domain}/apps/user_oidc/code"
   } | jq -sc 'add'
 )"
 sops_put "${CLIENTS_FILE}" oidc-funnel-clients.json "${clients}"
 
-echo "OK: Grafana sign-in turned on, ArgoCD client set, tsidp clients written. Review with 'sops <file>' and commit:"
+echo "OK: Grafana sign-in turned on, ArgoCD and Nextcloud clients set, tsidp clients written. Review with 'sops <file>' and commit:"
 echo "  ${GRAFANA_FILE#"${REPO_ROOT}"/}"
 echo "  ${ARGOCD_FILE#"${REPO_ROOT}"/}"
+echo "  ${NEXTCLOUD_FILE#"${REPO_ROOT}"/}"
+echo "  ${NEXTCLOUD_CREDENTIALS#"${REPO_ROOT}"/}"
 echo "  ${CLIENTS_FILE#"${REPO_ROOT}"/}"
-echo "After ArgoCD syncs, restart the provider and Grafana so they read them (ArgoCD reloads its own settings):"
-echo "  kubectl -n tsidp rollout restart deploy/tsidp"
-echo "  kubectl -n observability rollout restart deploy/grafana"
+echo "After ArgoCD syncs, tsidp, Grafana and Nextcloud restart by themselves (Reloader, docs/adr/032; Nextcloud takes a few minutes)."
+echo "If one does not: kubectl -n <namespace> rollout restart deploy/<name>"

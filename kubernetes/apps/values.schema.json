@@ -80,7 +80,7 @@
     "charts": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["argocd", "tailscaleOperator", "cloudnativePg", "immich", "nextcloud", "prometheus", "loki", "tempo", "grafana", "opentelemetryCollector", "opencost", "certManager", "barmanCloudPlugin", "rustfs"],
+      "required": ["argocd", "tailscaleOperator", "cloudnativePg", "immich", "nextcloud", "prometheus", "loki", "tempo", "grafana", "opentelemetryCollector", "opencost", "certManager", "barmanCloudPlugin", "rustfs", "reloader"],
       "properties": {
         "argocd": { "$ref": "#/definitions/chart" },
         "tailscaleOperator": { "$ref": "#/definitions/chart" },
@@ -88,6 +88,7 @@
         "barmanCloudPlugin": { "$ref": "#/definitions/chart" },
         "certManager": { "$ref": "#/definitions/chart" },
         "rustfs": { "$ref": "#/definitions/chart" },
+        "reloader": { "$ref": "#/definitions/chart" },
         "immich": { "$ref": "#/definitions/chart" },
         "nextcloud": { "$ref": "#/definitions/chart" },
         "prometheus": { "$ref": "#/definitions/chart" },

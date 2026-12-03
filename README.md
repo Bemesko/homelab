@@ -383,13 +383,13 @@ scripts/nextcloud-secrets.sh nextcloud.<your-tailnet> nextcloud.<name>.duckdns.o
 git add -p && git commit
 ```
 
-Read the first passwords (users `admin`, `bernardo` and `natalia`) with:
+Read the password of `admin` (the local account; the people sign in with Tailscale, see *Single sign-on*) with:
 
 ```bash
 sops -d kubernetes/workloads/nextcloud/overlays/tailscale/credentials.sops.yaml
 ```
 
-The passwords only seed the users on the first start; change them in the UI afterwards (the hook never overwrites an existing user).
+The first password only seeds `admin` on the first start; change it in the UI afterwards.
 
 ### 4. Use it
 
@@ -397,7 +397,7 @@ The passwords only seed the users on the first start; change them in the UI afte
 - **Desktop app:** the Nextcloud client, with *Virtual files* so nothing is downloaded until opened. Server address: one of the two URLs above.
 - **Phone:** the Nextcloud app for files. For Calendar and Contacts on Android, DAVx5 against the same URL; on iOS, the CalDAV/CardDAV account with `https://<server>/remote.php/dav`. Photos keep going through the Immich app.
 - **WebDAV mount:** `https://<server>/remote.php/dav/files/<user>/`, with an app password (Settings > Security).
-- **The SSD root** is the folder *NAS SSD*, visible to the group `familia` and read-only.
+- **The SSD root** is the folder *NAS SSD*, visible to the group `homelab-users` (everyone who signs in with Tailscale) and read-only.
 
 ## Home Assistant (bridge for the Alexa shopping list)
 
@@ -470,10 +470,7 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
      ```bash
      sops edit kubernetes/workloads/observability/overlays/tailscale/grafana-heartbeat.sops.yaml
      ```
-  3. After ArgoCD syncs the merge, restart Grafana so it reads the new value. The check turns green within a few minutes.
-     ```bash
-     kubectl -n observability rollout restart deployment grafana
-     ```
+  3. After ArgoCD syncs the merge, Grafana restarts by itself (Reloader, [ADR 032](docs/adr/032-reloader.md)) and reads the new value. The check turns green within a few minutes.
 
   **When the email arrives**, the cluster can no longer warn you: check that the house has power and internet, then that the laptop answers on the LAN, then Grafana and Prometheus (`kubectl -n observability get pods`). The alert *Heartbeat (always firing)* is expected to be firing.
 - **Laptop (journald and host metrics):** the `otel_host_agent` role installs `otelcol-contrib` as a service. Enable it in `local.yaml`, as a host var, with `otel_host_agent_enabled: true` and `otel_host_agent_endpoint: otel:4317`, and run `make apply`.
@@ -507,7 +504,7 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
 
 ## Single sign-on (tsidp, issue #38)
 
-One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed; Grafana and ArgoCD sign in with it** (Immich, Nextcloud and the rest follow, see the ADR).
+One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed; Grafana, ArgoCD and Nextcloud sign in with it** (Immich and the rest follow, see the ADR).
 
 ### 1. Tailscale admin console (once)
 
@@ -555,15 +552,28 @@ Every app keeps its local admin account: Grafana (`admin`, Secret `grafana-admin
 
 The node identity and the signing keys live in the PVC. There is no backup of PVCs (Barman only covers Postgres). Recovery: delete the old `idp` machine in the Tailscale console (otherwise the new one becomes `idp-1` and the issuer URL changes) and let the pod register again. The OIDC clients are loaded from the SOPS Secret `tsidp-clients` on every start, so there is nothing to register again. Until that Secret exists (next PR), clients created in the admin UI live in the PVC and are lost with it.
 
-### 5. Turn on the Grafana and ArgoCD sign-in
+### 5. Turn on the Grafana, ArgoCD and Nextcloud sign-in
 
 1. `make apply` once, so the root Application learns the tailnet name (`tailnetDomain`).
-2. On the Pi: `git pull`, then `scripts/sso-clients.sh <your-tailnet>.ts.net`. It generates the client ids and secrets, writes them to `grafana-sso.sops.yaml`, `argocd-sso.sops.yaml` and the tsidp clients file, and never prints them. It also removes the old e-mail rule for Grafana administrators (the group decides now). Commit the three files and merge.
-3. After ArgoCD syncs, restart the provider and Grafana: `kubectl -n tsidp rollout restart deploy/tsidp` and `kubectl -n observability rollout restart deploy/grafana`. ArgoCD reloads its own settings; if the button fails, `kubectl -n argocd rollout restart deploy/argocd-server`.
-4. Open Grafana and ArgoCD: each login page has a **Sign in with Tailscale** button next to the local form, which stays. Clients created by hand in the tsidp admin UI are replaced by this file on the next start (delete the test client).
-5. `--rotate` generates new credentials; run it, commit and restart the provider and Grafana again.
+2. On the Pi: `git pull`, then `scripts/sso-clients.sh <your-tailnet>.ts.net`. It generates the client ids and secrets, writes them to `grafana-sso.sops.yaml`, `argocd-sso.sops.yaml`, `nextcloud-sso.sops.yaml` and the tsidp clients file, and never prints them. It also removes the old e-mail rule for Grafana administrators (the group decides now). Commit the files it lists and merge.
+3. After ArgoCD syncs, nothing to restart by hand: [Reloader](docs/adr/032-reloader.md) restarts tsidp, Grafana and Nextcloud when their Secrets change (Nextcloud takes a few minutes; its start hook registers the sign-in). To check: `kubectl -n tsidp get pods -w`, or `kubectl -n reloader logs deploy/reloader-reloader`. ArgoCD reloads its own settings; if the button fails, `kubectl -n argocd rollout restart deploy/argocd-server`.
+4. Open Grafana, ArgoCD and Nextcloud (by the tailnet address): each login page has a **Sign in with Tailscale** button next to the local form, which stays. Clients created by hand in the tsidp admin UI are replaced by this file on the next start (delete the test client).
+5. `--rotate` generates new credentials; run it and commit: the three restart again by themselves.
 
-### 6. Pods and tailnet names
+### 6. Nextcloud: from the first local users to the people who sign in
+
+The first versions created the local users `bernardo` and `natalia`. Nextcloud links a login to an existing user only by the user id, so each person gets a **new account named after their `preferred_username`** (the part of the Tailscale e-mail before the `@`) and the files move over. Once, per person:
+
+1. Sign in to `https://nextcloud.<your-tailnet>` with **Log in with Tailscale**. The account is created, in the group `homelab-users`.
+2. Move the files and shares of the old account (the one in the Nextcloud client is a different login, so reconnect it afterwards with the new user):
+   ```bash
+   kubectl -n nextcloud exec deploy/nextcloud -c nextcloud -- runuser -u www-data -- \
+     php occ files:transfer-ownership <old-user> <new-user> --transfer-incoming-shares=yes
+   ```
+   The files land in a folder *Transferred from ...* of the new account. Calendars and contacts are not moved: export them from the old account (Calendar and Contacts settings) and import them in the new one.
+3. After checking, delete the old account: `... php occ user:delete <old-user>`. The start hook does not create it again.
+
+### 7. Pods and tailnet names
 
 Pods cannot resolve `*.ts.net` by default. `kubernetes/workloads/coredns-custom` makes CoreDNS forward that suffix to the Tailscale resolver (`100.100.100.100`). If an app cannot reach `https://idp.<your-tailnet>`, test from a pod: `kubectl run t --rm -i --restart=Never --image=curlimages/curl -- curl -sv https://idp.<your-tailnet>/.well-known/openid-configuration`.
 

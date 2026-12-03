@@ -1,0 +1,24 @@
+# Stakater Reloader: restarts a Deployment when a Secret or ConfigMap it uses changes (docs/adr/032). Which
+# Deployments and which Secrets is written on the Deployment itself (the `secret.reloader.stakater.com/reload`
+# annotation); the namespaces it watches are added by kubernetes/apps/templates/reloader.yaml.
+image:
+  # renovate: image=ghcr.io/stakater/reloader
+  tag: v1.4.25
+  digest: sha256:db8b1818f5da373ab85c05b30220fcae80a9ac0532052e6d68a6a5999111f18f
+
+reloader:
+  # Scoped mode: a Role in each watched namespace and no ClusterRole, so it reads Secrets only where it must.
+  watchGlobally: false
+  # `annotations` writes the restart as an annotation of the pod template, which ArgoCD does not count as drift
+  # (the default, `env-vars`, adds an environment variable to the containers).
+  reloadStrategy: annotations
+  readOnlyRootFileSystem: true
+  logFormat: json
+  deployment:
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 128Mi}
