@@ -1,0 +1,15 @@
+# oauth2-proxy alpha configuration: what the flags cannot say.
+upstreamConfig:
+  upstreams:
+    - id: obsidian
+      path: /
+      # The Service `obsidian` of the same namespace (port 80 -> the Selkies web server). WebSockets pass through.
+      uri: http://obsidian:80
+injectRequestHeaders:
+  # The image still asks for its own basic auth (CUSTOM_USER / PASSWORD, which the home network path uses). The proxy
+  # sends it for the person who signed in, so nobody types it twice. The value is `Basic base64(user:password)`,
+  # built by scripts/sso-clients.sh from obsidian-auth.
+  - name: Authorization
+    values:
+      - secretSource:
+          fromEnv: UPSTREAM_AUTHORIZATION
