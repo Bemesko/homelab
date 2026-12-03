@@ -525,20 +525,19 @@ grep -q '"installed":true' <<<"${status}" || {
   exit 1
 }
 nc_apps="$(nc_occ app:list --output=json)"
-for app in files_external calendar contacts tasks deck; do
+for app in files_external calendar contacts tasks deck user_oidc; do
   python3 -c 'import json, sys; sys.exit(0 if sys.argv[1] in json.load(sys.stdin)["enabled"] else 1)' "${app}" <<<"${nc_apps}" || {
     echo "ERROR: Nextcloud app ${app} is not enabled" >&2
     exit 1
   }
 done
 users="$(nc_occ user:list --output=json)"
-for user in admin bernardo natalia; do
-  grep -q "\"${user}\"" <<<"${users}" || {
-    echo "ERROR: Nextcloud user ${user} is missing:" >&2
-    echo "${users}" >&2
-    exit 1
-  }
-done
+# Only the installer's admin: the people are created by their first sign-in with Tailscale (docs/adr/031).
+grep -q '"admin"' <<<"${users}" || {
+  echo "ERROR: Nextcloud user admin is missing:" >&2
+  echo "${users}" >&2
+  exit 1
+}
 # The SSD root of the NAS is an empty local volume in CI; the hook must still create the read-only External Storage.
 nc_occ files_external:list --output=json | python3 -c '
 import json, sys
@@ -573,6 +572,18 @@ after="$(
   diff <(echo "${before}") <(echo "${after}") >&2 || true
   exit 1
 }
+
+echo "==> Nextcloud registers the sign-in with Tailscale once the client is set (docs/adr/031)"
+# Throwaway values: the provider is only stored here; its discovery URI is read when someone signs in, and CI has no tailnet.
+nc_exec env NC_OIDC_CLIENT_ID=e2e-client NC_OIDC_CLIENT_SECRET=e2e-secret \
+  NC_OIDC_DISCOVERY_URI=https://idp.e2e.test/.well-known/openid-configuration \
+  /docker-entrypoint-hooks.d/before-starting/before-starting.sh
+nc_occ user_oidc:provider | grep -q Tailscale || {
+  echo "ERROR: the start hook did not register the Tailscale provider in user_oidc:" >&2
+  nc_occ user_oidc:provider >&2 || true
+  exit 1
+}
+nc_occ user_oidc:provider:delete Tailscale --force
 
 echo "==> lan-proxy routes the Nextcloud host name (docs/adr/027, docs/adr/030)"
 nc_status="$(curl -fsSk --retry 12 --retry-delay 5 --retry-all-errors --max-time 20 \

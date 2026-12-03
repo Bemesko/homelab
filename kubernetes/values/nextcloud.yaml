@@ -1,5 +1,5 @@
 # Values for the nextcloud chart (https://nextcloud.github.io/helm/, version in kubernetes/apps/values.yaml,
-# docs/adr/030). The database (CNPG), Valkey, the start hook, the credentials Secret, the Tailscale Ingress
+# docs/adr/030). The database (CNPG), Valkey, the start hook, the credentials Secrets, the Tailscale Ingress
 # and the PVCs come from kubernetes/workloads/nextcloud (same Application, other sources).
 image:
   # The chart does not follow the Nextcloud releases: version pinned here, by digest. Majors are merged by hand
@@ -36,10 +36,14 @@ nextcloud:
     # Read by the start hook (before-starting.sh) only.
     - name: NC_EXTRA_TRUSTED_DOMAINS
       valueFrom: {secretKeyRef: {name: nextcloud-credentials, key: NEXTCLOUD_TRUSTED_DOMAINS}}
-    - name: NC_USER_BERNARDO_PASSWORD
-      valueFrom: {secretKeyRef: {name: nextcloud-credentials, key: NC_USER_BERNARDO_PASSWORD}}
-    - name: NC_USER_NATALIA_PASSWORD
-      valueFrom: {secretKeyRef: {name: nextcloud-credentials, key: NC_USER_NATALIA_PASSWORD}}
+    # Sign-in with Tailscale (docs/adr/031): the client and the discovery URI, written by scripts/sso-clients.sh.
+    # Optional, so Nextcloud starts without them (CI, or before the script ran) with only the local login.
+    - name: NC_OIDC_CLIENT_ID
+      valueFrom: {secretKeyRef: {name: nextcloud-sso, key: NC_OIDC_CLIENT_ID, optional: true}}
+    - name: NC_OIDC_CLIENT_SECRET
+      valueFrom: {secretKeyRef: {name: nextcloud-sso, key: NC_OIDC_CLIENT_SECRET, optional: true}}
+    - name: NC_OIDC_DISCOVERY_URI
+      valueFrom: {secretKeyRef: {name: nextcloud-sso, key: NC_OIDC_DISCOVERY_URI, optional: true}}
   # The start hook is a real script (checked by shellcheck) in a ConfigMap from workloads/nextcloud/base, not a
   # string in these values. The SSD root of the NAS is mounted read-only (PVC nextcloud-ssd; empty on local-path in CI).
   extraVolumes:

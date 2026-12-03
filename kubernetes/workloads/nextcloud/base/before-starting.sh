@@ -20,7 +20,7 @@ step() { echo "before-starting: $*"; }
 # when the app is missing from the enabled list. The app store needs the internet: when an app cannot be
 # installed the server still starts (it is a file server first) and the failure is logged, never fatal.
 step "apps"
-for app in files_external calendar contacts tasks deck; do
+for app in files_external calendar contacts tasks deck user_oidc; do
   # shellcheck disable=SC2016 # $argv is PHP's, not the shell's
   if ! occ app:list --output=json | php -r 'exit(isset(json_decode(file_get_contents("php://stdin"), true)["enabled"][$argv[1]]) ? 0 : 1);' "${app}"; then
     occ app:install "${app}" || occ app:enable "${app}" || echo "before-starting: WARNING: app ${app} could not be installed or enabled" >&2
@@ -45,20 +45,39 @@ occ config:system:set maintenance_window_start --type=integer --value=5
 occ config:system:set trashbin_retention_obligation --value='auto, 30'
 occ background:cron
 
-# Group and users. A user is only created when missing: passwords changed in the UI are kept.
-step "group and users"
-occ group:list --output=json | grep -q '"familia"' || occ group:add familia
-for pair in "bernardo:${NC_USER_BERNARDO_PASSWORD:-}" "natalia:${NC_USER_NATALIA_PASSWORD:-}"; do
-  user=${pair%%:*}
-  password=${pair#*:}
-  [ -n "${password}" ] || continue
-  if ! occ user:info "${user}" >/dev/null 2>&1; then
-    OC_PASS="${password}"
-    export OC_PASS
-    occ user:add --password-from-env --display-name="${user}" --group=familia "${user}"
-    unset OC_PASS
-  fi
-done
+# Group. The people are not created here: they sign in with Tailscale (below) and the first login creates the
+# account (docs/adr/031). The group exists up front because the External Storage below is restricted to it; the
+# provider puts every person in it, from the `groups` claim of the token. The local `admin` comes from the installer.
+step "group"
+occ group:list --output=json | grep -q '"homelab-users"' || occ group:add homelab-users
+
+# Sign-in with Tailscale (tsidp, docs/adr/031): the OIDC provider of the user_oidc app. The client and the discovery
+# URI come from the optional Secret `nextcloud-sso`, written by scripts/sso-clients.sh; without it (CI, before the
+# script) nothing is configured and only the local login exists. Running it again rewrites the same settings.
+# - The user id is the `preferred_username` claim (the part of the e-mail before the `@`), not a hash, so the names
+#   in the UI and on the disk are readable. Nextcloud links a login to an existing user only by this id, never by
+#   e-mail.
+# - The groups of the token are created and joined on login, but only the two names the tailnet policy uses.
+# - tsidp is a node of the tailnet (100.x addresses): Nextcloud treats those as local and refuses to call them
+#   unless local remote servers are allowed.
+oidc_ready() {
+  for value in "${NC_OIDC_CLIENT_ID:-}" "${NC_OIDC_CLIENT_SECRET:-}" "${NC_OIDC_DISCOVERY_URI:-}"; do
+    case "${value}" in "" | unset) return 1 ;; esac
+  done
+}
+if oidc_ready; then
+  step "single sign-on"
+  occ config:system:set allow_local_remote_servers --type=boolean --value=true
+  occ user_oidc:provider Tailscale \
+    --clientid="${NC_OIDC_CLIENT_ID}" \
+    --clientsecret-env=NC_OIDC_CLIENT_SECRET \
+    --discoveryuri="${NC_OIDC_DISCOVERY_URI}" \
+    --unique-uid=0 \
+    --mapping-uid=preferred_username \
+    --group-provisioning=1 \
+    --mapping-groups=groups \
+    --group-whitelist-regex='/^homelab-(users|admins)$/'
+fi
 
 # The SSD root of the NAS, read-only (only when the volume is mounted: not in CI). The previews are
 # turned off for it so browsing does not make Nextcloud read and thumbnail the whole collection.
@@ -66,13 +85,23 @@ if [ -d /mnt/nas-ssd ]; then
   step "external storage"
   # The JSON escapes the slashes ("\/mnt\/nas-ssd"), so the match is on the name alone.
   if ! occ files_external:list --output=json | grep -q 'nas-ssd'; then
-    # Prints "Storage created with id N"; the digits are the id.
-    id=$(occ files_external:create "NAS SSD" local null::null -c datadir=/mnt/nas-ssd | tr -dc '0-9')
-    occ files_external:applicable --add-group=familia "${id}"
-    occ files_external:option "${id}" readonly true
-    occ files_external:option "${id}" enable_sharing false
-    occ files_external:option "${id}" previews false
-    occ files_external:option "${id}" filesystem_check_changes 1
+    occ files_external:create "NAS SSD" local null::null -c datadir=/mnt/nas-ssd >/dev/null
   fi
+  # The id of the mount (from the JSON, whose slashes are escaped, so the match is on the folder name).
+  # shellcheck disable=SC2016 # the PHP is single quoted on purpose
+  id=$(occ files_external:list --output=json | php -r '
+    foreach (json_decode(file_get_contents("php://stdin"), true) as $mount) {
+      if (basename($mount["configuration"]["datadir"] ?? "") === "nas-ssd") { echo $mount["mount_id"]; break; }
+    }')
+  [ -n "${id}" ] || {
+    echo "before-starting: ERROR: the NAS SSD mount was not found in files_external:list" >&2
+    exit 1
+  }
+  # Everyone who signs in is in homelab-users; `familia` was the group of the two local users of the first hook.
+  occ files_external:applicable --add-group=homelab-users --remove-group=familia "${id}"
+  occ files_external:option "${id}" readonly true
+  occ files_external:option "${id}" enable_sharing false
+  occ files_external:option "${id}" previews false
+  occ files_external:option "${id}" filesystem_check_changes 1
 fi
 step "done"
