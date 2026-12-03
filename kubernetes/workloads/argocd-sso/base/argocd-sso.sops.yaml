@@ -7,8 +7,8 @@ metadata:
         app.kubernetes.io/part-of: argocd
 type: Opaque
 stringData:
-    clientID: ENC[AES256_GCM,data:x3tsap8=,iv:5U3ISec9Tvma3OUXFi6FwflhuJ9LlT+RVS7BAh3vi3s=,tag:5+8lbOYgdGxMtkl19PtYdg==,type:str]
-    clientSecret: ENC[AES256_GCM,data:YIvRr1s=,iv:WQ6VMbyr7NdUWw5FDDCv2q+6u1r/CSMsF+HW9Fa3gGY=,tag:2jIcdWAjgAa6J2xlaxZ3Zw==,type:str]
+    clientID: ENC[AES256_GCM,data:z9+JuaUlGJqOUVXXCee23ANNOmojLYtUi9xo/1SZNLE=,iv:3tslIhvbka1UmyZxQaO/vVOpX/3Wc4LlLxu/1rk1Ufg=,tag:zZ9L89QtWPTWB7pFEZhPIQ==,type:str]
+    clientSecret: ENC[AES256_GCM,data:GtvbsTHwrXHVyRj0IBheo9W3g7WDc98LbYOcDgRG+o77ZD0tK5UtJ2FdbVFazwJu8k6/6guPvPvuqoMKfrumTA==,iv:XXXEsyJF6sNOyN0UVkDWx5BWSwFCRVKAktAjv67mmxQ=,tag:GdMLiVraNbtS2KIwFdG4wg==,type:str]
 sops:
     age:
         - enc: |
@@ -38,7 +38,7 @@ sops:
             Hh43TqgXkWgRZ9c+Y+CUyNYsLZBPSOVRSs3AzUhgVZmFFbe5glMr+A==
             -----END AGE ENCRYPTED FILE-----
           recipient: age1kn09fr57m2vz4jhpw6e8k9qswm0sl702h6kecry5rn0kpjyyuf4sf33yde
-    lastmodified: "2026-12-02T21:57:02Z"
-    mac: ENC[AES256_GCM,data:SvoiR4wsZEuop8rBa+xg2hsfXo+yE4rR8lOwwUC8jRkISI9wLFOaNH14vN5Y3h3R2la0eUR6u6LWL/tn27E4CBPEYTB/sDBl8oX+hGy2BdddXsrKiE4BQEALGNilkC7jSOOpvW5vzOtEzxbQu9EOs9go/lSclkkRqUToNNpGUJM=,iv:imdhmb7OZpK76Yj26W9JF7ZUl5/ioUv8fKyPrtQNtyE=,tag:pP0ZSGbp/UJAWgEDiW4l0Q==,type:str]
+    lastmodified: "2026-12-03T01:39:54Z"
+    mac: ENC[AES256_GCM,data:8yU2SlttGaZca1UtqD1hYbQONlAWlsXQjOVY7xcxSzkYqz0enm7cW+2i/J0pcYj1AbJqMNQWXjBvmYZQhU5leqUO+VLQB9l0La80Y3VvCMv5t5kex5XtKTZso+A95EFcv9BXbPlcPH1lM6VB11S6d342ATQ3iBFhfrmwDj9qm0Q=,iv:/H4DIKaGv/OHAljbUWErv5dhD38DZKwMumIdNHdJy1I=,tag:Yg18PgbQ6OnGmQvCQlItzQ==,type:str]
     unencrypted_regex: ^(apiVersion|metadata|kind|type)$
     version: 3.13.3
