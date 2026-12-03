@@ -37,7 +37,7 @@ sops:
             caXbg1wVLEe8J6HlkvkiGjGVxOuqvqcXY/UvF1Vr+TYg7dPHXcDMvw==
             -----END AGE ENCRYPTED FILE-----
           recipient: age1kn09fr57m2vz4jhpw6e8k9qswm0sl702h6kecry5rn0kpjyyuf4sf33yde
-    lastmodified: "2026-12-03T01:39:53Z"
-    mac: ENC[AES256_GCM,data:yy+MxcdHOQQ9j4WFcCTbmhXex56nRT3iCve9aw6KGOLExYmwnN0ahKh8nQaNRb3njjQ7wmgv4+bruUeknIkpv+3y+CjTY9P5QUn/GQohMHekB3HrDZGxe4a3YEsX7xHUO42QYzve/uaacDLy4TtRZNbYpnB7B5Jfi2RBXpvSAb0=,iv:MexhEmClsin2oRWrPmkfnQYhIR842JB9iG2bpXqggN8=,tag:XUWR11fXvXpFv8QEQl0U0Q==,type:str]
+    lastmodified: "2026-12-03T10:04:35Z"
+    mac: ENC[AES256_GCM,data:wtcNO1yB9GwJFP/MNx4moMFORlUWt+HT1s1JeS/uTxZLhrbU4U/f6Am9ts/1XI8jmPT8tYJ47sJ2NVMgX5hkmEv4Y0x0nXxRPKBuyt2HPHr//0M/AqRThtrQvL8IFUF2m9glXF3yK4NoM5qw5OFmh9mIPfV3vyS/knSews4bL1A=,iv:0RX1oMkP2vsm7F+59yLy8ju05dAO8xscpn8VCAecw6A=,tag:YM9O7wlji868wuyLWH56rQ==,type:str]
     unencrypted_regex: ^(apiVersion|metadata|kind|type)$
     version: 3.13.3

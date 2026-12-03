@@ -4,9 +4,9 @@ metadata:
     name: nextcloud-sso
 type: Opaque
 stringData:
-    NC_OIDC_CLIENT_ID: ENC[AES256_GCM,data:IjPtzZc=,iv:hzSkJKEyA/NYNW2x5I/mjdwHuViJwlPHNvc6Dzpcq+o=,tag:SwB7x6PqRkfPaVXqfySboQ==,type:str]
-    NC_OIDC_CLIENT_SECRET: ENC[AES256_GCM,data:jSZfUSw=,iv:H/JisxAUd/e2B0cE+ZaSKg45Q3kQsGEL+rVLt26x+qw=,tag:vGlJQeLH4BVITysehzH9zA==,type:str]
-    NC_OIDC_DISCOVERY_URI: ENC[AES256_GCM,data:+yWFcAw=,iv:dk7NTN5qYQybyO2u/48NmDozEa5qvgFzlJVG/bBj81U=,tag:80Gxk3+rhPLaclv/d+6LJA==,type:str]
+    NC_OIDC_CLIENT_ID: ENC[AES256_GCM,data:ueCDJ/VRq6y39+ZK2MI3xOqzyhBgvziYXvWb8qYWOrI=,iv:e0oJCc632XU3vS6jQNwm/ODdeR7U/kIuAQk3a50G3pg=,tag:rD3qA331IFimfssZAtNlrA==,type:str]
+    NC_OIDC_CLIENT_SECRET: ENC[AES256_GCM,data:gm0MT2z94BZHjombcfk7/NPBtyUIppoAuEZoDmWQsi4kffWFdTnDU7Auj/lo9Zddsj5UfgTNQcnHiO6UX9uPVw==,iv:RxTMi9H8SI4Zx2eCnZK5DS3tk9CbSpkt5QNsN2MhmeU=,tag:8MET2wF3m6r3mWdFTLPinA==,type:str]
+    NC_OIDC_DISCOVERY_URI: ENC[AES256_GCM,data:62VxsPNDUcb0DDhIAJn0j63kbk8Zk1kvwDye+KgHiySv3MV5fMl/beSPRkrKkrWqLmn40keVv8iRh7CCABQ=,iv:kUmXBr2EAR1nj3Dw8f0cjSqH0/baCqOpp7aWMXePT70=,tag:/quAwWmbB/tDv0ze/FAxEg==,type:str]
 sops:
     age:
         - enc: |
@@ -36,7 +36,7 @@ sops:
             0B6bRA1CxMFpo1qeZ2M9eGIgrJuP11eZIfkrm73S6NsA24MP7v8Dlw==
             -----END AGE ENCRYPTED FILE-----
           recipient: age1kn09fr57m2vz4jhpw6e8k9qswm0sl702h6kecry5rn0kpjyyuf4sf33yde
-    lastmodified: "2026-12-03T09:29:16Z"
-    mac: ENC[AES256_GCM,data:h1fVoQbPH+C5HC5Cew8CCN8QxrLZh5Crk/dwFdd6a5fFb/jMgtIreKQEaRwKoNYvXRvQeQcS+GB+xNlAqEKnP9tjHXSR8P84EvGDNsLO5Q+uk2zxWwwhfrsIUUZjazYj2jlihV5jWObGz8fKdsohwydX1vIXhOB2EABnGS/Yd+A=,iv:TobM1Q08+GyWJ8n8nGT7s0J1GjPGBE6nvRv3dH72oi0=,tag:EkfV4Q9M2d5/Zfgm03bTow==,type:str]
+    lastmodified: "2026-12-03T10:04:36Z"
+    mac: ENC[AES256_GCM,data:GgIno+p3gfS5IXxfx2tj/cxCfrDlxm8eet7AxnucNsv9jn5l5ykO54bNQPjRIngxssEof5KGKuJgZDdevhYMTl3BmR7FR2FASTKviguS+O9X9x2A11+Rd9/GQUrVDTMMau7d4OqBw1mBg5xF+L2gxeuzoYyfq8400HS9blVxPB4=,iv:ORMGmxlSIbJ8VsVC/suI41OkhotZAlW6+3r8/KrX00g=,tag:ZwjSWuSfzxhrKsQ4N1Bycg==,type:str]
     unencrypted_regex: ^(apiVersion|metadata|kind|type)$
     version: 3.13.3
