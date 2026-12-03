@@ -4,13 +4,13 @@ metadata:
     name: obsidian-sso
 type: Opaque
 stringData:
-    OAUTH2_PROXY_CLIENT_ID: ENC[AES256_GCM,data:cerGBuI=,iv:FJLHr0ElX6YzdcAWdn8Xe/P8qsqZtQAsJ2tAeDqLwXk=,tag:wYgP6Q+qR9aAhJ16ieKlvA==,type:str]
-    OAUTH2_PROXY_CLIENT_SECRET: ENC[AES256_GCM,data:F9rfYXo=,iv:TjlGWGGaRfg4LYwojsq2j0giaGxGrLvAR4Zmlr7pwGw=,tag:eNNrSFHvlaDTF3fvOSSGsg==,type:str]
-    OAUTH2_PROXY_COOKIE_SECRET: ENC[AES256_GCM,data:RkGvX4A=,iv:tjsa45RnE6Dt258hdkRlAVzmZKwxQ3SoBqcUpBur0iw=,tag:rXUYpvCi9UT3STkGq0KS7g==,type:str]
-    OAUTH2_PROXY_OIDC_ISSUER_URL: ENC[AES256_GCM,data:ze74MpQ=,iv:bAQAu1s4uEWO4QJfPJbRQlZS6dvCxoN7xVL3YzYlFoc=,tag:rhP/X0nux02TYAZs4IHBUg==,type:str]
-    OAUTH2_PROXY_REDIRECT_URL: ENC[AES256_GCM,data:L/qLvt0=,iv:/hN19LZNziIDf28jsBqEKTHK2WDd/6+3dQf9ohWlQfY=,tag:uZedJoX5UPoQqxwnRL5Hzw==,type:str]
-    UPSTREAM_AUTHORIZATION: ENC[AES256_GCM,data:qqCfzak=,iv:Kj4YEqGVXAMsOPpdT7dnoMTgmp2T4dEjPDZ5qKMHHe0=,tag:IGoaH4n073UGaTMm6FnsTw==,type:str]
-    OWNER_EMAILS: ENC[AES256_GCM,data:Cm5R+kU=,iv:A93dU6ZZD/DcFH5OiEEBRkZVPbuiuoHzX3x3iTX0Z/k=,tag:ryBYLeKsiGKgkT45ZshlZQ==,type:str]
+    OAUTH2_PROXY_CLIENT_ID: ENC[AES256_GCM,data:hN5F8V+oDebW6T08gGE2ghE+G387fADZYwWL2eia2fE=,iv:fIHeGWtoBjKPLPrMxMyoNtiotEXtN82KV4kTNPAaWUw=,tag:2omj7JHlNVW5nGmQf53y4A==,type:str]
+    OAUTH2_PROXY_CLIENT_SECRET: ENC[AES256_GCM,data:8UpaTBy702tiMgrBIBW480cj2x06Gsfps353Aq2OJRid5UCydleasH/WkFlP1kdsKIZh58rA/4hk3jZ9+k35JQ==,iv:SsthPy/mtifaSr+4R/H0LRTfCZbN3claLxJkGZ3N8Io=,tag:cYXyy00YMXeYkDyhXxQg9g==,type:str]
+    OAUTH2_PROXY_COOKIE_SECRET: ENC[AES256_GCM,data:PGWCRRk6Ks0wYgubehnAax3KjabtoWaz2Gj7IB9O9I8=,iv:j/rlX0TFqbPgi2Vol03IoBPCRcbMkJzlppbDmpp1Zd0=,tag:Kv6wGwRb09FfYkEnz8H/Ww==,type:str]
+    OAUTH2_PROXY_OIDC_ISSUER_URL: ENC[AES256_GCM,data:D8vqyAN6InIfsTm0PZfZedvE+PCbxcIaC5cROaE=,iv:pUCEn9DkhfE5pYpXmCuXS9rvf8izlKnQ32FZXypCm7U=,tag:kAenxKEw0xKsaFWpoMUOhg==,type:str]
+    OAUTH2_PROXY_REDIRECT_URL: ENC[AES256_GCM,data:p1KFG9Od35OwEsuVlny/LZrxXCHndaFvbgLvrj3lXB0zHikDVhj99sdkg5LaLcbgvmvh,iv:B2BSGvBrxd0Ut6d/v9IrA34Xlq362vmlqiZtHSoe2tg=,tag:Tg2NYQbgJRNQgSQpg93moA==,type:str]
+    UPSTREAM_AUTHORIZATION: ENC[AES256_GCM,data:KOWU/ZhRAO9Oo8LgivBkYZ+KaTvt/3GOERjvHRMautNVtdE+Phbs5EKIM4cGYmtpXJV9Lf/eVAl+de/iK5A=,iv:SU2guLZ+ESuT0+L7tnvYOw5ufCpeOc/o17Hk8VlGss8=,tag:pG+837J4abgIQvTFD2DRjg==,type:str]
+    OWNER_EMAILS: ENC[AES256_GCM,data:dsP3XuWjT85I09qVRXkJmB7SvM6S9KcqT+s=,iv:P/4DolQC86fwSMFB8uiL1nfqHSGqnMBHdbLNYgZrvUI=,tag:tB6zBi6C37xpIegJn+eNHg==,type:str]
 sops:
     age:
         - enc: |
@@ -40,7 +40,7 @@ sops:
             tP/bKxkSQc6Tfdry1gSMgQXhi9PqsdA5oyceINE3stjmJrqojkylIw==
             -----END AGE ENCRYPTED FILE-----
           recipient: age1kn09fr57m2vz4jhpw6e8k9qswm0sl702h6kecry5rn0kpjyyuf4sf33yde
-    lastmodified: "2026-12-03T11:25:34Z"
-    mac: ENC[AES256_GCM,data:1MSH6JoLbL7NAlfrcp+fV29LfcV039Wm2GR/+Xubos7Yhtd0lCVaRVlQEAtrHV8lS2bd4FYK/bReC1kVxr5g7HrBQoMH2L2WiCfxSzTjHE5BbLnt+l5NH1GIsvuBMobqCmU6UuXPTvl1Q7eEHPAuiSexXsbUv0bIk8yV3xDdr7s=,iv:iE/hOmS+0QZOdR6TBsv+ymcRNoMGM9FJLgBZsKwMd+o=,tag:RNPvgfaqJAZ/401+HZ0K9g==,type:str]
+    lastmodified: "2026-12-03T20:09:03Z"
+    mac: ENC[AES256_GCM,data:PtnCKAu39/EyVr9aJ3SNpNdc6Oi76uIWtwaFi7dU/GwuPqvIi44WyWRYZzm1hDHM1kekPmgmCPlJYKDBeeCX312+n3x/+qYEM5lFqAFHjp65MjhEg45fO7G8T3+p/LYZWIwW6NRLNqBaUd9DXQLxreI4YBMYOcPvPv0kyzKhel0=,iv:eUXAjNvXNHph47gVoWtwrHujgeQlYeoQMpaWnEZOFRU=,tag:Y5ZpOgy/QdPilMCx8QhnGg==,type:str]
     unencrypted_regex: ^(apiVersion|metadata|kind|type)$
     version: 3.13.3
