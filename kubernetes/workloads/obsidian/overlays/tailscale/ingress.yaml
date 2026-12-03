@@ -1,5 +1,6 @@
 # https://borbsidian.<your-tailnet>, with automatic Tailscale TLS (Selkies requires a
-# secure context for WebCodecs; the backend speaks HTTP on 3000).
+# secure context for WebCodecs). The backend is oauth2-proxy, which signs the person in with Tailscale
+# (docs/adr/031) and passes the request to the Service `obsidian` (HTTP on 3000).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -8,7 +9,7 @@ spec:
   ingressClassName: tailscale
   defaultBackend:
     service:
-      name: obsidian
+      name: obsidian-sso
       port:
         name: http
   tls:

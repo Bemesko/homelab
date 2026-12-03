@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Finishes the SSO secrets (docs/adr/031). Run it on the control node (the Pi), where the age key is:
-#   scripts/sso-clients.sh <tailnet-domain> [--rotate]
-#   e.g. <name>.ts.net
-# 1. gives each app that signs in with Tailscale (today: Grafana, ArgoCD, Nextcloud and Immich) an OIDC client id and secret, generated
+#   scripts/sso-clients.sh <tailnet-domain> [--rotate] [--owner <vault>=<e-mail>]...
+#   e.g. <name>.ts.net; the owner of a vault (borbsidian or natsidian) is the one e-mail that may open it (docs/adr/031)
+# 1. gives each app that signs in with Tailscale (today: Grafana, ArgoCD, Nextcloud, Immich and the Obsidian proxies) an OIDC client id and secret, generated
 #    here and written only to SOPS files, never shown;
 # 2. turns the app's sign-in on (Grafana; ArgoCD's is on in its Application; Nextcloud's start hook registers the
 #    provider once the client and the discovery URI are set). Who is an administrator is not decided
 #    here: it is the `homelab-admins` group, which the tailnet policy adds to the token (docs/adr/031);
 # 3. writes the clients file of tsidp (kubernetes/workloads/tsidp/base/clients.sops.yaml) from those same files, so
 #    the provider and the apps always agree.
-# Re-running it keeps the credentials and changes nothing but the SOPS metadata; --rotate generates new ones.
+# Re-running it keeps the credentials and changes nothing but the SOPS metadata; --rotate generates new ones. A vault
+# owner is kept too, so --owner is only needed the first time or to change it.
 # Afterwards commit the files: once ArgoCD syncs them, Reloader restarts the pods that read them (docs/adr/032).
 set -euo pipefail
 
@@ -19,24 +20,37 @@ readonly ARGOCD_FILE="${REPO_ROOT}/kubernetes/workloads/argocd-sso/base/argocd-s
 readonly NEXTCLOUD_FILE="${REPO_ROOT}/kubernetes/workloads/nextcloud/overlays/tailscale/nextcloud-sso.sops.yaml"
 readonly NEXTCLOUD_CREDENTIALS="${REPO_ROOT}/kubernetes/workloads/nextcloud/overlays/tailscale/credentials.sops.yaml"
 readonly IMMICH_FILE="${REPO_ROOT}/kubernetes/workloads/immich/sso/immich-sso.sops.yaml"
+readonly OBSIDIAN_DIR="${REPO_ROOT}/kubernetes/workloads/obsidian/overlays/tailscale"
+readonly NATSIDIAN_DIR="${REPO_ROOT}/kubernetes/workloads/natsidian/overlays/tailscale"
 readonly CLIENTS_FILE="${REPO_ROOT}/kubernetes/workloads/tsidp/base/clients.sops.yaml"
 readonly GRAFANA_FILE="${REPO_ROOT}/kubernetes/workloads/observability/overlays/tailscale/grafana-sso.sops.yaml"
 # The clients file is read by tsidp as it is: the zero time stands for "not recorded", and it keeps re-runs identical.
 readonly CREATED_AT="0001-01-01T00:00:00Z"
 
 usage() {
-  echo "Usage: $0 <tailnet-domain> [--rotate]" >&2
+  echo "Usage: $0 <tailnet-domain> [--rotate] [--owner <vault>=<e-mail>]..." >&2
   exit 1
 }
 
 rotate=false
 args=()
-for arg in "$@"; do
-  if [[ "${arg}" == "--rotate" ]]; then
-    rotate=true
-  else
-    args+=("${arg}")
-  fi
+declare -A owners=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --rotate)
+      rotate=true
+      shift
+      ;;
+    --owner)
+      [[ $# -ge 2 && "$2" =~ ^(borbsidian|natsidian)=[^[:space:]=@]+@[^[:space:]=@]+$ ]] || usage
+      owners["${2%%=*}"]="${2#*=}"
+      shift 2
+      ;;
+    *)
+      args+=("$1")
+      shift
+      ;;
+  esac
 done
 [[ ${#args[@]} -eq 1 ]] || usage
 tailnet_domain="${args[0]}"
@@ -123,6 +137,36 @@ immich_oauth="oauth:
   autoLaunch: false"
 sops_put "${IMMICH_FILE}" oauth.yaml "${immich_oauth}"
 
+# --- Obsidian ---------------------------------------------------------------------------------------------------
+# One oauth2-proxy per vault in front of the tailnet Ingress; the home network path keeps the basic auth (ADR 027).
+# The image still asks for that basic auth, so the proxy sends it for the person who signed in: the header is built
+# here from obsidian-auth, so it follows the password if that changes (re-run without --rotate).
+obsidian_missing_owner=()
+obsidian_client_entries=()
+setup_vault() { # <vault> <overlay-directory> <host>
+  local vault="$1" dir="$2" file id secret cookie user password email
+  file="${dir}/obsidian-sso.sops.yaml"
+  read -r id secret < <(ensure_credentials "${file}" OAUTH2_PROXY_CLIENT_ID OAUTH2_PROXY_CLIENT_SECRET)
+  cookie="$(sops_get "${file}" OAUTH2_PROXY_COOKIE_SECRET)"
+  if [[ "${rotate}" == true || "${cookie}" == "unset" ]]; then
+    sops_put "${file}" OAUTH2_PROXY_COOKIE_SECRET "$(openssl rand -hex 16)"
+  fi
+  sops_put "${file}" OAUTH2_PROXY_OIDC_ISSUER_URL "https://idp.${tailnet_domain}"
+  sops_put "${file}" OAUTH2_PROXY_REDIRECT_URL "https://${vault}.${tailnet_domain}/oauth2/callback"
+  user="$(sops_get "${dir}/auth.sops.yaml" CUSTOM_USER)"
+  password="$(sops_get "${dir}/auth.sops.yaml" PASSWORD)"
+  sops_put "${file}" UPSTREAM_AUTHORIZATION "Basic $(printf '%s:%s' "${user}" "${password}" | base64 -w0)"
+  if [[ -n "${owners[${vault}]:-}" ]]; then
+    email="${owners[${vault}],,}"
+    sops_put "${file}" OWNER_EMAILS "${email}"
+  elif [[ "$(sops_get "${file}" OWNER_EMAILS)" == "unset" ]]; then
+    obsidian_missing_owner+=("${vault}")
+  fi
+  obsidian_client_entries+=("$(client_entry "${id}" "${secret}" "Obsidian (${vault})" "https://${vault}.${tailnet_domain}/oauth2/callback")")
+}
+setup_vault borbsidian "${OBSIDIAN_DIR}"
+setup_vault natsidian "${NATSIDIAN_DIR}"
+
 # --- tsidp ------------------------------------------------------------------------------------------------------
 # The second redirect URI of ArgoCD is the one `argocd login --sso` uses (not tried yet).
 clients="$(
@@ -134,16 +178,23 @@ clients="$(
     # The second and third are the user settings page (linking an account) and the mobile app.
     client_entry "${immich_id}" "${immich_secret}" "Immich" "https://fotos.${tailnet_domain}/auth/login" \
       "https://fotos.${tailnet_domain}/user-settings" "app.immich:///oauth-callback"
+    printf '%s\n' "${obsidian_client_entries[@]}"
   } | jq -sc 'add'
 )"
 sops_put "${CLIENTS_FILE}" oidc-funnel-clients.json "${clients}"
 
-echo "OK: Grafana sign-in turned on, ArgoCD, Nextcloud and Immich clients set, tsidp clients written. Review with 'sops <file>' and commit:"
+echo "OK: Grafana sign-in turned on, ArgoCD, Nextcloud, Immich and Obsidian clients set, tsidp clients written. Review with 'sops <file>' and commit:"
 echo "  ${GRAFANA_FILE#"${REPO_ROOT}"/}"
 echo "  ${ARGOCD_FILE#"${REPO_ROOT}"/}"
 echo "  ${NEXTCLOUD_FILE#"${REPO_ROOT}"/}"
 echo "  ${NEXTCLOUD_CREDENTIALS#"${REPO_ROOT}"/}"
 echo "  ${IMMICH_FILE#"${REPO_ROOT}"/}"
+for dir in "${OBSIDIAN_DIR}" "${NATSIDIAN_DIR}"; do
+  echo "  ${dir#"${REPO_ROOT}"/}/obsidian-sso.sops.yaml"
+done
 echo "  ${CLIENTS_FILE#"${REPO_ROOT}"/}"
-echo "After ArgoCD syncs, tsidp, Grafana and Nextcloud restart by themselves (Reloader, docs/adr/032; Nextcloud takes a few minutes), and so does Immich."
+for vault in "${obsidian_missing_owner[@]}"; do
+  echo "WARNING: ${vault} has no owner yet, so nobody can open it through the tailnet: run again with --owner ${vault}=<e-mail>" >&2
+done
+echo "After ArgoCD syncs, tsidp, Grafana and Nextcloud restart by themselves (Reloader, docs/adr/032; Nextcloud takes a few minutes), and so do Immich and the Obsidian proxies."
 echo "If one does not: kubectl -n <namespace> rollout restart deploy/<name>"
