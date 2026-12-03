@@ -16,7 +16,7 @@ The image needs a secure context (WebCodecs), so plain HTTP on the LAN does not 
 - **One wildcard certificate** (`*.<name>.duckdns.org`). DuckDNS holds a single TXT record per domain, so only one challenge runs at a time.
 - **The domain, token and ACME e-mail live in a SOPS Secret** of the `tailscale` overlay. The DuckDNS A record is set by hand on the DuckDNS site.
 - **A fallback by IP:** a NodePort per instance (30001 `borbsidian`, 30002 `natsidian`) to the image's own HTTPS port, with its self-signed certificate. It works without DuckDNS or the internet.
-- The tailnet Ingresses do not change here. (Since [ADR 031](031-sso-tsidp.md) they point at an `oauth2-proxy` that signs the owner in with Tailscale; the routes and NodePorts of this ADR still go straight to the Service with the basic auth, and are the one path without SSO.)
+- The tailnet Ingresses do not change.
 
 ## Rejected alternatives
 

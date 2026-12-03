@@ -286,7 +286,7 @@ Every Postgres (Immich, Home Assistant and the external apps) is backed up by Cl
 
 ## Obsidian in the browser (vaults on the NAS)
 
-The Obsidian desktop app runs in the cluster ([linuxserver/obsidian](https://docs.linuxserver.io/images/docker-obsidian/)), one instance per vault. Each vault lives on the NAS, mounted over NFS, and the app state (`/config`) lives on the laptop disk. Each instance has its own user and password. Through the tailnet each one sits behind its own sign-in with Tailscale, open only to the vault's owner ([Single sign-on](#single-sign-on-tsidp-issue-38), step 5); [on the home network](#on-the-home-network-without-tailscale) it is still the user and password.
+The Obsidian desktop app runs in the cluster ([linuxserver/obsidian](https://docs.linuxserver.io/images/docker-obsidian/)), one instance per vault. Each vault lives on the NAS, mounted over NFS, and the app state (`/config`) lives on the laptop disk. Each instance has its own user and password, and both are reachable through the tailnet and [on the home network](#on-the-home-network-without-tailscale).
 
 | Vault | Address | Vault path in Obsidian | NAS export key | Decision |
 |---|---|---|---|---|
@@ -506,7 +506,7 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
 
 ## Single sign-on (tsidp, issue #38)
 
-One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed; Grafana, ArgoCD, Nextcloud and Immich sign in with it, and the tailnet address of both Obsidian vaults is behind it** (Home Assistant follows, see the ADR).
+One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed; Grafana, ArgoCD, Nextcloud and Immich sign in with it** (Obsidian and Home Assistant follow, see the ADR).
 
 ### 1. Tailscale admin console (once)
 
@@ -554,14 +554,13 @@ Every app keeps its local admin account: Grafana (`admin`, Secret `grafana-admin
 
 The node identity and the signing keys live in the PVC. There is no backup of PVCs (Barman only covers Postgres). Recovery: delete the old `idp` machine in the Tailscale console (otherwise the new one becomes `idp-1` and the issuer URL changes) and let the pod register again. The OIDC clients are loaded from the SOPS Secret `tsidp-clients` on every start, so there is nothing to register again. Until that Secret exists (next PR), clients created in the admin UI live in the PVC and are lost with it.
 
-### 5. Turn on the sign-in (Grafana, ArgoCD, Nextcloud, Immich and the Obsidian vaults)
+### 5. Turn on the Grafana, ArgoCD, Nextcloud and Immich sign-in
 
 1. `make apply` once, so the root Application learns the tailnet name (`tailnetDomain`).
-2. On the Pi: `git pull`, then `scripts/sso-clients.sh <your-tailnet>.ts.net --owner borbsidian=<e-mail> --owner natsidian=<e-mail>` (the e-mail the owner of each vault signs in to Tailscale with; it is kept in SOPS, and the option is only needed the first time or to change the owner). **Do it on the pull request's branch, before merging it**: until the Secrets `obsidian-sso` are filled in, the tailnet address of the vaults is closed (the proxy does not start; the home network address keeps working). It generates the client ids and secrets, writes them to `grafana-sso.sops.yaml`, `argocd-sso.sops.yaml`, `nextcloud-sso.sops.yaml`, `immich-sso.sops.yaml` and the tsidp clients file, and never prints them. It also removes the old e-mail rule for Grafana administrators (the group decides now). Commit the files it lists and merge.
+2. On the Pi: `git pull`, then `scripts/sso-clients.sh <your-tailnet>.ts.net`. It generates the client ids and secrets, writes them to `grafana-sso.sops.yaml`, `argocd-sso.sops.yaml`, `nextcloud-sso.sops.yaml`, `immich-sso.sops.yaml` and the tsidp clients file, and never prints them. It also removes the old e-mail rule for Grafana administrators (the group decides now). Commit the files it lists and merge.
 3. After ArgoCD syncs, nothing to restart by hand: [Reloader](docs/adr/032-reloader.md) restarts tsidp, Grafana, Nextcloud and Immich when their Secrets change (Nextcloud takes a few minutes; its start hook registers the sign-in). To check: `kubectl -n tsidp get pods -w`, or `kubectl -n reloader logs deploy/reloader-reloader`. ArgoCD reloads its own settings; if the button fails, `kubectl -n argocd rollout restart deploy/argocd-server`.
 4. Open Grafana, ArgoCD, Nextcloud and Immich (by the tailnet address): each login page has a **Sign in with Tailscale** button next to the local form, which stays. Clients created by hand in the tsidp admin UI are replaced by this file on the next start (delete the test client).
-5. `--rotate` generates new credentials; run it and commit: the apps restart again by themselves.
-6. **Obsidian.** Opening `https://borbsidian.<your-tailnet>` goes straight to the Tailscale sign-in, and only the owner's e-mail gets through (anyone else sees *Forbidden*). The vault's own user and password are no longer typed: the proxy sends them. If the password in `auth.sops.yaml` changes, run the script again (without `--rotate`) so the proxy sends the new one. If the provider is down the proxy cannot start after a restart: use the home network address (basic auth), or restart it with `kubectl -n obsidian rollout restart deploy/obsidian-sso` once the provider is back. A new vault owner: `scripts/sso-clients.sh <your-tailnet>.ts.net --owner <vault>=<new e-mail>`.
+5. `--rotate` generates new credentials; run it and commit: the four restart again by themselves.
 
 ### 6. Nextcloud: from the first local users to the people who sign in
 
