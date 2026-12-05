@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: obsidian-sso
+type: Opaque
+stringData:
+    OAUTH2_PROXY_CLIENT_ID: ENC[AES256_GCM,data:nf5G64K2wY6iO2EWYC10LdA74EfgpWuENIAORGQBZKk=,iv:J9TXv/w9hTVw7mvNOmSRwrbDwbJitqSmeATfcPqMA28=,tag:Eqn3odvwwwYHPMxQO7rnbQ==,type:str]
+    OAUTH2_PROXY_CLIENT_SECRET: ENC[AES256_GCM,data:VIDz0QN23Uy7Ds+lriKfk0pcUKy+54cjWOau+6moDbGBP1o8x00D3SZFokk1LRxyO7e2DByoNYVLDwQTtuiO+Q==,iv:W8MePw1YnkFIaStgvYgLCPEeEOXvnPFEqbI+YbeqxEI=,tag:dqR9UEP9EyqcwwJtKVlPDQ==,type:str]
+    OAUTH2_PROXY_COOKIE_SECRET: ENC[AES256_GCM,data:i5JMNJT+3WKm9zH8+6vpDH/4Zf+AYtFaApvG+qv8Odw=,iv:z+p3FXa0ToGWDPqihitULH4XajIWzQsQTNRnuXHNbVU=,tag:C7dWisSnQXIty0WGk/EeMw==,type:str]
+    OAUTH2_PROXY_OIDC_ISSUER_URL: ENC[AES256_GCM,data:tBJukOxkA8UVooO6NAQhWzeDJ7LisfbVZnhLcaA=,iv:g35Ay7/q1BYdys2hqP4OSAEd3bfkeBHB7JFiFijaJk8=,tag:0bHTD4WVdQvl5fhroahrHQ==,type:str]
+    OAUTH2_PROXY_REDIRECT_URL: ENC[AES256_GCM,data:QG6GDqXgbc+9SdiuIcXRwSCZkqFJoEhlG/hlmcon+yhmW0EZP/fgb4ReG9hJLMJODW/iWQ==,iv:TsDKuVTyKtCwpxMuqp9lt8oUyguD+m58FASUujm3Zow=,tag:aNXNBBy8MeylPGmoWWfM6w==,type:str]
+    UPSTREAM_AUTHORIZATION: ENC[AES256_GCM,data:ejzrNHNKbojHXWFioAqKfVZAEOmzhen4cELZdwQmWQEy+taYt+unqQ3N1SQr33SZQeiXTy5p32dc2g==,iv:7TFx5plTrLgDX9dctsd+0RVhSej6P0fL77lkO8nwPRw=,tag:gSJJvAnNFTCOt0tzoBzELw==,type:str]
+    OWNER_EMAILS: ENC[AES256_GCM,data:Q4mp3fTM1QrpmwQRpMIxqAw=,iv:R6wNGSPewl5Pe45bYje+D/6aRH2Tmpv9ffJhwOL5VWQ=,tag:XbgyPp0Id1R9K0HjAMqZsw==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBqTno3dW5Td3ZjNmdUSTRn
+            cm1LSy9nckZzWDdkaGNQS0dDT1lGUDYramhjClVXVGpMTk96SHVEd0prNXIrajhV
+            eWVoaHVoOWk3cU1sRUl5b2NsTDF4WFUKLS0tIHpTZ2tBTHp2MjF0Mi9MMlcyZVBK
+            QzR1VVRWMkRCQU5RR3pJTWJGWXhjd3MK7mR20ULB/lWqr8EKbDvxS6attRejcbKT
+            9h6yeMo7WmEDMqr8jYD37NB+uF8v8K+yvlvoJ2TH5YIStlAjZv6mzg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1r4vwme89tzzh35xnzavk3lh03ytkhrzy59vf75a9fhp8z6nr4ewq4z8z2t
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBZUHZBRVhsWDZzN0VmSyt1
+            ZDBFQXZIaThHZGFXengrbFdiUFAvNmtUa1ZNCjAxZi9aS21RczJRNWcvMlFMY3lP
+            eFNEUGo2d1FPZ1JUeHArNUNma2pBeXMKLS0tIHB6dE4wSHFNem5zUFdQZnRXL3JW
+            QkYzRFdScjdMcFpXNG11bXB0UXNyVE0KACnIgoCWeNnVtVlElSRBk1PHhoTuwFul
+            u9+SrQ2oU/fQDLQr2kUQD00+ZBPJ1Zoat6n7AvkKu6SscePvqNypuA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age129csa3f9ejq6l3dgh5h6nkcyw2d8k06dsugfvwzmzrfzc5y93yustvsrln
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBvaTVPYkQrWStYTFJJWnRq
+            YnpMeGd0NUt2OVYySTFzeVF6QzVoWlBhWTJjClIyZTdSQUhtS1JYYWJOOG5iUVBI
+            YS9WZWlDckNZZ1lWUytSZktVcEhNaEUKLS0tIGVEZGw1RER2Q3gycWQyb3NlN3RS
+            U2VBeVNCZTVWWkxxSWE0SkJuRldIb0kK0jSLcbEsqXg6BySyz2hE6vL30oeND52z
+            Ht7U59kASKYxIFSeajuL5kmO/IYBJ1W3lAU/RemPzRHDYRRCkCTHjw==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1kn09fr57m2vz4jhpw6e8k9qswm0sl702h6kecry5rn0kpjyyuf4sf33yde
+    lastmodified: "2026-12-03T20:09:01Z"
+    mac: ENC[AES256_GCM,data:fldoIi4hlRlC4MAcBsrJDbQG05Katk3NEkTb9hCHAtOy4ZQ2ca9nCacqPMDUXp6hFytM8y3R/XTJEp/Ej2SzH/XQg399egYy4ZNetAENvHYKAF9+IBWQp5OSddFdspDW8+9h62n9Ky15l4dc2sRSTOpPYI8pJbI0Bb1W97RMFIo=,iv:qk96KBa3wDzp4qyBNKZrlk/EUgcp0e6d7PT4HBiswXk=,tag:CW7zcJAh3H66BfbQsGO+Ag==,type:str]
+    unencrypted_regex: ^(apiVersion|metadata|kind|type)$
+    version: 3.13.3
