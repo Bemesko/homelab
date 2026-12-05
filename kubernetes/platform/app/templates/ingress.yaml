@@ -1,0 +1,19 @@
+{{- if .Values.tailscaleEnabled }}
+{{- $name := include "app.name" . }}
+# The app on the tailnet as https://{{ include "app.host" . }}.<tailnet>, with the TLS of Tailscale. Behind the sign-in
+# proxy when it is on; the Service `{{ $name }}` stays as it is for the callers inside the cluster.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: {{ if include "app.ssoEnabled" . }}{{ $name }}-sso{{ else }}{{ $name }}{{ end }}
+      port:
+        name: http
+  tls:
+    - hosts:
+        - {{ include "app.host" . }}
+{{- end }}

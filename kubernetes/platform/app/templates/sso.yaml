@@ -1,0 +1,110 @@
+{{- if include "app.ssoEnabled" . }}
+{{- $name := include "app.name" . }}
+# oauth2-proxy in front of the tailnet Ingress, signing the person in with Tailscale (docs/adr/031). Anyone in the tailnet
+# may sign in: these are household apps, and the tailnet is the household. The Secret `{{ $name }}-sso` (client, cookie
+# secret, alpha file) is written by scripts/app-secrets.sh on the Pi and lives in kubernetes/workloads/apps/{{ $name }}.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-sso
+  labels:
+    app.kubernetes.io/name: {{ $name }}-sso
+  annotations:
+    # Restarts the proxy when the Secret changes (docs/adr/032).
+    secret.reloader.stakater.com/reload: {{ $name }}-sso
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}-sso
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $name }}-sso
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:{{ .Values.oauth2Proxy.tag }}
+          args:
+            # With --alpha-config the provider, the upstream, the bind address, the scope and PKCE come only from that
+            # file (the flags for them do not exist then: the proxy exits with "unknown flag"). The file is in the
+            # Secret, because it carries the client id and the tailnet name, which stay out of Git.
+            - --alpha-config=/secrets/alpha.yaml
+            # Straight to Tailscale, no "Sign in with" page. Anyone in the tailnet may sign in (ADR 031).
+            - --skip-provider-button=true
+            - --email-domain=*
+            # What is reached without the cookie: the manifest and the icons of the PWA, and the readiness route the
+            # probe of the SLO uses (it answers 200 or 503, nothing else; docs/adr/033).
+            - --skip-auth-route=GET=^/manifest\.webmanifest$
+            - --skip-auth-route=GET=^/readyz$
+            - --skip-auth-route=GET=^/(favicon\.ico|pwa-[0-9]+x[0-9]+\.png|maskable-icon-[0-9]+x[0-9]+\.png|apple-touch-icon-[0-9]+x[0-9]+\.png)$
+            # The Tailscale Ingress terminates TLS and sets X-Forwarded-*.
+            - --reverse-proxy=true
+            - --cookie-secure=true
+            - --cookie-name=_sso
+            - --silence-ping-logging=true
+          envFrom:
+            # OAUTH2_PROXY_COOKIE_SECRET / _REDIRECT_URL (the flags that still exist next to the alpha file). A missing
+            # Secret keeps the pod from starting, and so keeps the tailnet address closed instead of open.
+            - secretRef:
+                name: {{ $name }}-sso
+          ports:
+            - name: http
+              containerPort: 4180
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 200m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: owner
+              mountPath: /secrets
+              readOnly: true
+      volumes:
+        - name: owner
+          secret:
+            secretName: {{ $name }}-sso
+            items:
+              - key: ALPHA_CONFIG
+                path: alpha.yaml
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-sso
+  labels:
+    app.kubernetes.io/name: {{ $name }}-sso
+spec:
+  selector:
+    app.kubernetes.io/name: {{ $name }}-sso
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+{{- end }}

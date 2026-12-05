@@ -40,6 +40,17 @@
     },
     {
       "customType": "regex",
+      "description": "Apps of the catalog (docs/adr/033): the release tag and the digest of its image, in the same pull request. The image is ghcr.io/<owner>/<repo>:<tag>, published by the release of the app",
+      "managerFilePatterns": ["/^kubernetes/apps/catalog/[^/]+\\.yaml$/"],
+      "matchStrings": [
+        "repoURL: https://github\\.com/(?<depName>\\S+)\\ntargetRevision: (?<currentValue>v\\d+\\.\\d+\\.\\d+)\\nimageDigest: (?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker",
+      "packageNameTemplate": "ghcr.io/{{{lowercase depName}}}",
+      "depTypeTemplate": "homelab-app"
+    },
+    {
+      "customType": "regex",
       "description": "Images pinned by digest under keys the built-in managers do not read",
       "managerFilePatterns": ["/^kubernetes/.+\\.ya?ml$/", "/^\\.github/workflows/renovate\\.yaml$/"],
       "matchStrings": [
@@ -67,8 +78,8 @@
     },
     {
       "customType": "regex",
-      "description": "Images in Helm values split between tag and digest, marked with a `# renovate: image=<repository>` comment",
-      "managerFilePatterns": ["/^kubernetes/values/.+\\.yaml$/"],
+      "description": "Images in Helm values split between tag and digest, marked with a `# renovate: image=<repository>` comment (the values of the platform chart too, docs/adr/033)",
+      "managerFilePatterns": ["/^kubernetes/values/.+\\.yaml$/", "/^kubernetes/platform/[^/]+/values\\.yaml$/"],
       "matchStrings": [
         "# renovate: image=(?<depName>\\S+)\\n\\s*tag: (?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
         "# renovate: image=(?<depName>\\S+)\\n\\s*tag: (?<currentValue>[^@\\s]+)\\n\\s*(?:digest|sha): (?<currentDigest>sha256:[a-f0-9]{64})"

@@ -1,0 +1,33 @@
+# One app of the platform, rendered by the `app-platform` ApplicationSet (kubernetes/apps/templates/app-sets.yaml) from
+# its file in kubernetes/apps/catalog/ (docs/adr/033). The defaults here only matter for the chart's own tests and renders.
+
+# Name of the app: the file name in the catalog, the namespace and the Service of its repo (`deploy/base`).
+name: ""
+
+# false only in CI (no tailnet): no Ingress and no sign-in proxy.
+tailscaleEnabled: true
+# false only in CI (no RustFS, its data is on the NAS): the Postgres of the app runs without the backup.
+backupEnabled: true
+
+# The catalog file of the app, as it is (docs/adr/033). Keys:
+#   repoURL, targetRevision, imageDigest   where the app comes from (used by the `apps` ApplicationSet)
+#   host                                   name on the tailnet, https://<host>.<tailnet> (default: the app name)
+#   sso                                    Tailscale sign-in in front of the Ingress (default true, docs/adr/031);
+#                                          false needs `ssoReason`
+#   database                               its presence gives the app Postgres by CloudNativePG with the backup, which
+#                                          cannot be turned off. Optional: size (default 1Gi), backupSchedule (six-field
+#                                          cron; default derived from the name, 02:00-04:59 UTC) and restoreFrom (the
+#                                          serverName of a backup in s3://cnpg/<namespace>/ to start the cluster from)
+app: {}
+
+postgres:
+  # renovate: image=ghcr.io/cloudnative-pg/postgresql
+  tag: 18.7-standard-trixie@sha256:1abcfd1cac6d53cda5185706819aab36d66a4ed88e99fc2ae44ab0826aa99f00
+
+oauth2Proxy:
+  # renovate: image=quay.io/oauth2-proxy/oauth2-proxy
+  tag: v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
+
+otel:
+  # The otel-agent of the cluster (docs/adr/008).
+  endpoint: http://otel-agent.observability.svc:4318

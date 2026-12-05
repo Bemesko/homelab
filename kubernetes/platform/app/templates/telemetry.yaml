@@ -1,0 +1,11 @@
+{{- $name := include "app.name" . }}
+# Where the app sends its telemetry (docs/adr/008, docs/adr/033): the otel-agent of the cluster adds the Kubernetes
+# metadata and takes the logs of the pods. The app reads it with `envFrom` (optional ConfigMap).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-otel
+data:
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.otel.endpoint | quote }}
+  OTEL_SERVICE_NAME: {{ $name | quote }}
+  OTEL_RESOURCE_ATTRIBUTES: {{ printf "service.namespace=%s,deployment.environment.name=homelab" .Release.Namespace | quote }}

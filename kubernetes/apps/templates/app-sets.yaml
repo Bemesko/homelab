@@ -1,0 +1,103 @@
+{{- if not .Values.minimal }}
+{{- /*
+Apps from other repos, one file each in kubernetes/apps/catalog/ (docs/adr/033). Two ApplicationSets read the same
+files (the git files generator, at the revision of this chart) and create two Applications per app:
+  <name>           the app's own repo (`deploy/base` at the tag of the file), in the homelab-apps AppProject
+  <name>-platform  what the platform gives it (kubernetes/platform/app: Postgres with backup, Ingress, sign-in,
+                   telemetry settings) and its secrets (kubernetes/workloads/apps/<name>)
+The go templates of ArgoCD are written between backticks, so Helm leaves them alone.
+*/}}
+{{- include "apps.checkCatalog" . }}
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: apps
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: {{ .Values.repoURL }}
+        revision: {{ .Values.targetRevision }}
+        files:
+          - path: kubernetes/apps/catalog/*.yaml
+  template:
+    metadata:
+      name: {{`'{{ trimSuffix ".yaml" .path.filename }}'`}}
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      # Restricted to org/personal repos and namespaced resources (templates/appproject-homelab-apps.yaml).
+      project: homelab-apps
+      source:
+        repoURL: {{`'{{ .repoURL }}'`}}
+        targetRevision: {{`'{{ .targetRevision }}'`}}
+        path: deploy/base
+        kustomize:
+          # The repo of the app only knows the placeholder `app-image`: the image and its digest come from the catalog.
+          images:
+            - {{`'app-image=ghcr.io/{{ lower (trimPrefix "https://github.com/" .repoURL) }}:{{ .targetRevision }}@{{ .imageDigest }}'`}}
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: {{`'{{ trimSuffix ".yaml" .path.filename }}'`}}
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: app-platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  # Taking an app out of the catalog never takes its database with it: the Applications stay out of the cascade
+  # (no resources finalizer below) and the clusters are removed by hand (docs/adr/033).
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  generators:
+    - git:
+        repoURL: {{ .Values.repoURL }}
+        revision: {{ .Values.targetRevision }}
+        files:
+          - path: kubernetes/apps/catalog/*.yaml
+  template:
+    metadata:
+      name: {{`'{{ trimSuffix ".yaml" .path.filename }}-platform'`}}
+    spec:
+      project: default
+      sources:
+        - repoURL: {{ .Values.repoURL }}
+          targetRevision: {{ .Values.targetRevision }}
+          path: kubernetes/platform/app
+          helm:
+            # The catalog file goes in as it is: the schema of the chart is the schema of the file.
+            values: |
+              name: {{`{{ trimSuffix ".yaml" .path.filename }}`}}
+              tailscaleEnabled: {{ .Values.tailscaleOperator.enabled }}
+              # RustFS keeps its data on the NAS: without it (CI) there is no backup to write to.
+              backupEnabled: {{ .Values.nasStorage.enabled }}
+              app: {{`{{ toJson (omit . "path") }}`}}
+        # The secrets of the app (sign-in client, S3 keys of the backup), decrypted by KSOPS.
+        - repoURL: {{ .Values.repoURL }}
+          targetRevision: {{ .Values.targetRevision }}
+          path: {{`'kubernetes/workloads/apps/{{ trimSuffix ".yaml" .path.filename }}'`}}
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: {{`'{{ trimSuffix ".yaml" .path.filename }}'`}}
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+{{- end }}

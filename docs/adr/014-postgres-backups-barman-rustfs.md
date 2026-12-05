@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-21
+- **Amended by:** [033](033-app-platform-contract.md) (the Postgres of an app from another repo and its backup come from the platform, with a base backup time derived from the name between 02:00 and 04:59 UTC)
 - **Updates:** [005](005-immich-nas-nfs.md) (Immich's own database dump is retired) and [009](009-home-assistant.md) (the HA Postgres now has a backup)
 
 ## Context
