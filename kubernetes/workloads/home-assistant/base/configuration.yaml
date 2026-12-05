@@ -10,6 +10,9 @@ homeassistant:
   language: pt-BR
   unit_system: metric
   currency: BRL
+  # One file per integration, for the ones that cannot be in Git (the OIDC sign-in comes from a Secret, docs/adr/031).
+  # The directory is created by the init container; it is empty without the tailscale overlay.
+  packages: !include_dir_named packages
 
 automation: !include automations.yaml
 script: !include scripts.yaml

@@ -1,0 +1,28 @@
+# The sign-in with Tailscale (docs/adr/031): the Secret `home-assistant-sso` holds the package file `auth_oidc.yaml`
+# (client id, client secret and the tailnet name, which stay out of Git). It is mounted under /config/packages, which
+# configuration.yaml includes. The Secret is optional: without it (or before scripts/sso-clients.sh has run) the
+# directory is empty and Home Assistant starts with the local login only. The local login is never turned off.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: home-assistant
+  annotations:
+    # Reloader (docs/adr/032) restarts it when scripts/sso-clients.sh changes the Secret: HA reads its config at start.
+    secret.reloader.stakater.com/reload: home-assistant-sso
+spec:
+  template:
+    spec:
+      containers:
+        - name: home-assistant
+          volumeMounts:
+            - name: sso
+              mountPath: /config/packages/sso
+              readOnly: true
+      volumes:
+        - name: sso
+          secret:
+            secretName: home-assistant-sso
+            optional: true
+            items:
+              - key: auth_oidc.yaml
+                path: auth_oidc.yaml

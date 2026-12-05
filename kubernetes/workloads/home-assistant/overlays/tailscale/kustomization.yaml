@@ -6,5 +6,8 @@ namespace: home-assistant
 resources:
   - ../../base
   - ingress.yaml
+generators:
+  - secret-generator.yaml
 patches:
   - path: host-access.yaml
+  - path: sso.yaml

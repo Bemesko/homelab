@@ -14,3 +14,10 @@ configMapGenerator:
   - name: home-assistant-config
     files:
       - configuration.yaml
+  # The pin (auth-oidc.env: version and sha256) and the script of the init container that installs the OIDC sign-in
+  # component (docs/adr/031). The name changes with the content, so a new version restarts the pod.
+  - name: home-assistant-auth-oidc
+    envs:
+      - auth-oidc.env
+    files:
+      - install-auth-oidc.py
