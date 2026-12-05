@@ -21,6 +21,14 @@ otel_host_agent_journald_priority: info
 #   otel_host_agent_http_probes: [{name: immich, url: "https://...", status_class: 2xx}]
 #   otel_host_agent_tcp_probes: [{name: nas-nfs, endpoint: "host:2049"}]
 otel_host_agent_http_probes: []
+# Probes of the apps of the catalog (kubernetes/apps/catalog, docs/adr/033), added to the ones above: for each app
+# `<app>` on https://<host>.<tailnet>/readyz and, with sign-in on (the default), `<app>-sso` on /oauth2/auth (4xx
+# without a session: it proves the Ingress and the proxy). The tailnet is the one of this host, so nothing about it
+# goes in the inventory. The specs of the SLOs are generated from the same catalog (scripts/generate-slos.sh).
+otel_host_agent_catalog_probes: false
+otel_host_agent_catalog_dir: "{{ playbook_dir }}/../kubernetes/apps/catalog"
+# Set by tasks/catalog_probes.yaml; leave empty.
+otel_host_agent_derived_probes: []
 otel_host_agent_tcp_probes: []
 otel_host_agent_probe_interval: 30s
 otel_host_agent_probe_timeout: 10s

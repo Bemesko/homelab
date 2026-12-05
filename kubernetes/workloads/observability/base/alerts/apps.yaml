@@ -122,8 +122,9 @@ groups:
               conditions:
                 - evaluator: {type: gt, params: [5]}
 
-      # SSO provider (docs/adr/031). Info only: the apps keep their local admin accounts, so nobody is locked out,
-      # and no SLO sees the problem until the login journeys exist.
+      # SSO provider (docs/adr/031). Info only: the apps keep their local admin accounts, so nobody is locked out.
+      # The `sso` SLO (slos/specs/sso.yaml, on the same probe) is the one that sends email on a long outage; this is the
+      # cause that shows in the UI while it burns.
       - uid: sso-idp-down
         title: SSO provider (tsidp) not answering
         condition: B

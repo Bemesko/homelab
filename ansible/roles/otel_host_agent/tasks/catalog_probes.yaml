@@ -1,0 +1,47 @@
+# Probes of the apps of the catalog (docs/adr/033). The tailnet is the one this host reports (read-only), so the
+# inventory carries nothing about it; the https URLs need the full MagicDNS name (the certificate is issued for it).
+- name: Read the Tailscale state of this host (read-only)
+  ansible.builtin.command: tailscale status --json
+  register: otel_host_agent_tailscale_status
+  changed_when: false
+  check_mode: false
+
+- name: Work out the tailnet domain
+  ansible.builtin.set_fact:
+    otel_host_agent_tailnet_domain: >-
+      {{ (otel_host_agent_tailscale_status.stdout | from_json).Self.DNSName
+         | regex_replace('\.$', '') | regex_replace('^[^.]+\.', '') }}
+
+- name: Check the tailnet domain
+  ansible.builtin.assert:
+    that:
+      - otel_host_agent_tailnet_domain is match('^[a-z0-9][a-z0-9.-]*[a-z0-9]$')
+    fail_msg: "This host reports no MagicDNS name, so the probes of the catalog cannot be built."
+    quiet: true
+
+- name: Add the probes of each app of the catalog
+  vars:
+    otel_host_agent_app: "{{ item | basename | regex_replace('\\.yaml$', '') }}"
+    otel_host_agent_app_entry: "{{ lookup('ansible.builtin.file', item) | from_yaml }}"
+    otel_host_agent_app_url: >-
+      https://{{ otel_host_agent_app_entry.host | default(otel_host_agent_app) }}.{{ otel_host_agent_tailnet_domain }}
+    otel_host_agent_app_sso: "{{ otel_host_agent_app_entry.sso | default(true) | bool }}"
+  ansible.builtin.set_fact:
+    otel_host_agent_derived_probes: >-
+      {{ otel_host_agent_derived_probes
+         + [{'name': otel_host_agent_app, 'url': otel_host_agent_app_url ~ '/readyz'}]
+         + ([{'name': otel_host_agent_app ~ '-sso', 'url': otel_host_agent_app_url ~ '/oauth2/auth', 'status_class': '4xx'}]
+            if otel_host_agent_app_sso else []) }}
+  loop: "{{ query('ansible.builtin.fileglob', otel_host_agent_catalog_dir ~ '/*.yaml') | sort }}"
+  loop_control:
+    label: "{{ item | basename }}"
+
+- name: Check that no probe name is used twice
+  ansible.builtin.assert:
+    that:
+      - (otel_host_agent_http_probes + otel_host_agent_derived_probes) | map(attribute='name') | unique | length
+        == (otel_host_agent_http_probes + otel_host_agent_derived_probes) | length
+    fail_msg: >-
+      A probe of the inventory has the name of an app of the catalog: the app is probed from the catalog now, so drop
+      the entry from otel_host_agent_http_probes (the SLO would count both).
+    quiet: true

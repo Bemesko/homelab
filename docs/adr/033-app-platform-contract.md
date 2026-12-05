@@ -1,6 +1,6 @@
 # 033 — The platform contract for apps from other repos
 
-- **Status:** accepted. The platform side is built (the chart `kubernetes/platform/app`, the ApplicationSets and the catalog); the secrets script, the derived probes and SLOs, the shared pipelines, the new template and the move of the two existing apps follow (roadmap below)
+- **Status:** accepted. The platform side is built (the chart `kubernetes/platform/app`, the ApplicationSets and the catalog, the secrets script, the probes and the SLOs derived from it); the docs and the e2e of the smoke app, the shared pipelines, the new template and the move of the two existing apps follow (roadmap below)
 - **Date:** 2026-12-05
 - **Amends:** [007](007-external-apps.md) (what an app repo holds, and where its version and image digest live), [014](014-postgres-backups-barman-rustfs.md) (the backup comes from the platform, not from the app's overlay) and [031](031-sso-tsidp.md) (the sign-in proxy of an app comes from the platform)
 
@@ -36,7 +36,7 @@ Almost every app that will come is a Nuxt PWA with Postgres, so the cluster can 
 
 The base backup time comes from the name of the app: a slot of 5 minutes between 02:00 and 04:59 UTC (`adler32sum` of the name), so nobody picks one and two apps rarely share it; `database.backupSchedule` overrides it. This replaces the fixed schedule of [ADR 014](014-postgres-backups-barman-rustfs.md) for new apps. The window stays well before the NAS replica (06:00 UTC); Immich (02:00) and Home Assistant (02:20) keep their times and may share a slot with an app by chance, which only means two backups at once.
 
-**The sign-in proxy lets `/readyz` through** (`--skip-auth-route`), so the probe of the SLO always asks the same route, whatever the order of a rollout, and the SLO sees the database again (behind the proxy, `/api/...` redirected and the check was lost, [ADR 031](031-sso-tsidp.md)). Besides it, each app with the proxy is probed on `/oauth2/auth` (401 without a session), which proves the proxy and the sign-in path. Both feed the SLO of the app (roadmap).
+**The sign-in proxy lets `/readyz` through** (`--skip-auth-route`), so the probe of the SLO always asks the same route, whatever the order of a rollout, and the SLO sees the database again (behind the proxy, `/api/...` redirected and the check was lost, [ADR 031](031-sso-tsidp.md)). Besides it, each app with the proxy is probed on `/oauth2/auth` (401 without a session), which proves the proxy and the sign-in path. Both feed the SLO of the app: the probes come from the catalog (`otel_host_agent_catalog_probes` on the control node, with the tailnet domain the Pi reports, so `local.yaml` gets nothing) and `scripts/generate-slos.sh` writes an availability SLO per catalog app (journey, 99%, `probe=~"<app>|<app>-sso"`, the worst of the two counts) next to the specs by hand. A catalog app with a spec of its own is an error: the move of an old app (phase 4) deletes its spec. The sign-in provider has an SLO of its own on the existing `idp` probe (`specs/sso.yaml`).
 
 ### One file per app, one schema
 
@@ -76,7 +76,7 @@ Decisions inside it:
 
 | Phase | What | State |
 |---|---|---|
-| 1 (3 PRs) | This ADR, the chart, the ApplicationSets, the catalog, Renovate and `ci-changes.sh` · the secrets script (`scripts/app-secrets.sh`), probes and SLOs derived from the catalog · docs and the e2e of the smoke app through the catalog | the first is done |
+| 1 (3 PRs) | This ADR, the chart, the ApplicationSets, the catalog, Renovate and `ci-changes.sh` · the secrets script (`scripts/app-secrets.sh`), probes and SLOs derived from the catalog · docs and the e2e of the smoke app through the catalog | the first two are done |
 | 2 | Shared pipelines `v1` (#40): CI, contract check and release by tag (`lib-app-ci`, `lib-app-release`), the pull request that onboards an app on its first release, `v*` tags ruleset | |
 | 3 | The template rewritten (Nuxt, Postgres, `deploy/base` only, English, local development with Docker Compose) | |
 | 4 | Move `grocery-ops` and `bernats-finances` to the catalog (below), then close the AppProject to Ingress and CNPG kinds and remove `ssoApps` | |

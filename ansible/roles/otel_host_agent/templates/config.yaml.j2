@@ -1,6 +1,8 @@
 # {{ ansible_managed }}
 # journald logs and host metrics -> cluster OTLP gateway (over the tailnet).
-{% set probing = (otel_host_agent_http_probes + otel_host_agent_tcp_probes) | length > 0 %}
+{# The probes of the inventory plus the ones derived from the catalog of apps (docs/adr/033; tasks/catalog_probes.yaml). #}
+{% set http_probes = otel_host_agent_http_probes + otel_host_agent_derived_probes %}
+{% set probing = (http_probes + otel_host_agent_tcp_probes) | length > 0 %}
 receivers:
   journald:
     priority: {{ otel_host_agent_journald_priority }}
@@ -33,11 +35,11 @@ receivers:
       grpc:
         endpoint: {{ otel_host_agent_otlp_receiver_endpoint }}
 {% endif %}
-{% if otel_host_agent_http_probes | length > 0 %}
+{% if http_probes | length > 0 %}
   http_check:
     collection_interval: {{ otel_host_agent_probe_interval }}
     targets:
-{% for probe in otel_host_agent_http_probes %}
+{% for probe in http_probes %}
       - endpoint: {{ probe.url | to_json }}
         method: GET
         timeout: {{ otel_host_agent_probe_timeout }}
@@ -86,7 +88,7 @@ processors:
   transform/probes:
     error_mode: propagate
     metric_statements:
-{% for probe in otel_host_agent_http_probes %}
+{% for probe in http_probes %}
       - context: datapoint
         conditions:
           - >-
@@ -155,7 +157,7 @@ service:
 {% if probing %}
     metrics/probes:
       receivers:
-{% if otel_host_agent_http_probes | length > 0 %}
+{% if http_probes | length > 0 %}
         - http_check
 {% endif %}
 {% if otel_host_agent_tcp_probes | length > 0 %}

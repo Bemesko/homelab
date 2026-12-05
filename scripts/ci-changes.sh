@@ -34,6 +34,8 @@ profile_for() {
     scripts/vendor-dashboards.sh | scripts/ksops-stub.py | .pre-commit-config.yaml | Makefile) echo none ;;
     scripts/check-chart-images.py | scripts/update-checksums.sh) echo none ;;
     scripts/generate-slos.sh | scripts/test-slos.sh) echo none ;;
+    # Run by hand on the control node (secrets), never by the bootstrap.
+    scripts/app-secrets.sh | scripts/sso-clients.sh | scripts/lib/*) echo none ;;
     # Everything else (ansible/, kubernetes/apps/, kubernetes/bootstrap/, tests/, the e2e scripts, the
     # CI definition, unknown paths) runs the bootstrap.
     *) echo lite ;;

@@ -12,3 +12,5 @@ otel_host_agent_journald_matches:
   - SYSLOG_IDENTIFIER: homelab-wol
 # The Pi has 1 GB of RAM, shared with log2ram.
 otel_host_agent_memory_limit_mib: 100
+# The probes of the apps of the catalog (docs/adr/033) come from kubernetes/apps/catalog, on top of the inventory's.
+otel_host_agent_catalog_probes: true

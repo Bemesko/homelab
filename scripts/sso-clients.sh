@@ -25,8 +25,9 @@ readonly HOME_ASSISTANT_FILE="${REPO_ROOT}/kubernetes/workloads/home-assistant/o
 readonly NATSIDIAN_DIR="${REPO_ROOT}/kubernetes/workloads/natsidian/overlays/tailscale"
 readonly CLIENTS_FILE="${REPO_ROOT}/kubernetes/workloads/tsidp/base/clients.sops.yaml"
 readonly GRAFANA_FILE="${REPO_ROOT}/kubernetes/workloads/observability/overlays/tailscale/grafana-sso.sops.yaml"
-# The clients file is read by tsidp as it is: the zero time stands for "not recorded", and it keeps re-runs identical.
-readonly CREATED_AT="0001-01-01T00:00:00Z"
+
+# shellcheck source=lib/sso.sh
+source "${REPO_ROOT}/scripts/lib/sso.sh"
 
 usage() {
   echo "Usage: $0 <tailnet-domain> [--rotate] [--owner <vault>=<e-mail>]..." >&2
@@ -60,43 +61,6 @@ if ! [[ "${tailnet_domain}" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then
   echo "ERROR: '${tailnet_domain}' is not a host name (lower case letters, digits, dots and dashes)" >&2
   exit 1
 fi
-
-# JSON string for `sops set`.
-json_string() {
-  jq -Rn --arg v "$1" '$v'
-}
-
-sops_get() { # <file> <key>
-  sops decrypt --extract "[\"stringData\"][\"$2\"]" "$1"
-}
-
-sops_put() { # <file> <key> <value>
-  sops set "$1" "[\"stringData\"][\"$2\"]" "$(json_string "$3")"
-}
-
-# Keeps the credentials of a client that already has them, unless --rotate.
-ensure_credentials() { # <file> <id-key> <secret-key>; prints "<id> <secret>"
-  local file="$1" id_key="$2" secret_key="$3" id secret
-  id="$(sops_get "${file}" "${id_key}")"
-  if [[ "${rotate}" == true || "${id}" == "unset" ]]; then
-    id="$(openssl rand -hex 16)"
-    secret="$(openssl rand -hex 32)"
-    sops_put "${file}" "${id_key}" "${id}"
-    sops_put "${file}" "${secret_key}" "${secret}"
-  else
-    secret="$(sops_get "${file}" "${secret_key}")"
-  fi
-  echo "${id} ${secret}"
-}
-
-# One entry of the tsidp clients file (the format of oidc-funnel-clients.json).
-client_entry() { # <id> <secret> <name> <redirect-uri>...; the first redirect URI is the main one
-  local id="$1" secret="$2" name="$3"
-  shift 3
-  jq -cn --arg id "${id}" --arg secret "${secret}" --arg name "${name}" --arg created "${CREATED_AT}" \
-    '{($id): {client_id: $id, client_secret: $secret, client_name: $name, redirect_uris: $ARGS.positional, redirect_uri: $ARGS.positional[0], created_at: $created}}' \
-    --args "$@"
-}
 
 # --- Grafana ----------------------------------------------------------------------------------------------------
 read -r grafana_id grafana_secret < <(
@@ -159,24 +123,6 @@ sops_put "${HOME_ASSISTANT_FILE}" auth_oidc.yaml "${ha_package}"
 # One oauth2-proxy per vault in front of the tailnet Ingress; the home network path keeps the basic auth (ADR 027).
 # The image still asks for that basic auth, so the proxy sends it for the person who signed in: the header is built
 # here from obsidian-auth, so it follows the password if that changes (re-run without --rotate).
-# The `providers` block of an alpha file: the tsidp client of one proxy.
-alpha_providers() { # <client-id> <client-secret>
-  cat <<YAML
-providers:
-  - id: tsidp
-    provider: oidc
-    clientID: "$1"
-    clientSecret: "$2"
-    scope: openid email profile
-    code_challenge_method: S256
-    oidcConfig:
-      issuerURL: https://idp.${tailnet_domain}
-      emailClaim: email
-      audienceClaims: [aud]
-      userIDClaim: email
-YAML
-}
-
 # oauth2-proxy alpha configuration of one vault (docs/adr/031).
 alpha_config() { # <client-id> <client-secret>
   cat <<YAML
@@ -226,39 +172,18 @@ setup_vault() { # <vault> <overlay-directory> <host>
 setup_vault borbsidian "${OBSIDIAN_DIR}"
 setup_vault natsidian "${NATSIDIAN_DIR}"
 
-# oauth2-proxy alpha configuration of the sign-in in front of an app from another repo (docs/adr/031).
-alpha_config_app() { # <client-id> <client-secret> <upstream-uri>
-  cat <<YAML
-server:
-  bindAddress: 0.0.0.0:4180
-upstreamConfig:
-  upstreams:
-    - id: app
-      path: /
-      uri: $3
-$(alpha_providers "$1" "$2")
-YAML
-}
-
-# The Tailscale sign-in in front of the apps listed in `ssoApps` (kubernetes/apps/values.yaml): one client and one
-# Secret each, in kubernetes/workloads/<app>-sso. Anyone in the tailnet may sign in. The app's own Service is not
-# touched: its repo points the tailnet Ingress at the Service <app>-sso.
-app_sso_clients=()
-setup_app_sso() { # <app> <ingress-host> <upstream-uri>
-  local app="$1" host="$2" upstream="$3" file id secret cookie
-  file="${REPO_ROOT}/kubernetes/workloads/${app}-sso/sso.sops.yaml"
-  read -r id secret < <(ensure_credentials "${file}" OAUTH2_PROXY_CLIENT_ID OAUTH2_PROXY_CLIENT_SECRET)
-  cookie="$(sops_get "${file}" OAUTH2_PROXY_COOKIE_SECRET)"
-  if [[ "${rotate}" == true || "${cookie}" == "unset" ]]; then
-    sops_put "${file}" OAUTH2_PROXY_COOKIE_SECRET "$(openssl rand -hex 16)"
-  fi
-  sops_put "${file}" ALPHA_CONFIG "$(alpha_config_app "${id}" "${secret}" "${upstream}")"
-  sops_put "${file}" OAUTH2_PROXY_REDIRECT_URL "https://${host}.${tailnet_domain}/oauth2/callback"
-  app_sso_files+=("${file#"${REPO_ROOT}"/}")
-  app_sso_clients+=("$(client_entry "${id}" "${secret}" "${app}" "https://${host}.${tailnet_domain}/oauth2/callback")")
-}
-app_sso_files=()
-setup_app_sso grocery-ops grocery-ops http://grocery-ops:80
+# --- Apps from other repos (docs/adr/031, docs/adr/033) ---------------------------------------------------------------
+# The Tailscale sign-in in front of an app: one client and one Secret each. Anyone in the tailnet may sign in. The app's
+# own Service is not touched: the platform points the tailnet Ingress at the Service <app>-sso.
+# Legacy (the apps listed in `ssoApps` of kubernetes/apps/values.yaml): the Secret lives in kubernetes/workloads/<app>-sso.
+setup_app_sso grocery-ops grocery-ops http://grocery-ops:80 "${REPO_ROOT}/kubernetes/workloads/grocery-ops-sso/sso.sops.yaml"
+# The apps of the catalog with sign-in on (the default): scripts/app-secrets.sh makes the file of a new one; here a
+# re-run (--rotate, or a new tailnet domain) refreshes them all.
+while IFS= read -r catalog_app; do
+  catalog_has_sso "${catalog_app}" || continue
+  setup_app_sso "${catalog_app}" "$(catalog_value "${catalog_app}" host "${catalog_app}")" "http://${catalog_app}:80" \
+    "$(catalog_secrets_dir "${catalog_app}")/sso.sops.yaml"
+done < <(catalog_apps)
 
 # --- tsidp ------------------------------------------------------------------------------------------------------
 # The second redirect URI of ArgoCD is the one `argocd login --sso` uses (not tried yet).

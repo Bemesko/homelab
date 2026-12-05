@@ -114,7 +114,7 @@ repos:
         language: system
         entry: scripts/generate-slos.sh --check
         pass_filenames: false
-        files: ^(kubernetes/workloads/observability/base/slos/|scripts/generate-slos\.sh|scripts/setup-control-node\.sh)
+        files: ^(kubernetes/(workloads/observability/base/slos|apps/catalog)/|scripts/(generate-slos|lib/catalog|setup-control-node)\.sh)
 
       - id: slo-rules-test
         name: SLO recording rules (promtool check + unit tests)
