@@ -159,6 +159,24 @@ sops_put "${HOME_ASSISTANT_FILE}" auth_oidc.yaml "${ha_package}"
 # One oauth2-proxy per vault in front of the tailnet Ingress; the home network path keeps the basic auth (ADR 027).
 # The image still asks for that basic auth, so the proxy sends it for the person who signed in: the header is built
 # here from obsidian-auth, so it follows the password if that changes (re-run without --rotate).
+# The `providers` block of an alpha file: the tsidp client of one proxy.
+alpha_providers() { # <client-id> <client-secret>
+  cat <<YAML
+providers:
+  - id: tsidp
+    provider: oidc
+    clientID: "$1"
+    clientSecret: "$2"
+    scope: openid email profile
+    code_challenge_method: S256
+    oidcConfig:
+      issuerURL: https://idp.${tailnet_domain}
+      emailClaim: email
+      audienceClaims: [aud]
+      userIDClaim: email
+YAML
+}
+
 # oauth2-proxy alpha configuration of one vault (docs/adr/031).
 alpha_config() { # <client-id> <client-secret>
   cat <<YAML
@@ -176,18 +194,7 @@ injectRequestHeaders:
     values:
       - secretSource:
           fromEnv: UPSTREAM_AUTHORIZATION
-providers:
-  - id: tsidp
-    provider: oidc
-    clientID: "$1"
-    clientSecret: "$2"
-    scope: openid email profile
-    code_challenge_method: S256
-    oidcConfig:
-      issuerURL: https://idp.${tailnet_domain}
-      emailClaim: email
-      audienceClaims: [aud]
-      userIDClaim: email
+$(alpha_providers "$1" "$2")
 YAML
 }
 
@@ -219,6 +226,40 @@ setup_vault() { # <vault> <overlay-directory> <host>
 setup_vault borbsidian "${OBSIDIAN_DIR}"
 setup_vault natsidian "${NATSIDIAN_DIR}"
 
+# oauth2-proxy alpha configuration of the sign-in in front of an app from another repo (docs/adr/031).
+alpha_config_app() { # <client-id> <client-secret> <upstream-uri>
+  cat <<YAML
+server:
+  bindAddress: 0.0.0.0:4180
+upstreamConfig:
+  upstreams:
+    - id: app
+      path: /
+      uri: $3
+$(alpha_providers "$1" "$2")
+YAML
+}
+
+# The Tailscale sign-in in front of the apps listed in `ssoApps` (kubernetes/apps/values.yaml): one client and one
+# Secret each, in kubernetes/workloads/<app>-sso. Anyone in the tailnet may sign in. The app's own Service is not
+# touched: its repo points the tailnet Ingress at the Service <app>-sso.
+app_sso_clients=()
+setup_app_sso() { # <app> <ingress-host> <upstream-uri>
+  local app="$1" host="$2" upstream="$3" file id secret cookie
+  file="${REPO_ROOT}/kubernetes/workloads/${app}-sso/sso.sops.yaml"
+  read -r id secret < <(ensure_credentials "${file}" OAUTH2_PROXY_CLIENT_ID OAUTH2_PROXY_CLIENT_SECRET)
+  cookie="$(sops_get "${file}" OAUTH2_PROXY_COOKIE_SECRET)"
+  if [[ "${rotate}" == true || "${cookie}" == "unset" ]]; then
+    sops_put "${file}" OAUTH2_PROXY_COOKIE_SECRET "$(openssl rand -hex 16)"
+  fi
+  sops_put "${file}" ALPHA_CONFIG "$(alpha_config_app "${id}" "${secret}" "${upstream}")"
+  sops_put "${file}" OAUTH2_PROXY_REDIRECT_URL "https://${host}.${tailnet_domain}/oauth2/callback"
+  app_sso_files+=("${file#"${REPO_ROOT}"/}")
+  app_sso_clients+=("$(client_entry "${id}" "${secret}" "${app}" "https://${host}.${tailnet_domain}/oauth2/callback")")
+}
+app_sso_files=()
+setup_app_sso grocery-ops grocery-ops http://grocery-ops:80
+
 # --- tsidp ------------------------------------------------------------------------------------------------------
 # The second redirect URI of ArgoCD is the one `argocd login --sso` uses (not tried yet).
 clients="$(
@@ -232,12 +273,12 @@ clients="$(
       "https://fotos.${tailnet_domain}/user-settings" "app.immich:///oauth-callback"
     # The same callback serves the browser and the device-code sign-in of the phone app.
     client_entry "${ha_id}" "${ha_secret}" "Home Assistant" "https://casa.${tailnet_domain}/auth/oidc/callback"
-    printf '%s\n' "${obsidian_client_entries[@]}"
+    printf '%s\n' "${obsidian_client_entries[@]}" "${app_sso_clients[@]}"
   } | jq -sc 'add'
 )"
 sops_put "${CLIENTS_FILE}" oidc-funnel-clients.json "${clients}"
 
-echo "OK: Grafana sign-in turned on, ArgoCD, Nextcloud, Immich, Home Assistant and Obsidian clients set, tsidp clients written. Review with 'sops <file>' and commit:"
+echo "OK: Grafana sign-in turned on, ArgoCD, Nextcloud, Immich, Home Assistant, Obsidian and app sign-in clients set, tsidp clients written. Review with 'sops <file>' and commit:"
 echo "  ${GRAFANA_FILE#"${REPO_ROOT}"/}"
 echo "  ${ARGOCD_FILE#"${REPO_ROOT}"/}"
 echo "  ${NEXTCLOUD_FILE#"${REPO_ROOT}"/}"
@@ -247,9 +288,12 @@ echo "  ${HOME_ASSISTANT_FILE#"${REPO_ROOT}"/}"
 for dir in "${OBSIDIAN_DIR}" "${NATSIDIAN_DIR}"; do
   echo "  ${dir#"${REPO_ROOT}"/}/obsidian-sso.sops.yaml"
 done
+for file in "${app_sso_files[@]}"; do
+  echo "  ${file}"
+done
 echo "  ${CLIENTS_FILE#"${REPO_ROOT}"/}"
 for vault in "${obsidian_missing_owner[@]}"; do
   echo "WARNING: ${vault} has no owner yet, so nobody can open it through the tailnet: run again with --owner ${vault}=<e-mail>" >&2
 done
-echo "After ArgoCD syncs, tsidp, Grafana and Nextcloud restart by themselves (Reloader, docs/adr/032; Nextcloud takes a few minutes), and so do Immich, Home Assistant and the Obsidian proxies."
+echo "After ArgoCD syncs, tsidp, Grafana and Nextcloud restart by themselves (Reloader, docs/adr/032; Nextcloud takes a few minutes), and so do Immich, Home Assistant, the Obsidian proxies and the app proxies."
 echo "If one does not: kubectl -n <namespace> rollout restart deploy/<name>"

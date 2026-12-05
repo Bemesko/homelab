@@ -1,0 +1,25 @@
+# The Tailscale sign-in in front of the tailnet Ingress of grocery-ops (docs/adr/031), as an Application of its own
+# (templates/app-sso.yaml) because the app comes from another repo. The app's repo points its Ingress at the Service
+# `grocery-ops-sso`; the Service `grocery-ops` stays as it is for the callers inside the cluster.
+# Secret `sso` (client, cookie secret, alpha file), written by scripts/sso-clients.sh: it becomes `grocery-ops-sso`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: grocery-ops
+namePrefix: grocery-ops-
+labels:
+  - pairs:
+      app.kubernetes.io/name: grocery-ops-sso
+    includeSelectors: true
+resources:
+  - ../app-sso
+generators:
+  - secret-generator.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: sso
+    patch: |
+      - op: add
+        path: /metadata/annotations
+        value:
+          secret.reloader.stakater.com/reload: grocery-ops-sso

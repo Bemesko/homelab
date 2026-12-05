@@ -46,6 +46,11 @@ apps:
     repoURL: https://github.com/bernats-homelab/bernats-finances-v4
     targetRevision: v0.8.2
 
+# Apps above whose tailnet Ingress sits behind the Tailscale sign-in (docs/adr/031): each name needs an entry in `apps`
+# and a directory `kubernetes/workloads/<name>-sso`; the app's repo points its Ingress at the Service `<name>-sso`.
+ssoApps:
+  - grocery-ops
+
 # The template itself as an external app, enabled only in CI (Ansible external_apps_smoke_enabled):
 # the e2e proves the external repo -> AppProject -> Application path. Use a published tag.
 smokeApp:

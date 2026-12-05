@@ -1,0 +1,35 @@
+{{- if and (not .Values.minimal) .Values.tailscaleOperator.enabled }}
+{{- /*
+The Tailscale sign-in in front of the tailnet Ingress of the apps from other repos listed in `ssoApps` (docs/adr/031):
+an oauth2-proxy in the app's namespace (workloads/<app>-sso). Only with the tailnet, like tsidp. It is an Application
+of its own, after the app (wave 2), because the app's Application creates and owns the namespace.
+*/}}
+{{- range $name := .Values.ssoApps }}
+{{- $app := get $.Values.apps $name }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $name }}-sso
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: {{ $.Values.repoURL }}
+    targetRevision: {{ $.Values.targetRevision }}
+    path: kubernetes/workloads/{{ $name }}-sso
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $app.namespace | default $name }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}
+{{- end }}

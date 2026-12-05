@@ -57,6 +57,7 @@
       "propertyNames": {
         "allOf": [
           { "$ref": "#/definitions/dnsLabel" },
+          { "not": { "pattern": "-sso$" } },
           {
             "not": {
               "enum": ["root", "argocd", "tailscale-operator", "hello-world", "cloudnative-pg", "immich-database", "immich", "obsidian", "natsidian", "lan-proxy", "home-assistant-database", "home-assistant", "nextcloud-database", "nextcloud", "backup", "k8s-app-smoke", "prometheus", "loki", "tempo", "grafana", "otel-agent", "otel-gateway", "observability", "opencost", "cert-manager", "barman-cloud-plugin", "rustfs"]
@@ -65,6 +66,11 @@
         ]
       },
       "additionalProperties": { "$ref": "#/definitions/app" }
+    },
+    "ssoApps": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/definitions/dnsLabel" }
     },
     "tailnetDomain": { "type": "string", "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$" },
     "smokeApp": {
