@@ -16,7 +16,7 @@ Issue [Bemesko/homelab#106](https://github.com/Bemesko/homelab/issues/106) asks 
 
   | Data | Where | Why |
   |---|---|---|
-  | The users' own files (`data/`) | NAS, new `rw` export `nextcloud` (PV `nextcloud-data`), in its `data` folder | Nextcloud owns this tree and indexes it; it should not be edited through SMB |
+  | The users' own files (`data/`) | NAS, new `rw` export `nextcloud` (PV `nextcloud-data`), a shared folder at the SSD root next to `data-with-backup`, in its `data` folder | Nextcloud owns this tree and indexes it; it should not be edited through SMB, nor sit inside the share people browse |
   | The SSD root | NAS, the existing `photos` export, **read-only** (PV `nextcloud-ssd`), mounted as an External Storage | Browse and download what already lives on the NAS, with no copy and no change to its layout |
   | Code, `config.php`, installed apps (`/var/www/html`) | laptop disk (`local-path`, the chart's PVC) | PHP on NFS is slow; the image and the database rebuild it |
   | Postgres | laptop disk (`local-path`), backups to RustFS | a database on NFS corrupts easily |
@@ -42,8 +42,19 @@ Issue [Bemesko/homelab#106](https://github.com/Bemesko/homelab/issues/106) asks 
 - **The first start needs the internet** to install the apps from the Nextcloud app store. Later starts do not, because the apps live in the `nextcloud-html` volume; a failing hook keeps the pod from becoming Ready.
 - **A `make reset`** loses `/var/www/html` and the database. The image recreates the code, the database comes back through the Barman backup, and the files stay on the NAS. People come back as they sign in again; the files stay on the NAS.
 - **Uid 33.** The `nextcloud` export must be writable by uid/gid 33 (`www-data`), and the SSD root must be readable by it. The chart mounts the data PVC with `subPath: data`, so the files live in `<export>/data` and the kubelet creates that folder.
+- **Off-site backup readability (not validated yet).** The restic job reads the SSD root through the `photos` export, squashed to 1000:100 ([ADR 019](019-offsite-backup-hetzner-restic.md)). Files written by uid 33 with mode `0640`/`0750` are not readable by that user: restic would exit with code 3 and fire `backup-offsite-failed`. The first migrated folder is the test. If it fails, either make the files other-readable or export `nextcloud` with the same `all_squash,anonuid=1000,anongid=100` as the others (the server then maps the pod's uid 33 to 1000; this changes only the NFS share, not the PV).
 - **The trusted domains are set by the start hook**, not by the chart: the chart only lets us pass them as plain values, and the tailnet name must not be versioned. The installer only sees `localhost`.
 - **The CI has an empty SSD root.** The `nextcloud-ssd` PVC is an empty local volume in CI, so the e2e checks that the read-only External Storage gets created, but not the NFS path.
 - **The apps from the app store** are not pinned by digest: their versions follow the Nextcloud release, and their updates go through the app store, outside Renovate.
 - **No e2e of the NAS path.** CI uses `local-path`, so the NFS mounts are covered only on the laptop (`nas_storage` assert and test mount).
 - **HTTP in the pod network.** The probes and the LAN proxy talk plain HTTP to the chart's Service; only the Tailscale and DuckDNS edges terminate TLS.
+
+## Update 2026-12-05: the export moved out of `data-with-backup`
+
+The `nextcloud` export was first created inside `data-with-backup`, to get the NAS replica for free. Before any file was migrated ([issue #157](https://github.com/Bemesko/homelab/issues/157)) it moved to its own shared folder at the SSD root, because:
+
+- `data-with-backup` is a share people browse and organise (PARA); the raw Nextcloud tree (`data/<user>/files`, `__groupfolders`, versions, trash) does not belong there, and writing to it from outside breaks the index;
+- the two trees need different ownership (uid 33 here, 1000:100 for the rest), which is clearer as separate exports;
+- its backup can have its own schedule.
+
+The cost is a second OMV Rsync job for the replica (the first only copies `data-with-backup`). The off-site backup is unchanged: it reads the whole SSD root. The PV path is immutable, so the move meant deleting the `nextcloud-data` PVC and PV (reclaim policy `Retain`, so the data stays) and running `make apply` again.

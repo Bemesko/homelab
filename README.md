@@ -370,7 +370,11 @@ Nextcloud gives Bernardo and Natalia a Google Drive-like interface (web, desktop
 
 ### 1. NAS: the `nextcloud` export (once, in the OMV UI)
 
-Create a shared folder **inside `data-with-backup`** (so the NAS replica and the off-site backup include it) and an NFS share, **Read/Write**, for the laptop's Tailscale IP `/32`, with the same options as the other exports. The folder must be writable by uid/gid **33** (`www-data`): either make it the owner, or add `all_squash,anonuid=33,anongid=33` to the share's extra options. The SSD root (the `photos` export) must be readable by uid 33. Nextcloud keeps the users' files in a `data` folder inside it, created on the first start. PVCs are immutable, so the export must exist before the first sync.
+Create a shared folder **at the root of the SSD, next to `data-with-backup`** (not inside it, so the raw Nextcloud tree does not sit in the share you browse over SMB; ADR 030) and an NFS share, **Read/Write**, for the laptop's Tailscale IP `/32`, with the same options as the other exports. The folder must be writable by uid/gid **33** (`www-data`): either make it the owner, or add `all_squash,anonuid=33,anongid=33` to the share's extra options. The SSD root (the `photos` export) must be readable by uid 33. Nextcloud keeps the users' files in a `data` folder inside it, created on the first start. PVCs are immutable, so the export must exist before the first sync.
+
+Backups of this folder: the off-site backup (ADR 019) already includes it, because it reads the whole SSD root. The NAS replica does **not**: the existing OMV Rsync job only copies `data-with-backup`, so add a second **Rsync job** (*Services → Rsync*) for this folder to the replica disk, at the same time (03:00). The replication alerts (`nas-rsync-*`) watch every Rsync task, so they cover it with no change.
+
+If the off-site backup fails with exit code 3 (`backup-offsite-failed`) after the first files arrive, restic cannot read what uid 33 wrote through the squashed `photos` export; see *Consequences* in ADR 030.
 
 ### 2. Inventory (`ansible/inventory/local.yaml`)
 
