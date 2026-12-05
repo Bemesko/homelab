@@ -200,17 +200,17 @@ tests:
       - hasDocuments:
           count: 0
 
-  - it: Reloader (docs/adr/032) watches only the namespaces of the workloads that ask for it; tsidp and the Obsidian proxies only with the tailnet
+  - it: Reloader (docs/adr/032) watches only the namespaces of the workloads that ask for it; the tailnet ones only with the tailnet
     template: templates/reloader.yaml
     asserts:
       - equal:
           path: spec.sources[0].helm.valuesObject.reloader.namespaces
-          value: [observability, nextcloud, immich, tsidp, obsidian, natsidian]
+          value: [observability, nextcloud, immich, tsidp, obsidian, natsidian, home-assistant]
       - equal:
           path: spec.destination.namespace
           value: reloader
 
-  - it: Reloader does not watch tsidp or the Obsidian namespaces in CI (Tailscale off)
+  - it: Reloader does not watch tsidp, the Obsidian or Home Assistant namespaces in CI (Tailscale off)
     template: templates/reloader.yaml
     set:
       tailscaleOperator.enabled: false

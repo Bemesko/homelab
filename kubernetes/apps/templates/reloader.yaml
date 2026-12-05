@@ -24,7 +24,7 @@ spec:
         valuesObject:
           reloader:
             # Only where a Deployment asks for it: the apps that read the Secrets written by scripts/sso-clients.sh.
-            # tsidp and the Obsidian proxies (tailscale overlays) exist only with the tailnet. The release namespace is always watched.
+            # tsidp, the Obsidian proxies and Home Assistant (tailscale overlays) exist only with the tailnet. The release namespace is always watched.
             namespaces:
               - observability
               - nextcloud
@@ -33,6 +33,7 @@ spec:
               - tsidp
               - obsidian
               - natsidian
+              - home-assistant
               {{- end }}
     - repoURL: {{ .Values.repoURL }}
       targetRevision: {{ .Values.targetRevision }}
