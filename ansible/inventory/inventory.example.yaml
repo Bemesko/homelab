@@ -76,9 +76,14 @@ all:
           # health route that answers without it.
           otel_host_agent_http_probes:
             - {name: immich, url: "https://fotos.<your-tailnet>/api/server/config"}
-            # Basic auth in front of both Obsidian instances: a 401 means it is up.
-            - {name: obsidian, url: "https://borbsidian.<your-tailnet>/", status_class: 4xx}
-            - {name: natsidian, url: "https://natsidian.<your-tailnet>/", status_class: 4xx}
+            # Obsidian sits behind oauth2-proxy on the tailnet (ADR 031): `/` redirects to the sign-in, so probe
+            # `/oauth2/auth` (401 without a session, no redirect; proves the Ingress and the proxy). The `-pod` probes
+            # go to the NodePort of the home network path (ADR 027), straight to the Service with the image's
+            # basic auth (401 = up) and its self-signed certificate: they see a pod that is down or not ready.
+            - {name: obsidian, url: "https://borbsidian.<your-tailnet>/oauth2/auth", status_class: 4xx}
+            - {name: natsidian, url: "https://natsidian.<your-tailnet>/oauth2/auth", status_class: 4xx}
+            - {name: obsidian-pod, url: "https://<laptop-lan-ip>:30001/", status_class: 4xx, insecure_skip_verify: true}
+            - {name: natsidian-pod, url: "https://<laptop-lan-ip>:30002/", status_class: 4xx, insecure_skip_verify: true}
             - {name: grocery-ops, url: "https://grocery-ops.<your-tailnet>/api/categorias"}
             - {name: bernats-finances, url: "https://bernats-finances.<your-tailnet>/api/categorias"}
             - {name: grafana, url: "https://grafana.<your-tailnet>/api/health"}

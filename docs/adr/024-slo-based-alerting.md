@@ -21,7 +21,7 @@ About 60 alert rules watched causes (disk, CPU, restarts, replica mismatch, coll
 | Journey (`sloth_service` / `sloth_slo`) | A failure is | Objective |
 |---|---|---|
 | `photos` / `availability` | Immich or the NAS NFS port not answering | 99% |
-| `notes` / `availability` | either Obsidian instance (`borbsidian`, `natsidian`) or the NAS NFS port not answering | 99% |
+| `notes` / `availability` | either Obsidian instance (`borbsidian`, `natsidian`: the tailnet sign-in proxy or the pod) or the NAS NFS port not answering | 99% |
 | `grocery-ops`, `bernats-finances` / `availability` | the app not answering | 99% |
 | `observability` / `grafana-availability` | Grafana not answering | 99% |
 | `observability` / `metrics-freshness` | a minute without cluster state metrics | 99% |
@@ -53,6 +53,7 @@ The probes are **counters** (`probe_checks_total`, `probe_failures_total`). Whil
 - **A laptop outage is charged after the fact.** Grafana runs on the laptop, so nothing alerts during it (as before). Once back, the long windows see the failures; the short ones do not, so there is no alarm about something already over. The outage itself is reported by the dead-man's switch of [ADR 023](023-dead-mans-switch.md).
 - **If the Pi is down, the probe SLOs have no data** and their alerts stay quiet; `control-node-silent` covers it.
 - **A power cut that also restarts the Pi loses its counters**, so that outage is not charged.
-- **A probe only proves what its URL touches.** NAS-backed journeys add the NFS port, and the Obsidian pods are only ready while their vault answers ([ADR 025](025-storage-aware-readiness.md)). Immich (`/api/server/config`) and our own apps (`/api/categorias`) are probed on public read-only routes that query the database, because `ping` and `/healthz` answer without it (rightly so for Kubernetes probes). A release that renames a route makes its probe fail, and a failure that only affects writes goes unseen.
+- **A probe only proves what its URL touches, and changes with what its URL answers.** The Obsidian vaults sit behind an SSO proxy ([ADR 031](031-sso-tsidp.md)): `/oauth2/auth` (401) proves the Ingress and the proxy, and the `obsidian-pod`/`natsidian-pod` probes reach the pod through the NodePort of the home network path. Changing what a probed URL answers (a proxy, a login, a redirect) needs its probe updated first.
+- NAS-backed journeys add the NFS port, and the Obsidian pods are only ready while their vault answers ([ADR 025](025-storage-aware-readiness.md)). Immich (`/api/server/config`) and our own apps (`/api/categorias`) are probed on public read-only routes that query the database, because `ping` and `/healthz` answer without it (rightly so for Kubernetes probes). A release that renames a route makes its probe fail, and a failure that only affects writes goes unseen.
 - **Logs have no SLO.** Only a Loki panic sends email (some email alerts read from Loki); its other problems show in the UI.
 - **The control node must be updated** (`make control-node`) with the probe lists in `local.yaml`; until then the probe SLOs are empty.

@@ -1,4 +1,5 @@
 # Journey: open and edit notes (docs/adr/024). Both Obsidian instances count.
+# `obsidian`/`natsidian` probe the tailnet Ingress and its SSO proxy, `*-pod` the pod itself (ADR 031).
 # The vaults live on the NAS, so its NFS port counts too.
 version: "prometheus/v1"
 service: "notes"
@@ -7,14 +8,14 @@ labels:
 slos:
   - name: "availability"
     objective: 99
-    description: "Both Obsidian instances answer and the NAS that holds the vaults accepts NFS connections"
+    description: "Both Obsidian instances (the tailnet sign-in and the pods) answer and the NAS that holds the vaults accepts NFS connections"
     sli:
       raw:
         error_ratio_query: |
           max(
-            sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|nas-nfs"}[{{.window}}]))
+            sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[{{.window}}]))
             /
-            sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|nas-nfs"}[{{.window}}]))
+            sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[{{.window}}]))
           )
     alerting:
       page_alert: {disable: true}
