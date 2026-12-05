@@ -22,11 +22,10 @@ spec:
         - name: oauth2-proxy
           image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
           args:
-            - --provider=oidc
-            - --http-address=0.0.0.0:4180
-            - --alpha-config=/config/alpha.yaml
-            - --scope=openid email profile
-            - --code-challenge-method=S256
+            # With --alpha-config the provider, the upstream, the bind address, the scope and PKCE come only from that
+            # file (the flags for them do not exist then: the proxy exits with "unknown flag"). The file is in the
+            # Secret, because it carries the client id and the tailnet name, which stay out of Git.
+            - --alpha-config=/secrets/alpha.yaml
             # Straight to Tailscale, no "Sign in with" page. Only the person in `emails.txt` gets through.
             - --skip-provider-button=true
             - --authenticated-emails-file=/secrets/emails.txt
@@ -34,14 +33,10 @@ spec:
             - --reverse-proxy=true
             - --cookie-secure=true
             - --cookie-name=_obsidian_sso
-            # The Authorization header comes from the alpha configuration; the legacy ones stay off.
-            - --pass-basic-auth=false
-            - --pass-user-headers=false
-            - --pass-authorization-header=false
             - --silence-ping-logging=true
           envFrom:
-            # OAUTH2_PROXY_CLIENT_ID / _CLIENT_SECRET / _COOKIE_SECRET / _OIDC_ISSUER_URL / _REDIRECT_URL and
-            # UPSTREAM_AUTHORIZATION. A missing Secret keeps the pod from starting, and so keeps the tailnet
+            # OAUTH2_PROXY_COOKIE_SECRET / _REDIRECT_URL (the flags that still exist next to the alpha file) and
+            # UPSTREAM_AUTHORIZATION (read by the alpha file). A missing Secret keeps the pod from starting, and so keeps the tailnet
             # address closed instead of open.
             - secretRef:
                 name: obsidian-sso
@@ -73,19 +68,15 @@ spec:
             capabilities:
               drop: [ALL]
           volumeMounts:
-            - name: config
-              mountPath: /config
-              readOnly: true
             - name: owner
               mountPath: /secrets
               readOnly: true
       volumes:
-        - name: config
-          configMap:
-            name: obsidian-sso-config
         - name: owner
           secret:
             secretName: obsidian-sso
             items:
               - key: OWNER_EMAILS
                 path: emails.txt
+              - key: ALPHA_CONFIG
+                path: alpha.yaml

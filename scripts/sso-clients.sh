@@ -141,6 +141,38 @@ sops_put "${IMMICH_FILE}" oauth.yaml "${immich_oauth}"
 # One oauth2-proxy per vault in front of the tailnet Ingress; the home network path keeps the basic auth (ADR 027).
 # The image still asks for that basic auth, so the proxy sends it for the person who signed in: the header is built
 # here from obsidian-auth, so it follows the password if that changes (re-run without --rotate).
+# oauth2-proxy alpha configuration of one vault (docs/adr/031).
+alpha_config() { # <client-id> <client-secret>
+  cat <<YAML
+server:
+  bindAddress: 0.0.0.0:4180
+upstreamConfig:
+  upstreams:
+    - id: obsidian
+      path: /
+      # The Service \`obsidian\` of the same namespace (port 80 -> the Selkies web server). WebSockets pass through.
+      uri: http://obsidian:80
+injectRequestHeaders:
+  # The image still asks for its own basic auth; the proxy sends it for the person who signed in (UPSTREAM_AUTHORIZATION).
+  - name: Authorization
+    values:
+      - secretSource:
+          fromEnv: UPSTREAM_AUTHORIZATION
+providers:
+  - id: tsidp
+    provider: oidc
+    clientID: "$1"
+    clientSecret: "$2"
+    scope: openid email profile
+    code_challenge_method: S256
+    oidcConfig:
+      issuerURL: https://idp.${tailnet_domain}
+      emailClaim: email
+      audienceClaims: [aud]
+      userIDClaim: email
+YAML
+}
+
 obsidian_missing_owner=()
 obsidian_client_entries=()
 setup_vault() { # <vault> <overlay-directory> <host>
@@ -151,7 +183,9 @@ setup_vault() { # <vault> <overlay-directory> <host>
   if [[ "${rotate}" == true || "${cookie}" == "unset" ]]; then
     sops_put "${file}" OAUTH2_PROXY_COOKIE_SECRET "$(openssl rand -hex 16)"
   fi
-  sops_put "${file}" OAUTH2_PROXY_OIDC_ISSUER_URL "https://idp.${tailnet_domain}"
+  # With --alpha-config the proxy has no flags for the provider, the upstream or the bind address: all of it is this file.
+  # It lives in the Secret because the client id and the tailnet name stay out of Git.
+  sops_put "${file}" ALPHA_CONFIG "$(alpha_config "${id}" "${secret}")"
   sops_put "${file}" OAUTH2_PROXY_REDIRECT_URL "https://${vault}.${tailnet_domain}/oauth2/callback"
   user="$(sops_get "${dir}/auth.sops.yaml" CUSTOM_USER)"
   password="$(sops_get "${dir}/auth.sops.yaml" PASSWORD)"
