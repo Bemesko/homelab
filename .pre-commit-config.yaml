@@ -16,7 +16,7 @@ repos:
       - id: check-yaml
         args: [--allow-multiple-documents]
         # The Home Assistant configuration.yaml uses its own tags (!include, !env_var); yamllint still validates it.
-        exclude: ^kubernetes/apps/templates/|\.j2$|^kubernetes/workloads/home-assistant/base/configuration\.yaml$
+        exclude: ^kubernetes/(apps|platform/app)/templates/|\.j2$|^kubernetes/workloads/home-assistant/base/configuration\.yaml$
       - id: check-json
       - id: detect-private-key
 
@@ -131,18 +131,18 @@ repos:
         files: ^(infra/|scripts/tofu-validate\.sh)
 
       - id: helm-lint
-        name: helm lint --strict (chart app-of-apps)
+        name: helm lint --strict (charts app-of-apps and platform)
         language: system
-        entry: helm lint --strict kubernetes/apps
+        entry: bash -c 'helm lint --strict kubernetes/apps && helm lint --strict kubernetes/platform/app -f kubernetes/platform/app/ci/example.yaml'
         pass_filenames: false
-        files: ^kubernetes/apps/
+        files: ^kubernetes/(apps|platform)/
 
       - id: helm-unittest
-        name: helm unittest (chart app-of-apps)
+        name: helm unittest (charts app-of-apps and platform)
         language: system
-        entry: helm unittest kubernetes/apps
+        entry: helm unittest kubernetes/apps kubernetes/platform/app
         pass_filenames: false
-        files: ^kubernetes/apps/
+        files: ^kubernetes/(apps|platform)/
 
       - id: validate-manifests
         name: kubeconform + kube-linter on the repo manifests

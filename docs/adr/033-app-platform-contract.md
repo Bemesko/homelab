@@ -1,0 +1,101 @@
+# 033 — The platform contract for apps from other repos
+
+- **Status:** accepted. The platform side is built (the chart `kubernetes/platform/app`, the ApplicationSets and the catalog); the secrets script, the derived probes and SLOs, the shared pipelines, the new template and the move of the two existing apps follow (roadmap below)
+- **Date:** 2026-12-05
+- **Amends:** [007](007-external-apps.md) (what an app repo holds, and where its version and image digest live), [014](014-postgres-backups-barman-rustfs.md) (the backup comes from the platform, not from the app's overlay) and [031](031-sso-tsidp.md) (the sign-in proxy of an app comes from the platform)
+
+## Context
+
+An app from another repo ([ADR 007](007-external-apps.md)) is one entry under `apps:` here, but everything the app needs from this cluster is spread over two repos and several manual steps:
+
+- **In the app repo** (copied from the template): the Postgres as a CloudNativePG `Cluster`, its Barman Cloud backup, the Ingress on the tailnet and the telemetry settings, all in `deploy/overlays/tailscale` and `deploy/components/*`. The app is tied to CNPG, RustFS and Tailscale, which exist only in this environment, and a copy that drifts from the template is a backup that silently stops.
+- **Here**: an entry in `ssoApps`, a directory `workloads/<app>-sso`, a `setup_app_sso` line in `scripts/sso-clients.sh`, a key in `rustfs/cnpg-users.sops.yaml` (the same value as in the app's secret), an SLO spec and, on the control node, a probe in the inventory. The order matters (proxy, probe, then the Ingress of the app; the first rollout of an Obsidian proxy burned an SLO for 30 minutes by doing it the other way round) and none of it is checked.
+
+Almost every app that will come is a Nuxt PWA with Postgres, so the cluster can have an opinion. The goal is that adding an app is a release and one pull request, and that an app cannot be deployed without a backup.
+
+## Decision
+
+### The contract
+
+**The app repo** holds the code, the `Dockerfile` and `deploy/base`, and nothing that belongs to this environment. `deploy/base` has:
+
+- a Deployment and a Service named after the app (the namespace is the name of the app, set by the Application) with a port named `http` (80 → 8080), a non-root user and a read-only root filesystem;
+- `/healthz` (liveness) and `/readyz` (readiness; it asks the database). Both answer 200 or 503 with no detail in the body: `/readyz` is reached without the sign-in (below);
+- `DATABASE_URL` from the Secret `<app>-postgres-app`, key `uri` (it is what CloudNativePG creates for a Cluster `<app>-postgres`; any provider that makes that Secret fits, and the app's CI makes it with a plain Postgres);
+- `envFrom` of the optional ConfigMap `<app>-otel` and telemetry that follows the instrumentation contract (`service.name` equal to the name of the app, the OTel HTTP and runtime metrics, JSON logs with `trace_id`);
+- the image as the placeholder `app-image` in `images:` of its `kustomization.yaml`. The app never writes a digest in its own repo.
+- No Ingress, `Cluster`, namespace or cluster-scoped resource. The AppProject refuses the last one already ([ADR 007](007-external-apps.md)).
+
+**The platform** gives the app, from its catalog file (`kubernetes/apps/catalog/<app>.yaml`, a Helm chart in `kubernetes/platform/app`):
+
+| From the catalog | The platform creates |
+|---|---|
+| a `database` key | the `Cluster` `<app>-postgres` (CNPG, `local-path`), its `ObjectStore` on RustFS (`s3://cnpg/<namespace>/`, 14-day window) and a daily `ScheduledBackup`. **There is no way to ask for a database without the backup** |
+| `sso` (default `true`) | an oauth2-proxy `<app>-sso` with the Tailscale sign-in ([ADR 031](031-sso-tsidp.md)); `sso: false` needs an `ssoReason` |
+| always | the Ingress on the tailnet (to the proxy when it is on, to the Service of the app when not) and the ConfigMap `<app>-otel` |
+
+The base backup time comes from the name of the app: a slot of 5 minutes between 02:00 and 04:59 UTC (`adler32sum` of the name), so nobody picks one and two apps rarely share it; `database.backupSchedule` overrides it. This replaces the fixed schedule of [ADR 014](014-postgres-backups-barman-rustfs.md) for new apps. The window stays well before the NAS replica (06:00 UTC); Immich (02:00) and Home Assistant (02:20) keep their times and may share a slot with an app by chance, which only means two backups at once.
+
+**The sign-in proxy lets `/readyz` through** (`--skip-auth-route`), so the probe of the SLO always asks the same route, whatever the order of a rollout, and the SLO sees the database again (behind the proxy, `/api/...` redirected and the check was lost, [ADR 031](031-sso-tsidp.md)). Besides it, each app with the proxy is probed on `/oauth2/auth` (401 without a session), which proves the proxy and the sign-in path. Both feed the SLO of the app (roadmap).
+
+### One file per app, one schema
+
+`kubernetes/apps/catalog/<app>.yaml` is the whole declaration of an app: `repoURL`, `targetRevision`, `imageDigest` and the options above. There is no second schema: **the file is the `app` value of the platform chart**, so `values.schema.json` of the chart is its schema (a repository of the organization or of the personal account, a semver tag, a digest, a reason when the sign-in is off, nothing the schema does not know). `scripts/render-manifests.sh` renders the chart for every catalog file, which fails a bad file in `make test` and in the CI.
+
+Apps in `apps:` ([ADR 007](007-external-apps.md)) keep working as they are until they move (below). A name cannot be in both places, and cannot end in `-sso` or `-platform` (the names of what the platform creates); the chart fails to render in both cases.
+
+### ApplicationSets, not templates
+
+Two ApplicationSets (`kubernetes/apps/templates/app-sets.yaml`) read the catalog with the git files generator at the revision of this chart, and create two Applications per app:
+
+- `<app>`: the app's repo at its tag, path `deploy/base`, in the `homelab-apps` AppProject, with `kustomize.images` setting `app-image=ghcr.io/<owner>/<repo>:<tag>@<digest>` from the file;
+- `<app>-platform`: the platform chart with the catalog file as its values, and `kubernetes/workloads/apps/<app>` as a second source for the secrets of the app (`<app>-sso`, `<app>-postgres-s3`, KSOPS), in the `default` project.
+
+Decisions inside it:
+
+- **Files, not the SCM provider generator.** That generator finds repos by topic and would follow whatever they release; promoting a version stays a pull request here ([ADR 007](007-external-apps.md)).
+- **Digest in the catalog.** The tag of an app is created by the push of a tag (roadmap, phase 2), so the commit it points at cannot hold the digest of the image built from it, and moving a published tag is not an option. The digest lives here, where a pull request and the CI guard it, and Renovate bumps `targetRevision` and `imageDigest` together (a regex manager with the Docker datasource; it keeps the `homelab-app` rules: no wait, no e2e for a new version of one of our apps, `scripts/ci-changes.sh` reads the catalog the same way it reads `apps:`). Needs a spike before the first app uses it: Renovate has to read the GHCR package of a private repository.
+- **The platform Applications are never deleted by a removal.** The `app-platform` ApplicationSet has `preserveResourcesOnDeletion` and its template carries no resources finalizer, so deleting a file of the catalog does not delete the Postgres of the app and its volume. Retiring an app is a manual step: look at the data, take a last backup, then delete the `Cluster` and the Application.
+- **No order between the two Applications.** ApplicationSets are outside the sync waves of this chart, so the app may start before its database exists and wait (a missing Secret keeps a pod from starting, nothing worse); both create the namespace. The Reloader Application, which needs the namespaces to exist, gets a `retry` and the names of the catalog apps (read from the file names, `.Files.Glob`) in its list.
+- **In the CI** (`tailscaleOperator.enabled: false`, `nasStorage.enabled: false`) the chart renders no Ingress and no proxy, and the Postgres has no backup: there is no tailnet and no RustFS. The backup objects are what the e2e of the platform cannot test; the Cluster, its Secret and the `ScheduledBackup` of the production path are tested.
+
+### Alternatives for the manifest
+
+| Tool | Why not (for now) |
+|---|---|
+| **kro** (`ResourceGraphDefinition`) | The shape fits exactly (a schema for an app, expanded to resources), but the upstream documentation still says it is not for production and the API may change, and it is one more controller on a notebook that has no memory left. The chart's values schema is the schema a `ResourceGraphDefinition` would take, so moving later costs little. |
+| **Score** (`score-k8s`) | It describes the workload itself, which would duplicate the `deploy/base` the app keeps, it generates manifests before the deploy (a CI step that commits them) and the provisioners for Postgres and the backup would be ours anyway. |
+| **Crossplane** | Compositions, providers and a controller for what a Helm chart does with no controller. |
+| **Argo CD SCM provider generator** | See above: it follows releases on its own. |
+
+### Versions: two things called v1
+
+`contract: v1` (the platform contract, this ADR) and `@v1` (the tags of the shared pipelines, [`pipelines/`](../../pipelines/README.md)) are different. The contract has no version field in the catalog yet, because there is only one; a breaking change of it will come as a new field with a period where both work, announced by the contract check of the pipelines. The pipelines get immutable tags `v1.Y.Z` and a moving `v1`, so a breaking change is a `v2` and a deprecation warning in the workflows of `v1` points at it.
+
+## Roadmap
+
+| Phase | What | State |
+|---|---|---|
+| 1 (3 PRs) | This ADR, the chart, the ApplicationSets, the catalog, Renovate and `ci-changes.sh` · the secrets script (`scripts/app-secrets.sh`), probes and SLOs derived from the catalog · docs and the e2e of the smoke app through the catalog | the first is done |
+| 2 | Shared pipelines `v1` (#40): CI, contract check and release by tag (`lib-app-ci`, `lib-app-release`), the pull request that onboards an app on its first release, `v*` tags ruleset | |
+| 3 | The template rewritten (Nuxt, Postgres, `deploy/base` only, English, local development with Docker Compose) | |
+| 4 | Move `grocery-ops` and `bernats-finances` to the catalog (below), then close the AppProject to Ingress and CNPG kinds and remove `ssoApps` | |
+| 5 | Dashboards and alerts that find an app by `service_name` (#41) | |
+
+## Moving the apps that exist
+
+Each of them has a `Cluster` `<app>-db` in its own repo, with a backup in `s3://cnpg/<namespace>/` under the server name `<app>-db`. The new cluster is `<app>-postgres`, a different object, so the old one stays until the new one is proven:
+
+1. A release of the app marks the old `Cluster`, `ObjectStore`, `ScheduledBackup` and secrets with `argocd.argoproj.io/sync-options: Prune=false`.
+2. On the control node: the old database goes read-only, `pg_switch_wal()` closes the WAL and its archive is checked.
+3. A pull request adds the catalog file with `database.restoreFrom: <app>-db`: the new cluster starts from that backup (`bootstrap.recovery`, through the same `ObjectStore`), which is also a real test of the restore. Counts are compared.
+4. A release of the app removes its overlay and the cluster components; a pull request points the app at `deploy/base`. The Ingress changes owner in that step (a short window).
+5. A week later the old `Cluster` and its volume are deleted by hand.
+
+## Consequences
+
+- **A new app is a tag, the pull request that the first release opens, and one command for the secrets** (roadmap, phases 1 and 2); nothing else here. The SLO, the probes, the Ingress, the proxy, the database and its backup come from the file.
+- **The app loses the say over Postgres** (version, parameters, extensions): the platform pins one image for everyone, grouped with the others by Renovate and never automerged (a major version migrates the data). An app that needs an extension gets a catalog option when the case comes, or leaves the contract.
+- **Not tested here, only by the e2e of phase 1's last pull request:** that the ApplicationSets are fine with an empty catalog, a multi-source Application with a KSOPS directory, and the image override. They render and pass the schema; the generator itself runs only in ArgoCD.
+- **The reserved names of the platform** (`grafana`, `immich`...) are not checked by the chart for the catalog: the AppProject denies their namespaces and ArgoCD does not take over an Application it does not own.
+- **The unverified spike:** Renovate reading private GHCR packages for `imageDigest` (above).

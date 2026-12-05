@@ -39,6 +39,31 @@ render_local() {
     --set apps.example.repoURL=https://github.com/bernats-homelab/example \
     --set apps.example.targetRevision=v1.0.0 \
     --show-only templates/external-apps.yaml
+  # The platform chart (docs/adr/033): an example app with everything on, in CI form (no tailnet, no backup), and
+  # restored from the backup of an older cluster.
+  local platform_chart="${REPO_ROOT}/kubernetes/platform/app"
+  helm template example "${platform_chart}" -n example -f "${platform_chart}/ci/example.yaml"
+  echo "---"
+  helm template example "${platform_chart}" -n example -f "${platform_chart}/ci/example.yaml" \
+    --set tailscaleEnabled=false --set backupEnabled=false
+  echo "---"
+  helm template example "${platform_chart}" -n example -f "${platform_chart}/ci/example.yaml" \
+    --set app.database.restoreFrom=example-db
+  # Every app of the catalog (docs/adr/033): its file is the `app` value of the platform chart, so the schema of the chart
+  # checks the file, and the secrets directory the second source of its Application has to exist.
+  local file app
+  for file in "${REPO_ROOT}"/kubernetes/apps/catalog/*.yaml; do
+    [[ -e "${file}" ]] || continue
+    app="$(basename "${file}" .yaml)"
+    [[ -f "${REPO_ROOT}/kubernetes/workloads/apps/${app}/kustomization.yaml" ]] ||
+      {
+        echo "catalog/${app}.yaml: kubernetes/workloads/apps/${app}/kustomization.yaml is missing" >&2
+        exit 1
+      }
+    echo "---"
+    helm template "${app}" "${platform_chart}" -n "${app}" --set name="${app}" \
+      --set-json "app=$(python3 -c 'import json, sys, yaml; print(json.dumps(yaml.safe_load(open(sys.argv[1]))))' "${file}")"
+  done
   local dir
   while read -r dir; do
     echo "---"

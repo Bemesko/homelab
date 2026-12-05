@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-02
+- **Amended by:** [033](033-app-platform-contract.md) (the version and the image digest of an app live in a catalog file here, and its repo holds only `deploy/base`; the overlays and the database components of the template go away)
 
 ## Context
 

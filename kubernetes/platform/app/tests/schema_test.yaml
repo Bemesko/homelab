@@ -1,0 +1,56 @@
+suite: catalog file schema
+templates:
+  - templates/telemetry.yaml
+release:
+  name: demo
+  namespace: demo
+set:
+  name: demo
+  app:
+    repoURL: https://github.com/bernats-homelab/demo
+    targetRevision: v1.0.0
+    imageDigest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+tests:
+  - it: a repository outside the organization and the personal account is refused
+    set:
+      app.repoURL: https://github.com/someone-else/demo
+    asserts:
+      - failedTemplate: {}
+
+  - it: a branch instead of a semver tag is refused
+    set:
+      app.targetRevision: main
+    asserts:
+      - failedTemplate: {}
+
+  - it: an image tag without a digest is refused
+    set:
+      app.imageDigest: latest
+    asserts:
+      - failedTemplate: {}
+
+  - it: turning the sign-in off needs a reason
+    set:
+      app.sso: false
+    asserts:
+      - failedTemplate: {}
+
+  - it: turning the sign-in off with a reason renders
+    set:
+      app.sso: false
+      app.ssoReason: public landing page, nothing private in it
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: a key the catalog does not know is refused
+    set:
+      app.backup: false
+    asserts:
+      - failedTemplate: {}
+
+  - it: a malformed backup schedule is refused
+    set:
+      app.database.backupSchedule: every night
+    asserts:
+      - failedTemplate: {}

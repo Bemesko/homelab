@@ -62,9 +62,10 @@ lint: ## All pre-commit hooks on all files
 test-changed: ## pre-commit only on the files this branch changed vs $(BASE_REF) (quick check before pushing)
 	pre-commit run --from-ref $(BASE_REF) --to-ref HEAD
 
-test-unit: ## helm lint + helm unittest of the app-of-apps chart
+test-unit: ## helm lint + helm unittest of the app-of-apps and platform charts
 	helm lint --strict kubernetes/apps
-	helm unittest kubernetes/apps
+	helm lint --strict kubernetes/platform/app -f kubernetes/platform/app/ci/example.yaml
+	helm unittest kubernetes/apps kubernetes/platform/app
 
 test-render: ## Render the repo manifests and upstream charts, validate them (kubeconform/kube-linter) and check chart images
 	./scripts/validate-manifests.sh local

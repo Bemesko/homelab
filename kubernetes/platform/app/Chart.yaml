@@ -1,0 +1,5 @@
+apiVersion: v2
+name: app
+description: What the platform gives an app from another repo (docs/adr/033) Postgres with backup, tailnet Ingress, Tailscale sign-in and telemetry settings
+type: application
+version: 0.1.0

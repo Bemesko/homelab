@@ -1,5 +1,6 @@
 suite: minimal profile (CI lite e2e, docs/adr/015)
 templates:
+  - templates/app-sets.yaml
   - templates/appproject-homelab-apps.yaml
   - templates/barman-cloud-plugin.yaml
   - templates/cert-manager.yaml

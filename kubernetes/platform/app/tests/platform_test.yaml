@@ -1,0 +1,246 @@
+suite: app platform
+templates:
+  - templates/database.yaml
+  - templates/telemetry.yaml
+  - templates/ingress.yaml
+  - templates/sso.yaml
+release:
+  name: demo
+  namespace: demo
+set:
+  name: demo
+  app:
+    repoURL: https://github.com/bernats-homelab/demo
+    targetRevision: v1.0.0
+    imageDigest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+tests:
+  - it: without a database key there is no Postgres, no backup and no schedule
+    template: templates/database.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: a database comes with the Cluster, the ObjectStore and the ScheduledBackup, never without the backup
+    template: templates/database.yaml
+    set:
+      app.database: {}
+    asserts:
+      - hasDocuments:
+          count: 3
+      - equal:
+          path: kind
+          value: Cluster
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: demo-postgres
+        documentIndex: 0
+      - equal:
+          path: spec.plugins[0].isWALArchiver
+          value: true
+        documentIndex: 0
+      - equal:
+          path: spec.plugins[0].parameters.barmanObjectName
+          value: demo-postgres-backup
+        documentIndex: 0
+      - equal:
+          path: spec.bootstrap.initdb.database
+          value: app
+        documentIndex: 0
+      - isNull:
+          path: spec.externalClusters
+        documentIndex: 0
+      - matchRegex:
+          path: spec.imageName
+          pattern: ^ghcr\.io/cloudnative-pg/postgresql:[^@]+@sha256:[a-f0-9]{64}$
+        documentIndex: 0
+      - equal:
+          path: kind
+          value: ObjectStore
+        documentIndex: 1
+      - equal:
+          path: spec.configuration.destinationPath
+          value: s3://cnpg/demo/
+        documentIndex: 1
+      - equal:
+          path: spec.configuration.s3Credentials.accessKeyId.name
+          value: demo-postgres-s3
+        documentIndex: 1
+      - equal:
+          path: kind
+          value: ScheduledBackup
+        documentIndex: 2
+      - equal:
+          path: spec.cluster.name
+          value: demo-postgres
+        documentIndex: 2
+
+  - it: the backup time is derived from the name, between 02:00 and 04:59 UTC
+    template: templates/database.yaml
+    set:
+      app.database: {}
+    asserts:
+      - matchRegex:
+          path: spec.schedule
+          pattern: ^0 ([0-9]|[1-5][0-9]) [2-4] \* \* \*$
+        documentIndex: 2
+
+  - it: the backup time of one name never changes between renders
+    template: templates/database.yaml
+    set:
+      name: grocery-ops
+      app.database: {}
+    asserts:
+      - equal:
+          path: spec.schedule
+          value: "0 15 4 * * *"
+        documentIndex: 2
+
+  - it: backupSchedule overrides the derived time
+    template: templates/database.yaml
+    set:
+      app.database.backupSchedule: "0 0 4 * * *"
+    asserts:
+      - equal:
+          path: spec.schedule
+          value: "0 0 4 * * *"
+        documentIndex: 2
+
+  - it: restoreFrom starts the Cluster from the backup of the old one, through the same ObjectStore
+    template: templates/database.yaml
+    set:
+      app.database.restoreFrom: demo-db
+    asserts:
+      - equal:
+          path: spec.bootstrap.recovery.source
+          value: origin
+        documentIndex: 0
+      - isNull:
+          path: spec.bootstrap.initdb
+        documentIndex: 0
+      - equal:
+          path: spec.externalClusters[0].plugin.parameters
+          value:
+            barmanObjectName: demo-postgres-backup
+            serverName: demo-db
+        documentIndex: 0
+
+  - it: the telemetry ConfigMap carries the service name of the contract
+    template: templates/telemetry.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: demo-otel
+      - equal:
+          path: data.OTEL_SERVICE_NAME
+          value: demo
+      - equal:
+          path: data.OTEL_RESOURCE_ATTRIBUTES
+          value: service.namespace=demo,deployment.environment.name=homelab
+
+  - it: the Ingress points at the sign-in proxy by default, with the host of the app
+    template: templates/ingress.yaml
+    asserts:
+      - equal:
+          path: spec.defaultBackend.service.name
+          value: demo-sso
+      - equal:
+          path: spec.tls[0].hosts[0]
+          value: demo
+
+  - it: host renames the tailnet name only
+    template: templates/ingress.yaml
+    set:
+      app.host: casa
+    asserts:
+      - equal:
+          path: spec.tls[0].hosts[0]
+          value: casa
+      - equal:
+          path: spec.defaultBackend.service.name
+          value: demo-sso
+
+  - it: sso false sends the Ingress straight to the Service of the app and renders no proxy
+    set:
+      app.sso: false
+      app.ssoReason: public landing page, nothing private in it
+    asserts:
+      - equal:
+          path: spec.defaultBackend.service.name
+          value: demo
+        template: templates/ingress.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/sso.yaml
+
+  - it: without the tailnet there is no Ingress and no proxy (CI)
+    set:
+      tailscaleEnabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/ingress.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/sso.yaml
+
+  - it: the proxy lets the readiness route and the PWA manifest through, reads its Secret and restarts with it
+    template: templates/sso.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --skip-auth-route=GET=^/readyz$
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --skip-auth-route=GET=^/manifest\.webmanifest$
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].envFrom[0].secretRef.name
+          value: demo-sso
+        documentIndex: 0
+      - equal:
+          path: metadata.annotations["secret.reloader.stakater.com/reload"]
+          value: demo-sso
+        documentIndex: 0
+      - equal:
+          path: kind
+          value: Service
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: demo-sso
+        documentIndex: 1
+
+  - it: a chart without a name does not render
+    template: templates/telemetry.yaml
+    set:
+      name: ""
+    asserts:
+      - failedTemplate: {}
+
+  - it: without the backup (CI has no RustFS) the Cluster stays, with no plugin, ObjectStore or ScheduledBackup
+    template: templates/database.yaml
+    set:
+      app.database: {}
+      backupEnabled: false
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: kind
+          value: Cluster
+      - isNull:
+          path: spec.plugins
+
+  - it: database size comes from the catalog
+    template: templates/database.yaml
+    set:
+      app.database.size: 5Gi
+    asserts:
+      - equal:
+          path: spec.storage.size
+          value: 5Gi
+        documentIndex: 0

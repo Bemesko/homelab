@@ -35,6 +35,9 @@ spec:
               - natsidian
               - home-assistant
               - grocery-ops
+              {{- range (include "apps.catalogNames" . | fromJsonArray) }}
+              - {{ . }}
+              {{- end }}
               {{- end }}
     - repoURL: {{ .Values.repoURL }}
       targetRevision: {{ .Values.targetRevision }}
@@ -48,4 +51,12 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+    # The namespaces of the catalog apps are created by their own Applications (ApplicationSets, docs/adr/033), which
+    # the waves of this chart do not order: the first sync can run before one exists, and a Role cannot be created there.
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
 {{- end }}

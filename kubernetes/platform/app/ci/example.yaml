@@ -1,0 +1,8 @@
+# An app as the catalog describes it (kubernetes/apps/catalog/<name>.yaml), for `helm lint` and the renders of the CI:
+# the chart has no useful defaults for `name` and `app`, and its schema asks for them.
+name: example
+app:
+  repoURL: https://github.com/bernats-homelab/example
+  targetRevision: v1.0.0
+  imageDigest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  database: {}

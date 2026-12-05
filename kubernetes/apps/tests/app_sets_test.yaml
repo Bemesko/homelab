@@ -1,0 +1,120 @@
+suite: app ApplicationSets (docs/adr/033)
+templates:
+  - templates/app-sets.yaml
+tests:
+  - it: renders the `apps` and `app-platform` ApplicationSets, reading the catalog at the revision of the chart
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: apps
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: app-platform
+        documentIndex: 1
+      - equal:
+          path: spec.generators[0].git.files[0].path
+          value: kubernetes/apps/catalog/*.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.generators[0].git.files[0].path
+          value: kubernetes/apps/catalog/*.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.generators[0].git.revision
+          value: main
+        documentIndex: 1
+      - equal:
+          path: spec.goTemplate
+          value: true
+        documentIndex: 0
+      - equal:
+          path: spec.goTemplateOptions
+          value: ["missingkey=error"]
+        documentIndex: 1
+
+  - it: the app comes from its repo at its tag, restricted to the homelab-apps project, with the image from the catalog
+    asserts:
+      - equal:
+          path: spec.template.spec.project
+          value: homelab-apps
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.source.path
+          value: deploy/base
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.source.targetRevision
+          value: "{{ .targetRevision }}"
+        documentIndex: 0
+      - matchRegex:
+          path: spec.template.spec.source.kustomize.images[0]
+          pattern: ^app-image=ghcr\.io/.*:\{\{ \.targetRevision \}\}@\{\{ \.imageDigest \}\}$
+        documentIndex: 0
+      - contains:
+          path: spec.template.metadata.finalizers
+          content: resources-finalizer.argocd.argoproj.io
+        documentIndex: 0
+
+  - it: the platform Applications survive the removal of an app from the catalog
+    asserts:
+      - equal:
+          path: spec.syncPolicy.preserveResourcesOnDeletion
+          value: true
+        documentIndex: 1
+      - isNull:
+          path: spec.template.metadata.finalizers
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.project
+          value: default
+        documentIndex: 1
+
+  - it: the platform Application has the chart and the secrets of the app as sources
+    asserts:
+      - equal:
+          path: spec.template.spec.sources[0].path
+          value: kubernetes/platform/app
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.sources[1].path
+          value: kubernetes/workloads/apps/{{ trimSuffix ".yaml" .path.filename }}
+        documentIndex: 1
+      - matchRegex:
+          path: spec.template.spec.sources[0].helm.values
+          pattern: 'app: \{\{ toJson \(omit \. "path"\) \}\}'
+        documentIndex: 1
+
+  - it: with the tailnet and the NAS the platform chart gets the sign-in and the backup
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.sources[0].helm.values
+          pattern: "tailscaleEnabled: true"
+        documentIndex: 1
+      - matchRegex:
+          path: spec.template.spec.sources[0].helm.values
+          pattern: "backupEnabled: true"
+        documentIndex: 1
+
+  - it: in CI (no tailnet, no NAS) there is neither sign-in nor backup
+    set:
+      tailscaleOperator.enabled: false
+      nasStorage.enabled: false
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.sources[0].helm.values
+          pattern: "tailscaleEnabled: false"
+        documentIndex: 1
+      - matchRegex:
+          path: spec.template.spec.sources[0].helm.values
+          pattern: "backupEnabled: false"
+        documentIndex: 1
+
+  - it: the minimal profile (CI lite) renders no ApplicationSet
+    set:
+      minimal: true
+    asserts:
+      - hasDocuments:
+          count: 0

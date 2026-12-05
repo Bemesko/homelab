@@ -1,0 +1,114 @@
+{{- if include "app.hasDatabase" . }}
+{{- $name := include "app.name" . }}
+# Postgres of the app by CloudNativePG, with the backup that cannot be turned off (docs/adr/033, docs/adr/014).
+# The app only reads the Secret `{{ $name }}-postgres-app` the operator creates (key `uri`).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $name }}-postgres
+  annotations:
+    # The CRD comes from the cloudnative-pg Application (wave 0).
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  instances: 1
+  # Single node: a PDB would prevent draining the node itself.
+  enablePDB: false
+  imageName: ghcr.io/cloudnative-pg/postgresql:{{ .Values.postgres.tag }}
+  bootstrap:
+    {{- if dig "database" "restoreFrom" "" .Values.app }}
+    # Starts from the backup of another cluster of this namespace (the migration of docs/adr/033), then goes on alone.
+    recovery:
+      source: origin
+      database: app
+      owner: app
+    {{- else }}
+    initdb:
+      database: app
+      owner: app
+    {{- end }}
+  {{- if dig "database" "restoreFrom" "" .Values.app }}
+  externalClusters:
+    - name: origin
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: {{ $name }}-postgres-backup
+          serverName: {{ .Values.app.database.restoreFrom }}
+  {{- end }}
+  {{- if .Values.backupEnabled }}
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: {{ $name }}-postgres-backup
+  {{- end }}
+  storage:
+    # Laptop disk (local-path). The backup is the copy that survives the disk.
+    storageClass: local-path
+    size: {{ dig "database" "size" "1Gi" .Values.app }}
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+{{- if .Values.backupEnabled }}
+---
+# Where the barman-cloud sidecar writes: RustFS in the cluster, with its data on the NAS. The user `cnpg-{{ .Release.Namespace }}`
+# (kubernetes/workloads/rustfs) only reaches s3://cnpg/{{ .Release.Namespace }}/. Its keys are in the Secret `{{ $name }}-postgres-s3`
+# (kubernetes/workloads/apps/{{ $name }}).
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ $name }}-postgres-backup
+  annotations:
+    # The CRD comes from the barman-cloud-plugin Application (wave 1).
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  # Recovery window: keeps the newest base backup older than 14 days and everything after it.
+  retentionPolicy: 14d
+  configuration:
+    destinationPath: s3://cnpg/{{ .Release.Namespace }}/
+    endpointURL: http://rustfs-svc.rustfs.svc:9000
+    s3AddressingStyle: path
+    s3Credentials:
+      accessKeyId:
+        name: {{ $name }}-postgres-s3
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: {{ $name }}-postgres-s3
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: zstd
+    data:
+      compression: zstd
+      # One upload worker: parallel uploads overloaded the NAS (NFS) and killed RustFS.
+      jobs: 1
+  instanceSidecarConfiguration:
+    env:
+      # Recent boto3 sends checksums that non-AWS S3 servers may reject (plugin docs).
+      - name: AWS_REQUEST_CHECKSUM_CALCULATION
+        value: when_required
+      - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+        value: when_required
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {memory: 256Mi}
+---
+# Daily base backup (the time comes from the name, see the helper). No `immediate`: it fires while the Postgres pod
+# still restarts to get the plugin sidecar and fails with "requested plugin is not available". WAL is archived from
+# the start anyway.
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: {{ $name }}-postgres-daily
+spec:
+  schedule: {{ include "app.backupSchedule" . | quote }}
+  backupOwnerReference: self
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+  cluster:
+    name: {{ $name }}-postgres
+{{- end }}
+{{- end }}

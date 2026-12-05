@@ -2,6 +2,7 @@
 
 - **Status:** accepted (issue #38). The provider is deployed, the spike below passed, `groups` through `extraClaims` works and Grafana, ArgoCD and Nextcloud sign in. Immich sign-in works, and the tailnet address of both Obsidian vaults is behind `oauth2-proxy`; the sign-in of Home Assistant is built (the first login on the laptop is still to be tried); the proxy of grocery-ops is built (its Ingress flips with the app's next release) and bernats-finances is still to do
 - **Date:** 2026-12-02
+- **Amended by:** [033](033-app-platform-contract.md) (the sign-in proxy of an app from another repo comes from the platform chart, lets `/readyz` through and is switched on by default)
 
 ## Context
 

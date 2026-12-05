@@ -26,7 +26,8 @@ profile_for() {
     # Shared pipeline library: only the app repositories run it.
     pipelines/*) echo none ;;
     kubernetes/apps/values.yaml) values_profile ;;
-    kubernetes/values/* | kubernetes/workloads/*) echo full ;;
+    kubernetes/apps/catalog/*.yaml) catalog_profile "$1" ;;
+    kubernetes/values/* | kubernetes/workloads/* | kubernetes/platform/*) echo full ;;
     # Scripts and hooks that only lint/render use.
     scripts/check-alert-rules.py | scripts/check-no-lockout.sh | scripts/check-sops-encrypted.sh) echo none ;;
     scripts/kustomize-build.sh | scripts/render-manifests.sh | scripts/validate-manifests.sh) echo none ;;
@@ -58,6 +59,37 @@ def platform_data(text):
     data = yaml.safe_load(text)
     for app in (data.get("apps") or {}).values():
         app.pop("targetRevision", None)
+    return data
+
+
+sys.exit(0 if platform_data(sys.argv[1]) == platform_data(sys.argv[2]) else 10)
+PY
+  if [[ "${status}" -eq 0 ]]; then
+    echo none
+  else
+    echo full
+  fi
+}
+
+# A file of kubernetes/apps/catalog/ (docs/adr/033) is one app. As for `apps` in values.yaml, a new version of the
+# app (`targetRevision` with its `imageDigest`) is not a deploy that needs the e2e: the owner's release decided it.
+# A new file, a deleted file or any other key (host, sso, database) is. Any doubt counts as changed.
+catalog_profile() {
+  local file="$1" base head status=0
+  base="$(git show "${BASE_SHA}:${file}" 2>/dev/null || true)"
+  head="$(cat "${file}" 2>/dev/null || true)"
+  python3 - "${base}" "${head}" <<'PY' || status=$?
+import sys
+
+import yaml
+
+
+def platform_data(text):
+    data = yaml.safe_load(text)
+    if not isinstance(data, dict):
+        sys.exit(10)
+    data.pop("targetRevision", None)
+    data.pop("imageDigest", None)
     return data
 
 
