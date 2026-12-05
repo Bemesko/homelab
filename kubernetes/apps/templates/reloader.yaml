@@ -24,13 +24,15 @@ spec:
         valuesObject:
           reloader:
             # Only where a Deployment asks for it: the apps that read the Secrets written by scripts/sso-clients.sh.
-            # tsidp exists only with the tailnet. The release namespace is always watched.
+            # tsidp and the Obsidian proxies (tailscale overlays) exist only with the tailnet. The release namespace is always watched.
             namespaces:
               - observability
               - nextcloud
               - immich
               {{- if .Values.tailscaleOperator.enabled }}
               - tsidp
+              - obsidian
+              - natsidian
               {{- end }}
     - repoURL: {{ .Values.repoURL }}
       targetRevision: {{ .Values.targetRevision }}

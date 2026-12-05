@@ -197,6 +197,11 @@
       "automerge": false
     },
     {
+      "description": "oauth2-proxy only runs in the tailscale overlays of the Obsidian vaults (docs/adr/031) and the CI has no tailnet to exercise it: a person reads the notes and merges",
+      "matchDepNames": ["quay.io/oauth2-proxy/oauth2-proxy"],
+      "automerge": false
+    },
+    {
       "description": "Providers only take effect with a manual `make *-apply`",
       "matchManagers": ["terraform"],
       "automerge": false

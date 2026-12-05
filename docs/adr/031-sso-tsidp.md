@@ -1,6 +1,6 @@
 # 031 — SSO with tsidp: one list of people, the tailnet
 
-- **Status:** accepted (issue #38). The provider is deployed, the spike below passed, `groups` through `extraClaims` works and Grafana, ArgoCD and Nextcloud sign in. Immich is deployed and waits for its first sign-in; Obsidian, Home Assistant and the internal apps are still plans
+- **Status:** accepted (issue #38). The provider is deployed, the spike below passed, `groups` through `extraClaims` works and Grafana, ArgoCD and Nextcloud sign in. Immich sign-in works, and the tailnet address of both Obsidian vaults is behind `oauth2-proxy`; Home Assistant and the internal apps are still plans
 - **Date:** 2026-12-02
 
 ## Context
@@ -28,7 +28,7 @@ Constraints that shape the choice:
 - **Rollout order**, each step one PR:
   1. The provider (this ADR) and its spike, then Grafana (`grafana.ini` `auth.generic_oauth`; administrators from the `groups` claim in `role_attribute_path`), then ArgoCD (`configs.cm.oidc.config` with PKCE, `role:readonly` by default and `homelab-admins` as `role:admin`; the client id and secret in the Secret `argocd-sso`, which an Application of its own deploys, because the chart owns the ConfigMaps and two Applications writing the same object would fight).
   2. Nextcloud, then Immich. **Immich:** the `oauth` block of its config file, from a SOPS Secret joined to the plain settings by an init container (see the section below). **Nextcloud:** the `user_oidc` app, registered by the start hook from the Secret `nextcloud-sso`; the login page keeps the local form and adds a *Log in with Tailscale* button (no redirect, so the local `admin` needs no `?direct=1`). See the next section for the user id.
-  3. Obsidian, Home Assistant and the internal apps (below).
+  3. Obsidian (below, implemented), then Home Assistant and the internal apps (still plans).
 - **Out of scope: OpenMediaVault.** OMV only speaks LDAP, tsidp (like Dex) does not serve LDAP, and the NAS may be decommissioned. An LDAP server (for example LLDAP) plus manual OMV steps is not worth it for a server that may go away.
 
 ### Nextcloud: user ids and groups
@@ -47,7 +47,12 @@ Constraints that shape the choice:
 
 ### Plan for the apps that have no OIDC
 
-- **Obsidian.** One `oauth2-proxy` per vault in front of the **tailnet Ingress only**, restricted to the owner's e-mail, injecting the static header the image expects. The home-network route (`lan-proxy`) still goes straight to the Service with the basic auth, as in ADR 027: the SSO provider is not reachable without Tailscale, so that path stays as it is. This is a conscious exception: the LAN path is not covered by SSO.
+- **Obsidian (implemented).** One `oauth2-proxy` per vault (`kubernetes/workloads/obsidian/sso-proxy`, shared by both overlays) in front of the **tailnet Ingress only**. The Ingress points at the Service `obsidian-sso`; the home-network route (`lan-proxy`) and the NodePort still go straight to the Service `obsidian` with the basic auth, as in ADR 027: the SSO provider is not reachable without Tailscale, so that path stays as it is. This is a conscious exception: the LAN path is not covered by SSO.
+  - **Who gets in.** A client per vault (`https://<vault>.<tailnet>/oauth2/callback`) and `--authenticated-emails-file`: the only e-mail in the file is the vault's owner, kept in the SOPS Secret `obsidian-sso` (an e-mail is not versioned). Being in the tailnet is not enough, because a vault is one person's notes; the `homelab-*` groups are not used here. The ID token's `email_verified` is `true` for everybody in the tailnet (the grant adds it).
+  - **The image's own login.** The image still asks for basic auth (`CUSTOM_USER` / `PASSWORD`), which the home network path needs. The proxy sends `Authorization: Basic ...` to the upstream for the person who signed in (`injectRequestHeaders`, in an alpha configuration file, from an environment variable), built by `scripts/sso-clients.sh` from `auth.sops.yaml`. The browser never gets it. WebSockets (Selkies) go through the proxy as they are.
+  - **Fails closed.** The Secret ships with `unset` values and the pod does not start with them, so the tailnet address stays closed until the script has run; likewise an owner left `unset` lets nobody in. The image comes from `quay.io/oauth2-proxy/oauth2-proxy`, by digest, and Renovate updates it like the other manifests. Reloader restarts the proxy when the Secret changes.
+  - **Cost.** One more small pod per vault (about 10 MiB). If the provider is down when the proxy restarts, the proxy fails its discovery and the tailnet address stays closed until the provider is back; the home network address keeps working.
+  - **Probes.** The `notes` SLO ([ADR 024](024-slo-based-alerting.md)) counted a 4xx on `/` as "up" (the image's 401). Behind the proxy `/` redirects to the sign-in, so the first rollout (PR #180) failed the probe for 30 minutes and was reverted. The tailnet probes (`obsidian`, `natsidian`) now hit `/oauth2/auth` (401 without a session, no redirect), which proves the Ingress and the proxy; the `obsidian-pod` and `natsidian-pod` probes hit the NodePorts of the home network path (`:30001`, `:30002`, self-signed certificate, 401 = up), so a pod that is down or not ready still burns the SLO. Probe changes go out (`make control-node`) before the proxy does.
 - **Home Assistant.** A proxy in front would break the phone app and the long-lived token of the bridge, and `hostNetwork` (`:8123`) bypasses the Ingress anyway. It keeps its local login until the OIDC custom component (`hass-oidc-auth`) is evaluated in a spike of its own.
 - **Internal apps.** A pattern for a new app to start with SSO: an `oauth2-proxy` in the app's own `deploy/` (from the `repotpl-k8s-app` template), because the homelab repo only holds the `apps:` entry and external apps follow `vX.Y.Z` tags. This needs changes in other repositories and is decided in its own step.
 

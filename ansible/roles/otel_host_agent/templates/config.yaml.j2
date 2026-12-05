@@ -41,6 +41,10 @@ receivers:
       - endpoint: {{ probe.url | to_json }}
         method: GET
         timeout: {{ otel_host_agent_probe_timeout }}
+{% if probe.insecure_skip_verify | default(false) | bool %}
+        tls:
+          insecure_skip_verify: true
+{% endif %}
 {% endfor %}
 {% endif %}
 {% if otel_host_agent_tcp_probes | length > 0 %}
