@@ -21,6 +21,7 @@ readonly NEXTCLOUD_FILE="${REPO_ROOT}/kubernetes/workloads/nextcloud/overlays/ta
 readonly NEXTCLOUD_CREDENTIALS="${REPO_ROOT}/kubernetes/workloads/nextcloud/overlays/tailscale/credentials.sops.yaml"
 readonly IMMICH_FILE="${REPO_ROOT}/kubernetes/workloads/immich/sso/immich-sso.sops.yaml"
 readonly OBSIDIAN_DIR="${REPO_ROOT}/kubernetes/workloads/obsidian/overlays/tailscale"
+readonly HOME_ASSISTANT_FILE="${REPO_ROOT}/kubernetes/workloads/home-assistant/overlays/tailscale/home-assistant-sso.sops.yaml"
 readonly NATSIDIAN_DIR="${REPO_ROOT}/kubernetes/workloads/natsidian/overlays/tailscale"
 readonly CLIENTS_FILE="${REPO_ROOT}/kubernetes/workloads/tsidp/base/clients.sops.yaml"
 readonly GRAFANA_FILE="${REPO_ROOT}/kubernetes/workloads/observability/overlays/tailscale/grafana-sso.sops.yaml"
@@ -137,6 +138,23 @@ immich_oauth="oauth:
   autoLaunch: false"
 sops_put "${IMMICH_FILE}" oauth.yaml "${immich_oauth}"
 
+# --- Home Assistant ---------------------------------------------------------------------------------------------
+read -r ha_id ha_secret < <(ensure_credentials "${HOME_ASSISTANT_FILE}" AUTH_OIDC_CLIENT_ID AUTH_OIDC_CLIENT_SECRET)
+# The `auth_oidc` package (docs/adr/031), mounted under /config/packages: the component itself is installed by an init
+# container. Everyone in the tailnet may sign in and gets the user role; the group `homelab-admins` makes an administrator
+# (roles are only applied when the Home Assistant user is first created). The tsidp token already carries `groups`
+# through extraClaims, so the groups scope is not asked for. The local login stays on.
+ha_package="auth_oidc:
+  client_id: ${ha_id}
+  client_secret: ${ha_secret}
+  discovery_url: https://idp.${tailnet_domain}/.well-known/openid-configuration
+  display_name: Tailscale
+  roles:
+    admin: homelab-admins
+  features:
+    include_groups_scope: false"
+sops_put "${HOME_ASSISTANT_FILE}" auth_oidc.yaml "${ha_package}"
+
 # --- Obsidian ---------------------------------------------------------------------------------------------------
 # One oauth2-proxy per vault in front of the tailnet Ingress; the home network path keeps the basic auth (ADR 027).
 # The image still asks for that basic auth, so the proxy sends it for the person who signed in: the header is built
@@ -212,17 +230,20 @@ clients="$(
     # The second and third are the user settings page (linking an account) and the mobile app.
     client_entry "${immich_id}" "${immich_secret}" "Immich" "https://fotos.${tailnet_domain}/auth/login" \
       "https://fotos.${tailnet_domain}/user-settings" "app.immich:///oauth-callback"
+    # The same callback serves the browser and the device-code sign-in of the phone app.
+    client_entry "${ha_id}" "${ha_secret}" "Home Assistant" "https://casa.${tailnet_domain}/auth/oidc/callback"
     printf '%s\n' "${obsidian_client_entries[@]}"
   } | jq -sc 'add'
 )"
 sops_put "${CLIENTS_FILE}" oidc-funnel-clients.json "${clients}"
 
-echo "OK: Grafana sign-in turned on, ArgoCD, Nextcloud, Immich and Obsidian clients set, tsidp clients written. Review with 'sops <file>' and commit:"
+echo "OK: Grafana sign-in turned on, ArgoCD, Nextcloud, Immich, Home Assistant and Obsidian clients set, tsidp clients written. Review with 'sops <file>' and commit:"
 echo "  ${GRAFANA_FILE#"${REPO_ROOT}"/}"
 echo "  ${ARGOCD_FILE#"${REPO_ROOT}"/}"
 echo "  ${NEXTCLOUD_FILE#"${REPO_ROOT}"/}"
 echo "  ${NEXTCLOUD_CREDENTIALS#"${REPO_ROOT}"/}"
 echo "  ${IMMICH_FILE#"${REPO_ROOT}"/}"
+echo "  ${HOME_ASSISTANT_FILE#"${REPO_ROOT}"/}"
 for dir in "${OBSIDIAN_DIR}" "${NATSIDIAN_DIR}"; do
   echo "  ${dir#"${REPO_ROOT}"/}/obsidian-sso.sops.yaml"
 done
@@ -230,5 +251,5 @@ echo "  ${CLIENTS_FILE#"${REPO_ROOT}"/}"
 for vault in "${obsidian_missing_owner[@]}"; do
   echo "WARNING: ${vault} has no owner yet, so nobody can open it through the tailnet: run again with --owner ${vault}=<e-mail>" >&2
 done
-echo "After ArgoCD syncs, tsidp, Grafana and Nextcloud restart by themselves (Reloader, docs/adr/032; Nextcloud takes a few minutes), and so do Immich and the Obsidian proxies."
+echo "After ArgoCD syncs, tsidp, Grafana and Nextcloud restart by themselves (Reloader, docs/adr/032; Nextcloud takes a few minutes), and so do Immich, Home Assistant and the Obsidian proxies."
 echo "If one does not: kubectl -n <namespace> rollout restart deploy/<name>"

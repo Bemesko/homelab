@@ -411,6 +411,8 @@ Home Assistant runs in the cluster and opens at `https://casa.<your-tailnet>`. I
 4. **Alexa:** enable authenticator-app 2FA on the Amazon account (SMS does not work) and add the **Alexa Devices** integration under *Settings → Devices & services*. The shopping list becomes a `todo` entity. Then, under *Alexa Devices → ⋮ → System options*, **turn off "Enable polling for changes"**: with polling on, Amazon returns 429 (Too Many Requests) every few cycles and every entity goes `unavailable`. The lists stay in sync both ways, because they arrive by push.
 5. **grocery-ops:** create a `grocery-ops` user in HA, generate a *long-lived access token* in its profile and store it as `*.sops.yaml` in the grocery-ops repo's `deploy/`. The app calls `http://home-assistant.home-assistant.svc:8123` (contract in ADR 009).
 
+6. **Sign in with Tailscale (optional, docs/adr/031):** after `scripts/sso-clients.sh` has run on the Pi, the login page has a *Tailscale* button (new users, administrator only for the `homelab-admins` group, at the first login). On the phone app it shows a 6-digit code and an address to open on another device. The local login stays as the emergency access and for the `grocery-ops` user.
+
 ## NAS off-site backup (restic → Hetzner Storage Box)
 
 Every day at 04:00 the `restic-backup` CronJob (namespace `backup`) sends the root of the NAS SSD to a Hetzner Storage Box BX11. It reads over read-only NFS, sends over SFTP with restic encryption and keeps 7 daily, 4 weekly and 6 monthly snapshots. The Storage Box also takes 7 daily snapshots of its own. OpenTofu creates the box (`infra/hetzner/`), with the state encrypted in git. See [ADR 019](docs/adr/019-offsite-backup-hetzner-restic.md).
@@ -506,7 +508,7 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
 
 ## Single sign-on (tsidp, issue #38)
 
-One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed; Grafana, ArgoCD, Nextcloud and Immich sign in with it, and the tailnet address of both Obsidian vaults is behind it** (Home Assistant follows, see the ADR).
+One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed; Grafana, ArgoCD, Nextcloud and Immich sign in with it, the tailnet address of both Obsidian vaults is behind it, and Home Assistant has a Tailscale button next to its local login** (the internal apps follow, see the ADR).
 
 ### 1. Tailscale admin console (once)
 

@@ -44,6 +44,7 @@ spec:
               [ -e /config/automations.yaml ] || echo '[]' > /config/automations.yaml
               [ -e /config/scenes.yaml ] || echo '[]' > /config/scenes.yaml
               [ -e /config/scripts.yaml ] || echo '{}' > /config/scripts.yaml
+              mkdir -p /config/packages /config/custom_components
               rm -f /config/.ha_run.lock
           resources:
             requests:
@@ -58,6 +59,30 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /config
+        # The OIDC sign-in component (docs/adr/031), at the version and sha256 of auth-oidc.env. It only installs
+        # files: it does nothing until the tailscale overlay adds the Secret with its configuration.
+        - name: install-auth-oidc
+          image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
+          command: [python3, /scripts/install-auth-oidc.py]
+          envFrom:
+            - configMapRef:
+                name: home-assistant-auth-oidc
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [NET_RAW]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: auth-oidc
+              mountPath: /scripts
+              readOnly: true
       containers:
         - name: home-assistant
           image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
@@ -115,3 +140,6 @@ spec:
         - name: configuration
           configMap:
             name: home-assistant-config
+        - name: auth-oidc
+          configMap:
+            name: home-assistant-auth-oidc

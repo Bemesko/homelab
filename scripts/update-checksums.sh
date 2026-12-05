@@ -18,6 +18,7 @@ readonly REPO_ROOT
 readonly SETUP="${REPO_ROOT}/scripts/setup-control-node.sh"
 readonly GROUP_VARS="${REPO_ROOT}/ansible/group_vars/all/main.yaml"
 readonly TAILSCALE="${REPO_ROOT}/ansible/roles/control_node_tailscale/defaults/main.yaml"
+readonly HOME_ASSISTANT_PIN="${REPO_ROOT}/kubernetes/workloads/home-assistant/base/auth-oidc.env"
 readonly GITHUB="https://github.com"
 # Every version that has a sha256 next to it: <dependency> <file> <name>
 readonly VERSION_PINS=(
@@ -41,6 +42,7 @@ readonly VERSION_PINS=(
   "moby/moby ${GROUP_VARS} claude_code_docker_version"
   "docker/buildx ${GROUP_VARS} claude_code_buildx_version"
   "docker/compose ${GROUP_VARS} claude_code_compose_version"
+  "christiaangoossens/hass-oidc-auth ${HOME_ASSISTANT_PIN} HASS_OIDC_VERSION"
 )
 
 WORK="$(mktemp -d)"
@@ -247,6 +249,11 @@ update() {
       version="$(version_of "${GROUP_VARS}" claude_code_compose_version)"
       release="${GITHUB}/docker/compose/releases/download/${version}"
       pin "${GROUP_VARS}" claude_code_compose_sha256 "${release}/docker-compose-linux-x86_64" "${release}/checksums.txt"
+      ;;
+    christiaangoossens/hass-oidc-auth)
+      version="$(version_of "${HOME_ASSISTANT_PIN}" HASS_OIDC_VERSION)"
+      pin "${HOME_ASSISTANT_PIN}" HASS_OIDC_SHA256 \
+        "${GITHUB}/christiaangoossens/hass-oidc-auth/releases/download/${version}/hass-oidc-auth.zip"
       ;;
     *)
       die "no sha256 pin is known for '$1' (known: $(all_dependencies | tr '\n' ' '))"

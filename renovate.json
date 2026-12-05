@@ -81,7 +81,7 @@
       "managerFilePatterns": [
         "/^ansible/group_vars/all/main\\.yaml$/",
         "/^ansible/roles/[^/]+/defaults/main\\.yaml$/",
-        "/^scripts/[^/]+\\.sh$/"
+        "/^scripts/[^/]+\\.sh$/", "/^kubernetes/workloads/home-assistant/base/auth-oidc\\.env$/"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?(?: extractVersion=(?<extractVersion>\\S+))?\\n(?:readonly )?[A-Za-z0-9_]+(?:: |=)\"?(?<currentValue>[A-Za-z0-9.+_-]+)\"?"
@@ -202,6 +202,11 @@
       "automerge": false
     },
     {
+      "description": "hass-oidc-auth is the sign-in of Home Assistant, only configured in the tailscale overlay (docs/adr/031), and the CI has no tailnet to exercise it: a person tries the login and merges",
+      "matchDepNames": ["christiaangoossens/hass-oidc-auth"],
+      "automerge": false
+    },
+    {
       "description": "Providers only take effect with a manual `make *-apply`",
       "matchManagers": ["terraform"],
       "automerge": false
@@ -227,14 +232,16 @@
         "tailscale/tailscale",
         "moby/moby",
         "docker/buildx",
-        "docker/compose"
+        "docker/compose",
+        "christiaangoossens/hass-oidc-auth"
       ],
       "postUpgradeTasks": {
         "commands": ["scripts/update-checksums.sh {{{depName}}}"],
         "fileFilters": [
           "ansible/group_vars/all/main.yaml",
           "ansible/roles/control_node_tailscale/defaults/main.yaml",
-          "scripts/setup-control-node.sh"
+          "scripts/setup-control-node.sh",
+          "kubernetes/workloads/home-assistant/base/auth-oidc.env"
         ]
       }
     },
