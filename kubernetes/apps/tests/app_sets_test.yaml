@@ -112,6 +112,44 @@ tests:
           pattern: "backupEnabled: false"
         documentIndex: 1
 
+  - it: the smoke app is one more element of both ApplicationSets, with the keys of a catalog file
+    set:
+      smokeApp.enabled: true
+      tailscaleOperator.enabled: false
+      nasStorage.enabled: false
+    asserts:
+      - equal:
+          path: spec.generators[1].list.elements[0].path.filename
+          value: k8s-app-smoke.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.generators[1].list.elements[0].repoURL
+          value: https://github.com/bernats-homelab/repotpl-k8s-app
+        documentIndex: 0
+      - matchRegex:
+          path: spec.generators[1].list.elements[0].imageDigest
+          pattern: ^sha256:[a-f0-9]{64}$
+        documentIndex: 0
+      - equal:
+          path: spec.generators[1].list.elements[0].sso
+          value: false
+        documentIndex: 1
+      - equal:
+          path: spec.generators[1].list.elements[0].database
+          value: {}
+        documentIndex: 1
+
+  - it: without the smoke app (production) the ApplicationSets read the catalog only
+    asserts:
+      - lengthEqual:
+          path: spec.generators
+          count: 1
+        documentIndex: 0
+      - lengthEqual:
+          path: spec.generators
+          count: 1
+        documentIndex: 1
+
   - it: the minimal profile (CI lite) renders no ApplicationSet
     set:
       minimal: true

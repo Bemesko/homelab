@@ -1,6 +1,6 @@
 # 033 — The platform contract for apps from other repos
 
-- **Status:** accepted. The platform side is built (the chart `kubernetes/platform/app`, the ApplicationSets and the catalog, the secrets script, the probes and the SLOs derived from it); the docs and the e2e of the smoke app, the shared pipelines, the new template and the move of the two existing apps follow (roadmap below)
+- **Status:** accepted. The platform side is built (the chart `kubernetes/platform/app`, the ApplicationSets and the catalog, the secrets script, the probes and the SLOs derived from it); the shared pipelines, the new template and the move of the two existing apps follow (roadmap below)
 - **Date:** 2026-12-05
 - **Amends:** [007](007-external-apps.md) (what an app repo holds, and where its version and image digest live), [014](014-postgres-backups-barman-rustfs.md) (the backup comes from the platform, not from the app's overlay) and [031](031-sso-tsidp.md) (the sign-in proxy of an app comes from the platform)
 
@@ -76,7 +76,7 @@ Decisions inside it:
 
 | Phase | What | State |
 |---|---|---|
-| 1 (3 PRs) | This ADR, the chart, the ApplicationSets, the catalog, Renovate and `ci-changes.sh` · the secrets script (`scripts/app-secrets.sh`), probes and SLOs derived from the catalog · docs and the e2e of the smoke app through the catalog | the first two are done |
+| 1 (3 PRs) | This ADR, the chart, the ApplicationSets, the catalog, Renovate and `ci-changes.sh` · the secrets script (`scripts/app-secrets.sh`), probes and SLOs derived from the catalog · docs and the e2e of the smoke app through the catalog | done: the platform (#192), the derived secrets, probes and SLOs (#193), and the docs and the smoke app in the e2e (this one) |
 | 2 | Shared pipelines `v1` (#40): CI, contract check and release by tag (`lib-app-ci`, `lib-app-release`), the pull request that onboards an app on its first release, `v*` tags ruleset | |
 | 3 | The template rewritten (Nuxt, Postgres, `deploy/base` only, English, local development with Docker Compose) | |
 | 4 | Move `grocery-ops` and `bernats-finances` to the catalog (below), then close the AppProject to Ingress and CNPG kinds and remove `ssoApps` | |
@@ -96,6 +96,7 @@ Each of them has a `Cluster` `<app>-db` in its own repo, with a backup in `s3://
 
 - **A new app is a tag, the pull request that the first release opens, and one command for the secrets** (roadmap, phases 1 and 2); nothing else here. The SLO, the probes, the Ingress, the proxy, the database and its backup come from the file.
 - **The app loses the say over Postgres** (version, parameters, extensions): the platform pins one image for everyone, grouped with the others by Renovate and never automerged (a major version migrates the data). An app that needs an extension gets a catalog option when the case comes, or leaves the contract.
-- **Not tested here, only by the e2e of phase 1's last pull request:** that the ApplicationSets are fine with an empty catalog, a multi-source Application with a KSOPS directory, and the image override. They render and pass the schema; the generator itself runs only in ArgoCD.
+- **Not tested by the chart tests, only by the e2e (`e2e-full`):** that the ApplicationSets are fine with an empty catalog, a multi-source Application with a KSOPS directory, and the image override. They render and pass the schema; the generator itself runs only in ArgoCD.
+- **The e2e walks the path with the template itself, not with a file of the catalog.** `smokeApp` (CI only) becomes one more element of both ApplicationSets, through a `list` generator with the keys of a catalog file, so production never has it and the CI does not need a second catalog. The e2e asserts what the platform half gives (the Application in `homelab-apps`, the Postgres cluster ready, the Secret `<app>-postgres-app` with a `uri`, and no backup, because there is no RustFS in CI). That the app reads it is only proved with the template v1 (phase 3): the v0.2.2 one never uses the database. `ScheduledBackup` and the WAL archive are covered by the chart tests, and for real by the first restore (phase 4).
 - **The reserved names of the platform** (`grafana`, `immich`...) are not checked by the chart for the catalog: the AppProject denies their namespaces and ArgoCD does not take over an Application it does not own.
 - **The unverified spike:** Renovate reading private GHCR packages for `imageDigest` (above).

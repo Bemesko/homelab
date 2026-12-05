@@ -51,12 +51,15 @@ apps:
 ssoApps:
   - grocery-ops
 
-# The template itself as an external app, enabled only in CI (Ansible external_apps_smoke_enabled):
-# the e2e proves the external repo -> AppProject -> Application path. Use a published tag.
+# The template itself as an app of the catalog (docs/adr/033), enabled only in CI (Ansible external_apps_smoke_enabled):
+# the e2e proves the whole path of a catalog app (the AppProject, its Application, and the Postgres cluster of the
+# platform). Not a file of kubernetes/apps/catalog, so production never gets it. Use a published tag, with the digest of
+# its image (the one its deploy/base pins).
 smokeApp:
   enabled: false
   repoURL: https://github.com/bernats-homelab/repotpl-k8s-app
   targetRevision: v0.2.2
+  imageDigest: sha256:b85e2cf1e6afe9ecee192ba0abe7d90b14df4fe053f634429981440424409488
 
 # SINGLE SOURCE of chart versions. Ansible reads this file for the initial ArgoCD
 # helm install, so the bootstrap and the self-managed release always use the same version.

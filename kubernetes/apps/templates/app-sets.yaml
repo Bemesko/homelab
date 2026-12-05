@@ -5,6 +5,8 @@ files (the git files generator, at the revision of this chart) and create two Ap
   <name>           the app's own repo (`deploy/base` at the tag of the file), in the homelab-apps AppProject
   <name>-platform  what the platform gives it (kubernetes/platform/app: Postgres with backup, Ingress, sign-in,
                    telemetry settings) and its secrets (kubernetes/workloads/apps/<name>)
+In CI (`smokeApp.enabled`) a list generator adds the template of the apps as one more app of the catalog, so the e2e
+walks the same path without a file in the catalog.
 The go templates of ArgoCD are written between backticks, so Helm leaves them alone.
 */}}
 {{- include "apps.checkCatalog" . }}
@@ -24,6 +26,7 @@ spec:
         revision: {{ .Values.targetRevision }}
         files:
           - path: kubernetes/apps/catalog/*.yaml
+{{- with (include "apps.smokeGenerator" .) }}{{ . | nindent 4 }}{{- end }}
   template:
     metadata:
       name: {{`'{{ trimSuffix ".yaml" .path.filename }}'`}}
@@ -70,6 +73,7 @@ spec:
         revision: {{ .Values.targetRevision }}
         files:
           - path: kubernetes/apps/catalog/*.yaml
+{{- with (include "apps.smokeGenerator" .) }}{{ . | nindent 4 }}{{- end }}
   template:
     metadata:
       name: {{`'{{ trimSuffix ".yaml" .path.filename }}-platform'`}}
