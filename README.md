@@ -508,7 +508,7 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
 
 ## Single sign-on (tsidp, issue #38)
 
-One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed; Grafana, ArgoCD, Nextcloud and Immich sign in with it, the tailnet address of both Obsidian vaults is behind it, and Home Assistant has a Tailscale button next to its local login** (the internal apps follow, see the ADR).
+One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed; Grafana, ArgoCD, Nextcloud and Immich sign in with it, the tailnet address of both Obsidian vaults is behind it, and Home Assistant has a Tailscale button next to its local login** (grocery-ops gets its own sign-in proxy with the app's next release; bernats-finances follows, see the ADR).
 
 ### 1. Tailscale admin console (once)
 

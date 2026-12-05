@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sso
+  # The app's directory adds the Reloader annotation (docs/adr/032) with the final name of the Secret.
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {}
+  template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
+          args:
+            # With --alpha-config the provider, the upstream, the bind address, the scope and PKCE come only from that
+            # file (the flags for them do not exist then: the proxy exits with "unknown flag"). The file is in the
+            # Secret, because it carries the client id and the tailnet name, which stay out of Git.
+            - --alpha-config=/secrets/alpha.yaml
+            # Straight to Tailscale, no "Sign in with" page. Anyone in the tailnet may sign in: these are household
+            # apps, and the tailnet is the household (ADR 031).
+            - --skip-provider-button=true
+            - --email-domain=*
+            # What the browser fetches without the cookie: the manifest and the icons of the PWA.
+            - --skip-auth-route=GET=^/manifest\.webmanifest$
+            - --skip-auth-route=GET=^/(favicon\.ico|pwa-[0-9]+x[0-9]+\.png|maskable-icon-[0-9]+x[0-9]+\.png|apple-touch-icon-[0-9]+x[0-9]+\.png)$
+            # The Tailscale Ingress terminates TLS and sets X-Forwarded-*.
+            - --reverse-proxy=true
+            - --cookie-secure=true
+            - --cookie-name=_sso
+            - --silence-ping-logging=true
+          envFrom:
+            # OAUTH2_PROXY_COOKIE_SECRET / _REDIRECT_URL (the flags that still exist next to the alpha file). A missing
+            # Secret keeps the pod from starting, and so keeps the tailnet address closed instead of open.
+            - secretRef:
+                name: sso
+          ports:
+            - name: http
+              containerPort: 4180
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 200m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: owner
+              mountPath: /secrets
+              readOnly: true
+      volumes:
+        - name: owner
+          secret:
+            secretName: sso
+            items:
+              - key: ALPHA_CONFIG
+                path: alpha.yaml

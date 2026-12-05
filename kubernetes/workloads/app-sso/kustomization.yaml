@@ -1,0 +1,15 @@
+# oauth2-proxy in front of the tailnet Ingress of an app from another repo (docs/adr/031), signing the person in with
+# Tailscale. Shared by the apps listed in `ssoApps` (kubernetes/apps/values.yaml): each one has a directory
+# `workloads/<app>-sso` that sets the namespace, the name prefix (<app>-) and the Secret `sso` (client, cookie secret,
+# alpha file), written by scripts/sso-clients.sh. The app's own Service is not touched: the cluster-internal callers
+# (the Alexa bridge) keep reaching it directly, and its repo only points the tailnet Ingress at the Service `<app>-sso`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# The directory of each app replaces this name with `<app>-sso`.
+labels:
+  - pairs:
+      app.kubernetes.io/name: sso
+    includeSelectors: true
+resources:
+  - deployment.yaml
+  - service.yaml

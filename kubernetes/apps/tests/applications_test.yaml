@@ -24,6 +24,7 @@ templates:
   - templates/opencost.yaml
   - templates/tsidp.yaml
   - templates/argocd-sso.yaml
+  - templates/app-sso.yaml
   - templates/reloader.yaml
   - templates/coredns-custom.yaml
   - templates/cert-manager.yaml
@@ -200,12 +201,38 @@ tests:
       - hasDocuments:
           count: 0
 
+  - it: the Tailscale sign-in of an app from another repo (docs/adr/031) is an Application of its own in the app's namespace, after the app
+    template: templates/app-sso.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: grocery-ops-sso
+      - equal:
+          path: spec.source.path
+          value: kubernetes/workloads/grocery-ops-sso
+      - equal:
+          path: spec.destination.namespace
+          value: grocery-ops
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "3"
+
+  - it: the app sign-in proxies are not rendered in CI (Tailscale off)
+    template: templates/app-sso.yaml
+    set:
+      tailscaleOperator.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
   - it: Reloader (docs/adr/032) watches only the namespaces of the workloads that ask for it; the tailnet ones only with the tailnet
     template: templates/reloader.yaml
     asserts:
       - equal:
           path: spec.sources[0].helm.valuesObject.reloader.namespaces
-          value: [observability, nextcloud, immich, tsidp, obsidian, natsidian, home-assistant]
+          value: [observability, nextcloud, immich, tsidp, obsidian, natsidian, home-assistant, grocery-ops]
       - equal:
           path: spec.destination.namespace
           value: reloader

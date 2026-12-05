@@ -84,7 +84,10 @@ all:
             - {name: natsidian, url: "https://natsidian.<your-tailnet>/oauth2/auth", status_class: 4xx}
             - {name: obsidian-pod, url: "https://<laptop-lan-ip>:30001/", status_class: 4xx, insecure_skip_verify: true}
             - {name: natsidian-pod, url: "https://<laptop-lan-ip>:30002/", status_class: 4xx, insecure_skip_verify: true}
-            - {name: grocery-ops, url: "https://grocery-ops.<your-tailnet>/api/categorias"}
+            # grocery-ops sits behind its own oauth2-proxy on the tailnet (ADR 031), so `/api/categorias` redirects to the
+            # sign-in: probe `/oauth2/auth` (401 without a session) before the app's repo points its Ingress at the proxy.
+            # It proves the Ingress and the proxy, no longer the database behind the app.
+            - {name: grocery-ops, url: "https://grocery-ops.<your-tailnet>/oauth2/auth", status_class: 4xx}
             - {name: bernats-finances, url: "https://bernats-finances.<your-tailnet>/api/categorias"}
             - {name: grafana, url: "https://grafana.<your-tailnet>/api/health"}
             # The login page reads the app configuration from the database, so it only answers 200 while Nextcloud
