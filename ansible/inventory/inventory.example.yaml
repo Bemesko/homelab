@@ -71,6 +71,8 @@ all:
           # Sends the Wake-on-LAN packets after a boot (issue #23, ADR 018).
           wol_sender_enabled: true
           # Probes behind the SLOs (ADR 024). Keep the names: the SLO specs select on them.
+          # The apps of the catalog (kubernetes/apps/catalog, ADR 033) are not listed here: their probes (`<app>` on /readyz,
+          # `<app>-sso` on /oauth2/auth) come from the catalog, with the tailnet domain this host reports.
           # The https URLs need the full MagicDNS name (the certificate is issued for it).
           # Apps with a database are probed on a read-only route that queries it, never on a
           # health route that answers without it.

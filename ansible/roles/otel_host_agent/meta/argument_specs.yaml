@@ -63,6 +63,14 @@ argument_specs:
             description: accept a self-signed certificate (only for the NodePort of a vault by IP, never for tailnet URLs)
             type: bool
             default: false
+      otel_host_agent_catalog_probes:
+        description: also probe every app of the catalog (kubernetes/apps/catalog) on its /readyz and, with sign-in, its /oauth2/auth
+        type: bool
+        default: false
+      otel_host_agent_catalog_dir:
+        description: directory with one <app>.yaml per app of the catalog
+        type: path
+        default: "{{ playbook_dir }}/../kubernetes/apps/catalog"
       otel_host_agent_tcp_probes:
         description: TCP connect probes counted for the SLOs (ADR 024)
         type: list
