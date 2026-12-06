@@ -6,14 +6,23 @@ Pipeline pieces the homelab app repositories use by reference, never by copy (#4
 
 | Kind | Where | How an app uses it |
 |---|---|---|
-| Composite action (steps inside a job) | `pipelines/actions/<name>/action.yaml` | `uses: Bemesko/homelab/pipelines/actions/<name>@main` in a step |
-| Reusable workflow (whole jobs) | `.github/workflows/lib-<name>.yaml` | `uses: Bemesko/homelab/.github/workflows/lib-<name>.yaml@main` in a job |
+| Composite action (steps inside a job) | `pipelines/actions/<name>/action.yaml` | `uses: Bemesko/homelab/pipelines/actions/<name>@v1` in a step |
+| Reusable workflow (whole jobs) | `.github/workflows/lib-<name>.yaml` | `uses: Bemesko/homelab/.github/workflows/lib-<name>.yaml@v1` in a job |
 
 GitHub only loads reusable workflows from `.github/workflows/`, without subfolders, so only composite actions can live in this folder. There is no reusable workflow yet.
 
+## Versions
+
+The pipelines are versioned apart from everything else in this repository, and apart from the contract of an app (`contract: v1` in the catalog, [ADR 033](../docs/adr/033-app-platform-contract.md)):
+
+- `v1.Y.Z` is an immutable tag; `v1` is a tag that moves to the latest `v1.Y.Z`. Callers use `@v1`, so a fix reaches them at their next run, and a breaking change needs a new major (`v2`) that they move to on purpose.
+- Cut one with *Actions → pipelines-release → Run workflow* from `main` (it refuses a version that exists). It also makes a GitHub Release whose notes list the pull requests since the previous one.
+- A major on its way out is listed in [deprecations.yaml](deprecations.yaml); the reusable workflows warn in the run of a caller that is on it.
+- Until the first tag exists (`v1.0.0`), callers that already use a piece (`dispatch-homelab-update`) reference `@main`; move them to `@v1` after the first release.
+
 ## Rules
 
-- Callers reference `@main`. `main` only takes pull requests with a green `ci-ok`, but the homelab CI does not run these files: check a change in one app before relying on it, and keep inputs backwards compatible.
+- A change that is not backwards compatible (a removed or renamed input, another behaviour of a step) is a new major, never a `v1.Y.Z`. `main` only takes pull requests with a green `ci-ok`, but the homelab CI does not run these files yet, so check a change in one app before cutting a release.
 - Public repository: no secrets, hostnames or tailnet names. Credentials arrive as inputs from the caller.
 - Pin third-party actions by commit SHA.
 

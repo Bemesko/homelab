@@ -1,0 +1,10 @@
+# Majors of the shared pipelines that the app repositories should leave (docs/adr/033).
+# The reusable workflows (.github/workflows/lib-*.yaml) read this file from main and print a `::warning::` in the run of
+# a caller that is on a listed major, so an upgrade is asked for in the logs before a major is retired. Nothing is
+# listed yet: v1 is the first major.
+#
+#   v1:
+#     use: v2                # the major to move to
+#     until: 2027-06-30      # the date after which the major may stop working
+#     notes: what changes    # one line, shown in the warning
+deprecated: {}

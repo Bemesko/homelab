@@ -613,7 +613,7 @@ Own apps live in separate repos, generated from the template [bernats-homelab/re
 | `/healthz` (liveness) and `/readyz` (readiness, 200 or 503, no body) | The Postgres cluster `<name>-postgres` (CloudNativePG) **with a backup that cannot be turned off**, and its S3 user in RustFS |
 | `DATABASE_URL` from the Secret `<name>-postgres-app`, key `uri` | The tailnet Ingress and the sign-in proxy (on unless the file says `sso: false` with a reason) |
 | Optional `envFrom` of the ConfigMap `<name>-otel` | The OpenTelemetry settings, the probe on `/readyz`, and an availability SLO |
-| The image `app-image` as a placeholder (the digest comes from the catalog) | The image digest, and the new versions (Renovate) |
+| The image `app-image` as a placeholder (the digest comes from the catalog) | The image digest, and the new versions (a pull request opened by the release of the app) |
 
 The file, with the checks in [the chart schema](kubernetes/platform/app/values.schema.json) (the catalog file is the `app` value of the platform chart):
 
@@ -635,7 +635,7 @@ Until the shared pipelines (#40) and the new template (#196) exist, the app repo
 3. **On the Pi, on that branch**: `scripts/app-secrets.sh <name>`. It makes the sign-in client and the backup keys (the same key in the app's Secret and in RustFS), writes `kubernetes/workloads/apps/<name>/` and prints nothing secret; re-running keeps what exists, `--rotate` makes new ones. Commit what it lists (or pass `--commit`) and push.
 4. Open the pull request and merge it. ArgoCD creates `<name>` and `<name>-platform`; Reloader restarts the proxy once its Secret syncs, and the control node picks up the probes at the next `make control-node` (it reads the same catalog).
 
-A new version: the release in the app repo asks Renovate to open the pull request that changes `targetRevision` and `imageDigest` together, which merges by itself ([ADR 021](docs/adr/021-dependency-updates-renovate.md)). Taking a file out of the catalog never deletes the database: the `<name>-platform` Application stays, and the cluster is deleted by hand.
+A new version: the release job of the app starts `catalog-update.yaml` here with the tag and the digest, and it opens the pull request that changes `targetRevision` and `imageDigest` together, which merges by itself (not built yet, [ADR 033](docs/adr/033-app-platform-contract.md) phase 2: until then, make that pull request by hand). Renovate does not touch the catalog, because it could not read a private image. Taking a file out of the catalog never deletes the database: the `<name>-platform` Application stays, and the cluster is deleted by hand.
 
 Repos from the personal `Bemesko` account must be **public**, and so must their GHCR package: the GitHub App credential only covers the org. The e2e walks the whole path with the template itself as a catalog app (`smokeApp`, Ansible `external_apps_smoke_enabled=true`), without a file in the catalog.
 
@@ -650,7 +650,7 @@ apps:
     targetRevision: v0.1.0
 ```
 
-The Application syncs `deploy/overlays/tailscale`, which ends up at `https://<name>.<your-tailnet>`. A new version is a Renovate pull request as above, and `values.schema.json` only accepts `bernats-homelab/*` or `Bemesko/*` repos and `vX.Y.Z` tags. Do not add new apps here: an app is in the catalog or under `apps:`, never both (the chart fails).
+The Application syncs `deploy/overlays/tailscale`, which ends up at `https://<name>.<your-tailnet>`. A new version is a Renovate pull request (the release asks for it), and `values.schema.json` only accepts `bernats-homelab/*` or `Bemesko/*` repos and `vX.Y.Z` tags. Do not add new apps here: an app is in the catalog or under `apps:`, never both (the chart fails).
 
 All of these Applications run in the `homelab-apps` AppProject. It does not allow cluster-scoped resources (other than `Namespace`) nor the system and platform namespaces.
 

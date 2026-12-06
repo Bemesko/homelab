@@ -1,0 +1,72 @@
+name: pipelines-release
+
+# Versions the shared pipelines (docs/adr/033, #40): cuts the immutable tag `vMAJOR.MINOR.PATCH` and moves the tag
+# `vMAJOR` to it. The app repositories call `@vMAJOR`, so a fix reaches them at their next run and a breaking change
+# waits for a new major. Run it from main: Actions -> pipelines-release -> Run workflow.
+# Not to be confused with the contract version of an app (`contract: v1`, the catalog).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to cut, for example v1.0.0 (the moving tag v1 follows)"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: pipelines-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the tags and the GitHub Release
+    steps:
+      - name: Check the version and the ref
+        env:
+          VERSION: ${{ inputs.version }}
+          REF: ${{ github.ref }}
+        run: |
+          if [[ "${REF}" != "refs/heads/main" ]]; then
+            echo "::error::run it from main, not from ${REF}"
+            exit 1
+          fi
+          if ! [[ "${VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'${VERSION}' is not a version (vMAJOR.MINOR.PATCH)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Tag it
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          major="${VERSION%%.*}"
+          if git rev-parse -q --verify "refs/tags/${VERSION}" >/dev/null; then
+            echo "::error::${VERSION} already exists: a released version never moves (cut the next one)"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${VERSION}" -m "Shared pipelines ${VERSION}"
+          # The moving tag (v1) follows the latest release of its major.
+          git tag -f -a "${major}" -m "Shared pipelines ${major} (${VERSION})"
+          git push origin "refs/tags/${VERSION}"
+          git push --force origin "refs/tags/${major}"
+          echo "### ${VERSION}" >>"${GITHUB_STEP_SUMMARY}"
+          echo "Callers on \`@${major}\` get it at their next run." >>"${GITHUB_STEP_SUMMARY}"
+
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          # Notes from the pull requests since the previous release: what an app owner reads before upgrading.
+          gh release create "${VERSION}" --verify-tag --title "Shared pipelines ${VERSION}" --generate-notes --latest=false
