@@ -7,8 +7,8 @@ app's `deploy/base` and the host on the tailnet. The `apps` and `app-platform` A
 
 ```yaml
 repoURL: https://github.com/<owner>/<repo>   # bernats-homelab or Bemesko, public for Bemesko
-targetRevision: vX.Y.Z                       # a release tag, never a branch (Renovate bumps it)
-imageDigest: sha256:...                      # of ghcr.io/<owner>/<repo>:<targetRevision> (Renovate bumps it)
+targetRevision: vX.Y.Z                       # a release tag, never a branch (the release of the app bumps it)
+imageDigest: sha256:...                      # of ghcr.io/<owner>/<repo>:<targetRevision> (the release of the app bumps it)
 host: <name>                                 # optional, name on the tailnet
 sso: true                                    # optional, default true; false needs `ssoReason`
 database: {}                                 # optional: Postgres with backup; size, backupSchedule, restoreFrom

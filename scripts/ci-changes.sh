@@ -24,7 +24,7 @@ profile_for() {
     # the tofu-validate hook in lint covers fmt + validate.
     infra/*) echo none ;;
     # Shared pipeline library: only the app repositories run it.
-    pipelines/*) echo none ;;
+    pipelines/* | .github/workflows/pipelines-release.yaml) echo none ;;
     kubernetes/apps/values.yaml) values_profile ;;
     kubernetes/apps/catalog/*.yaml) catalog_profile "$1" ;;
     kubernetes/values/* | kubernetes/workloads/* | kubernetes/platform/*) echo full ;;
