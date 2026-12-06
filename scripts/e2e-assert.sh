@@ -635,9 +635,9 @@ if [[ "${health}" != "ok" ]]; then
 fi
 
 # The smoke app is an app of the catalog (smokeApp in kubernetes/apps/values.yaml, docs/adr/033): the platform chart gave
-# it a Postgres cluster. Whether the app uses it only shows with the template v1 (the v0.2.2 one never reads it), and the
-# backup is off in CI (no RustFS), so this proves the platform half of the contract: the cluster and the Secret
-# `<app>-postgres-app` that the app reads `uri` from.
+# it a Postgres cluster, and the template v1 reads the Secret `<app>-postgres-app` (DATABASE_URL). So this checks both
+# halves: the platform (cluster and Secret) and the app (/readyz follows the database, and the notes API answers
+# through the API server's proxy). The backup is off in CI (no RustFS).
 echo "==> Platform of the smoke app: Postgres cluster ready, Secret <app>-postgres-app with a uri"
 kubectl -n app-template wait cluster.postgresql.cnpg.io/app-template-postgres --for=condition=Ready --timeout=600s
 uri="$(kubectl -n app-template get secret app-template-postgres-app -o jsonpath='{.data.uri}' | base64 -d)"
@@ -647,6 +647,27 @@ if [[ "${uri}" != postgresql://* ]]; then
 fi
 if [[ -n "$(kubectl -n app-template get scheduledbackup.postgresql.cnpg.io -o name)" ]]; then
   echo "ERROR: the smoke app has a ScheduledBackup although there is no RustFS in CI (backupEnabled is false)" >&2
+  exit 1
+fi
+
+# The app reads the database: /readyz is 200 once the migrations and the connection are done (retried, the migrations
+# run in the background at boot), and the notes API answers an empty list on a fresh database.
+echo "==> Smoke app reads its database: /readyz is 200 and GET /api/notes is []"
+ready_ok=false
+for _ in $(seq 1 30); do
+  if kubectl get --raw /api/v1/namespaces/app-template/services/app-template:http/proxy/readyz >/dev/null 2>&1; then
+    ready_ok=true
+    break
+  fi
+  sleep 5
+done
+if [[ "${ready_ok}" != true ]]; then
+  echo "ERROR: /readyz of the smoke app did not answer 200 in time" >&2
+  exit 1
+fi
+notes="$(kubectl get --raw /api/v1/namespaces/app-template/services/app-template:http/proxy/api/notes)"
+if [[ "${notes}" != "[]" ]]; then
+  echo "ERROR: GET /api/notes answered '${notes}', expected []" >&2
   exit 1
 fi
 
