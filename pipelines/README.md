@@ -18,7 +18,7 @@ The pipelines are versioned apart from everything else in this repository, and a
 - `v1.Y.Z` is an immutable tag; `v1` is a tag that moves to the latest `v1.Y.Z`. Callers use `@v1`, so a fix reaches them at their next run, and a breaking change needs a new major (`v2`) that they move to on purpose.
 - Cut one with *Actions → pipelines-release → Run workflow* from `main` (it refuses a version that exists). It also makes a GitHub Release whose notes list the pull requests since the previous one.
 - A major on its way out is listed in [deprecations.yaml](deprecations.yaml); the reusable workflows warn in the run of a caller that is on it.
-- Until the first tag exists (`v1.0.0`), callers that already use a piece (`dispatch-homelab-update`) reference `@main`; move them to `@v1` after the first release.
+- Until the first tag exists (`v1.0.0`), callers that already use a piece (`dispatch-homelab-update`) reference `@main`, and the reusable workflows need `pipelines-ref: main` (their default is `v1`); move them to `@v1` after the first release.
 
 ## Layout of this folder
 
@@ -71,11 +71,23 @@ jobs:
 
 `pipelines-ref` (default `v1`) is the ref of this repository that holds the scripts and fixtures; keep it at the major the workflow is called at. The workflow also prints the deprecation notice of its major (`deprecations.yaml`, read from `main`).
 
+### `lib-app-release`
+
+The release of an app, started by the push of a version tag (the app's own `release.yaml` is a caller of a few lines, see the header of [lib-app-release.yaml](../.github/workflows/lib-app-release.yaml)). It checks that the tag is `vMAJOR.MINOR.PATCH` and on the default branch, builds `ghcr.io/<repository>:<tag>` from the Dockerfile and pushes it, makes the GitHub Release, and tells the homelab the tag and the digest (`dispatch-homelab-update` → `catalog-update.yaml`, which opens the onboarding or bump pull request). Run again for the same tag it keeps the image that is there: a published tag never moves, and nothing is written to the app repository, because the tag points at the commit that was built.
+
+| Input | |
+|---|---|
+| `name` | the name of the app, only when it is not the repository's (a new app) |
+| `working-directory`, `dockerfile` | where the app is |
+| `homelab-dispatch-client-id` and the secret `homelab-dispatch-private-key` | the dispatch App ([ADR 021](../docs/adr/021-dependency-updates-renovate.md#the-dispatch-app-bemesko-homelab-dispatch)); without them the release still happens and the notice is skipped (start *catalog-update* by hand) |
+
+The package must be public, like the repository: ArgoCD pulls it without credentials. Set it once, in the package settings on GitHub, after the first release. The tag ruleset (`v*.*.*` only from `main`) lives in `infra/github`.
+
 ## Actions
 
 ### `dispatch-homelab-update`
 
-Last step of an app's release job: starts the homelab's Renovate workflow, which opens (and automerges) the pull request with the new tag.
+Last step of an app's release job (`lib-app-release` does it for an app of the catalog). With `tag` and `digest` it starts `catalog-update.yaml` of the homelab, which opens the onboarding or the bump pull request (a bump is automerged). Without them (an app still under `apps:`) it starts the homelab's Renovate workflow, which opens (and automerges) the pull request with the new tag.
 
 ```yaml
 - name: Update the homelab

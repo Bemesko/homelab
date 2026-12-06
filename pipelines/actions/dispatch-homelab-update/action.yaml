@@ -1,7 +1,9 @@
 name: dispatch-homelab-update
 description: >-
-  Asks the homelab to pick up the release just published, instead of waiting for the daily run: starts
-  the Renovate workflow of Bemesko/homelab (docs/adr/021). Add it as the last step of an app's release job.
+  Asks the homelab to pick up the release just published, instead of waiting for the daily run. With `tag` and
+  `digest` (an app of the catalog, docs/adr/033) it starts catalog-update.yaml, which opens the onboarding or the bump
+  pull request; without them (an app still under `apps:`) it starts the Renovate workflow (docs/adr/021). Add it as
+  the last step of an app's release job.
 
 inputs:
   client-id:
@@ -10,6 +12,22 @@ inputs:
     default: ""
   private-key:
     description: Private key of the bemesko-homelab-dispatch GitHub App.
+    required: false
+    default: ""
+  repo:
+    description: Repository of the app, owner/name. Only with tag and digest.
+    required: false
+    default: ${{ github.repository }}
+  name:
+    description: Name of the app when it is not the name of the repository (a new app only). Only with tag and digest.
+    required: false
+    default: ""
+  tag:
+    description: Release tag (vMAJOR.MINOR.PATCH) just published. With digest, the app is updated through catalog-update.yaml.
+    required: false
+    default: ""
+  digest:
+    description: Digest (sha256:...) of the image pushed for the tag.
     required: false
     default: ""
 
@@ -35,13 +53,32 @@ runs:
       env:
         CLIENT_ID: ${{ inputs.client-id }}
         GH_TOKEN: ${{ steps.token.outputs.token }}
+        REPO: ${{ inputs.repo }}
+        APP_NAME: ${{ inputs.name }}
+        TAG: ${{ inputs.tag }}
+        DIGEST: ${{ inputs.digest }}
       run: |
-        later="The daily Renovate run of the homelab picks the release up."
+        if [[ -n "${TAG}" && -n "${DIGEST}" ]]; then
+          workflow=catalog-update.yaml
+          later="Run the workflow by hand: Actions -> catalog-update in Bemesko/homelab, with ${REPO} ${TAG} ${DIGEST}."
+        else
+          workflow=renovate.yaml
+          later="The daily Renovate run of the homelab picks the release up."
+        fi
         if [[ -z "${CLIENT_ID}" ]]; then
           echo "::notice::homelab dispatch not configured in this repository. ${later}"
-        elif [[ -n "${GH_TOKEN}" ]] &&
-          gh api --method POST repos/Bemesko/homelab/actions/workflows/renovate.yaml/dispatches -f ref=main; then
-          echo "::notice::homelab update started: https://github.com/Bemesko/homelab/actions/workflows/renovate.yaml"
+        elif [[ -z "${GH_TOKEN}" ]]; then
+          echo "::warning::could not start the homelab update. ${later}"
+        elif [[ "${workflow}" == "catalog-update.yaml" ]]; then
+          args=(-f "repo=${REPO}" -f "tag=${TAG}" -f "digest=${DIGEST}")
+          [[ -z "${APP_NAME}" ]] || args+=(-f "name=${APP_NAME}")
+          if gh workflow run "${workflow}" --repo Bemesko/homelab --ref main "${args[@]}"; then
+            echo "::notice::homelab update started: https://github.com/Bemesko/homelab/actions/workflows/${workflow}"
+          else
+            echo "::warning::could not start the homelab update. ${later}"
+          fi
+        elif gh api --method POST "repos/Bemesko/homelab/actions/workflows/${workflow}/dispatches" -f ref=main; then
+          echo "::notice::homelab update started: https://github.com/Bemesko/homelab/actions/workflows/${workflow}"
         else
           echo "::warning::could not start the homelab update. ${later}"
         fi
