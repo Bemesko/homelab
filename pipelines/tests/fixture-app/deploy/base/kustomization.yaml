@@ -1,0 +1,11 @@
+# What an app delivers (docs/adr/033): a Deployment and a Service, with no namespace and nothing of the environment.
+# The image is the placeholder `app-image`; the platform (or the CI) sets it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/name: fixture-app
+    includeSelectors: true
+resources:
+  - deployment.yaml
+  - service.yaml

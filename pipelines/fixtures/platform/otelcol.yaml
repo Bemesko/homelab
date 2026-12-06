@@ -1,0 +1,110 @@
+# What the platform gives an app for telemetry (docs/adr/033), for the e2e of the shared pipelines: the ConfigMap
+# `__APP__-otel` (the app reads it with `envFrom`) and a collector that prints what it receives (the debug exporter),
+# where the e2e looks for spans and metrics. The same image and version as the otel-agent of the cluster.
+# `__APP__` is replaced by scripts/render-fixtures.sh.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: __APP__-otel
+data:
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://__APP__-otelcol:4318
+  OTEL_METRIC_EXPORT_INTERVAL: "5000"
+  OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=ci
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: __APP__-otelcol
+data:
+  config.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          http:
+            endpoint: 0.0.0.0:4318
+    exporters:
+      debug:
+        verbosity: detailed
+    extensions:
+      health_check:
+        endpoint: 0.0.0.0:13133
+    service:
+      extensions: [health_check]
+      pipelines:
+        traces:
+          receivers: [otlp]
+          exporters: [debug]
+        metrics:
+          receivers: [otlp]
+          exporters: [debug]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: __APP__-otelcol
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: otelcol
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: otelcol
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: otelcol
+          # The release of kubernetes/values/otel-agent.yaml
+          # yamllint disable-line rule:line-length
+          image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.163.2@sha256:7f22d2a6748110ffb6a59bc0df448bccbf501cdb667d610ede4c61d3863d5849
+          args: [--config=/conf/config.yaml]
+          ports:
+            - name: otlp-http
+              containerPort: 4318
+            - name: health
+              containerPort: 13133
+          readinessProbe:
+            httpGet:
+              path: /
+              port: health
+          livenessProbe:
+            httpGet:
+              path: /
+              port: health
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: config
+              mountPath: /conf
+      volumes:
+        - name: config
+          configMap:
+            name: __APP__-otelcol
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: __APP__-otelcol
+spec:
+  selector:
+    app.kubernetes.io/component: otelcol
+  ports:
+    - name: otlp-http
+      port: 4318
+      targetPort: otlp-http

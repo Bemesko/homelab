@@ -1,0 +1,29 @@
+name: pipelines-test
+
+# Self-test of the shared pipelines (docs/adr/033, #40): their scripts, and the reusable CI workflow against a fixture
+# app that follows the platform contract (pipelines/tests/fixture-app). Called by ci.yaml when a pull request changes
+# pipelines/, a reusable workflow or the k3s version; on demand too.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Unit tests of the scripts
+        run: python3 -m unittest discover -s pipelines/tests -v
+
+  app-ci:
+    uses: ./.github/workflows/lib-app-ci.yaml
+    with:
+      name: fixture-app
+      working-directory: pipelines/tests/fixture-app
+      # The scripts and fixtures of this very commit, not of a tag.
+      pipelines-ref: ${{ github.event.pull_request.head.sha || github.sha }}
