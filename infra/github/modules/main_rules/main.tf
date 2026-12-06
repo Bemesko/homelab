@@ -144,3 +144,38 @@ resource "github_repository_ruleset" "main" {
     }
   }
 }
+
+# The version tags of a release (`vMAJOR.MINOR.PATCH`, ADR 033): a published tag never moves and never goes away, because
+# the image, the GitHub Release and the catalog entry are made from it. On an app repository, where the push of a tag IS
+# the release (lib-app-release), only the repository Admin role can create one; the workflow itself checks that the tagged
+# commit is on the default branch. On the strict repository (the homelab) the pipelines-release workflow makes the tags
+# with the repository token, so creating stays open there and only moving or deleting is refused. The moving major (`v1`)
+# does not match the pattern.
+resource "github_repository_ruleset" "release_tags" {
+  name        = "release-tags"
+  repository  = var.repository
+  target      = "tag"
+  enforcement = "active"
+
+  conditions {
+    ref_name {
+      include = ["refs/tags/v*.*.*"]
+      exclude = []
+    }
+  }
+
+  dynamic "bypass_actors" {
+    for_each = local.strict ? [] : [1]
+    content {
+      actor_id    = 5
+      actor_type  = "RepositoryRole"
+      bypass_mode = "always"
+    }
+  }
+
+  rules {
+    creation = !local.strict
+    update   = true
+    deletion = true
+  }
+}
