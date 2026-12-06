@@ -29,7 +29,7 @@ if [[ "${profile}" == "full" ]]; then
   if grep -A1 '^offsiteBackup:' kubernetes/apps/values.yaml | grep -q 'enabled: true'; then
     offsite_backup=true
   fi
-  apps=(root argocd hello-world cloudnative-pg cert-manager barman-cloud-plugin immich-database immich obsidian natsidian lan-proxy home-assistant-database home-assistant nextcloud-database nextcloud k8s-app-smoke k8s-app-smoke-platform grocery-ops prometheus loki tempo observability otel-gateway otel-agent grafana opencost reloader)
+  apps=(root argocd hello-world cloudnative-pg cert-manager barman-cloud-plugin immich-database immich obsidian natsidian lan-proxy home-assistant-database home-assistant nextcloud-database nextcloud app-template app-template-platform grocery-ops prometheus loki tempo observability otel-gateway otel-agent grafana opencost reloader)
   if [[ "${offsite_backup}" == "true" ]]; then
     apps+=(backup)
   fi
@@ -622,13 +622,13 @@ else
 fi
 
 echo "==> External app (repotpl-k8s-app) in the homelab-apps AppProject answers /healthz"
-project="$(kubectl -n argocd get application/k8s-app-smoke -o jsonpath='{.spec.project}')"
+project="$(kubectl -n argocd get application/app-template -o jsonpath='{.spec.project}')"
 if [[ "${project}" != "homelab-apps" ]]; then
-  echo "ERROR: k8s-app-smoke is in project '${project}', expected homelab-apps" >&2
+  echo "ERROR: app-template is in project '${project}', expected homelab-apps" >&2
   exit 1
 fi
-kubectl -n k8s-app-smoke rollout status deployment/app-template --timeout=300s
-health="$(kubectl get --raw /api/v1/namespaces/k8s-app-smoke/services/app-template:http/proxy/healthz)"
+kubectl -n app-template rollout status deployment/app-template --timeout=300s
+health="$(kubectl get --raw /api/v1/namespaces/app-template/services/app-template:http/proxy/healthz)"
 if [[ "${health}" != "ok" ]]; then
   echo "ERROR: unexpected response from the external app: '${health}'" >&2
   exit 1
@@ -639,13 +639,13 @@ fi
 # backup is off in CI (no RustFS), so this proves the platform half of the contract: the cluster and the Secret
 # `<app>-postgres-app` that the app reads `uri` from.
 echo "==> Platform of the smoke app: Postgres cluster ready, Secret <app>-postgres-app with a uri"
-kubectl -n k8s-app-smoke wait cluster.postgresql.cnpg.io/k8s-app-smoke-postgres --for=condition=Ready --timeout=600s
-uri="$(kubectl -n k8s-app-smoke get secret k8s-app-smoke-postgres-app -o jsonpath='{.data.uri}' | base64 -d)"
+kubectl -n app-template wait cluster.postgresql.cnpg.io/app-template-postgres --for=condition=Ready --timeout=600s
+uri="$(kubectl -n app-template get secret app-template-postgres-app -o jsonpath='{.data.uri}' | base64 -d)"
 if [[ "${uri}" != postgresql://* ]]; then
-  echo "ERROR: the Secret k8s-app-smoke-postgres-app has no postgresql:// uri" >&2
+  echo "ERROR: the Secret app-template-postgres-app has no postgresql:// uri" >&2
   exit 1
 fi
-if [[ -n "$(kubectl -n k8s-app-smoke get scheduledbackup.postgresql.cnpg.io -o name)" ]]; then
+if [[ -n "$(kubectl -n app-template get scheduledbackup.postgresql.cnpg.io -o name)" ]]; then
   echo "ERROR: the smoke app has a ScheduledBackup although there is no RustFS in CI (backupEnabled is false)" >&2
   exit 1
 fi

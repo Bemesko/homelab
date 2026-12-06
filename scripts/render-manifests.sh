@@ -66,7 +66,7 @@ render_local() {
   done
   # The smoke app of the CI (smokeApp): the platform chart with the values its list generator hands over, as in the e2e.
   echo "---"
-  helm template k8s-app-smoke "${platform_chart}" -n k8s-app-smoke --set name=k8s-app-smoke \
+  helm template app-template "${platform_chart}" -n app-template --set name=app-template \
     --set tailscaleEnabled=false --set backupEnabled=false \
     --set-json "app=$(python3 -c 'import json, sys, yaml; s = yaml.safe_load(open(sys.argv[1]))["smokeApp"]; print(json.dumps({"repoURL": s["repoURL"], "targetRevision": s["targetRevision"], "imageDigest": s["imageDigest"], "database": {}, "sso": False, "ssoReason": "the smoke app of the CI has no one to sign in"}))' "${REPO_ROOT}/kubernetes/apps/values.yaml")"
   local dir
