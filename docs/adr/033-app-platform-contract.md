@@ -77,7 +77,7 @@ Decisions inside it:
 | Phase | What | State |
 |---|---|---|
 | 1 (3 PRs) | This ADR, the chart, the ApplicationSets, the catalog, Renovate and `ci-changes.sh` · the secrets script (`scripts/app-secrets.sh`), probes and SLOs derived from the catalog · docs and the e2e of the smoke app through the catalog | done: the platform (#192), the derived secrets, probes and SLOs (#193), and the docs and the smoke app in the e2e (this one) |
-| 2 (3 PRs) | Shared pipelines `v1` (#40): versioning (`pipelines-release.yaml`, `pipelines/deprecations.yaml`) and this decision · CI and the contract check (`lib-app-ci`) · release by tag (`lib-app-release`) and `catalog-update.yaml`, which opens the onboarding and bump pull requests; a ruleset for the `v*.*.*` tags in `infra/github` (a separate pull request, applied from the control node) | in progress |
+| 2 (3 PRs) | Shared pipelines `v1` (#40): versioning (`pipelines-release.yaml`, `pipelines/deprecations.yaml`) and this decision · CI and the contract check (`lib-app-ci`) · release by tag (`lib-app-release`) and `catalog-update.yaml`, which opens the onboarding and bump pull requests; a ruleset for the `v*.*.*` tags in `infra/github` ([ADR 020](020-github-rules-as-code.md), applied from the control node) | in progress |
 | 3 | The template rewritten (Nuxt, Postgres, `deploy/base` only, English, local development with Docker Compose) | |
 | 4 | Move `grocery-ops` and `bernats-finances` to the catalog (below), then close the AppProject to Ingress and CNPG kinds and remove `ssoApps` | |
 | 5 | Dashboards and alerts that find an app by `service_name` (#41) | |
