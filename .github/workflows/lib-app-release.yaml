@@ -1,0 +1,158 @@
+name: lib-app-release
+
+# Shared release of an app of the homelab platform (docs/adr/033, #40). The app repository calls it from a thin workflow
+# that runs when a version tag is pushed to main:
+#
+#   on:
+#     push:
+#       tags: ["v*.*.*"]
+#   permissions: {}
+#   jobs:
+#     release:
+#       uses: Bemesko/homelab/.github/workflows/lib-app-release.yaml@v1
+#       permissions:
+#         contents: write # the GitHub Release
+#         packages: write # the image
+#       with:
+#         name: my-app
+#         homelab-dispatch-client-id: ${{ vars.HOMELAB_DISPATCH_CLIENT_ID }}
+#       secrets:
+#         homelab-dispatch-private-key: ${{ secrets.HOMELAB_DISPATCH_PRIVATE_KEY }}
+#
+# The tag is the release: it builds the image ghcr.io/<repository>:<tag>, makes the GitHub Release and tells the homelab
+# the tag and the digest (catalog-update.yaml there opens the pull request that onboards or updates the app). The
+# app never writes its digest anywhere: the tag points at the commit that was built, so the digest cannot be in it.
+# Run again for the same tag it reuses the image that is there: a published tag never moves.
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: "Name of the app, as in the catalog (needed when it is not the name of the repository)"
+        type: string
+        default: ""
+      working-directory:
+        description: "Folder of the app inside the repository (the Dockerfile is relative to it)"
+        type: string
+        default: "."
+      dockerfile:
+        description: "Dockerfile, relative to working-directory"
+        type: string
+        default: Dockerfile
+      homelab-dispatch-client-id:
+        description: "Client ID of the bemesko-homelab-dispatch GitHub App; empty skips the notice (the release still happens)"
+        type: string
+        default: ""
+      pipelines-ref:
+        description: "Ref of Bemesko/homelab that holds the scripts and actions; the same major as the one this workflow is called at"
+        type: string
+        default: v1
+    secrets:
+      homelab-dispatch-private-key:
+        description: "Private key of the bemesko-homelab-dispatch GitHub App"
+        required: false
+    outputs:
+      image:
+        description: "The image of the release, ghcr.io/<repository>:<tag>"
+        value: ${{ jobs.release.outputs.image }}
+      digest:
+        description: "The digest of that image"
+        value: ${{ jobs.release.outputs.digest }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # the GitHub Release
+      packages: write # the image
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+      digest: ${{ steps.image.outputs.digest }}
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0 # is the tagged commit on the default branch?
+          persist-credentials: false
+      - name: Scripts and actions of the shared pipelines
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: Bemesko/homelab
+          ref: ${{ inputs.pipelines-ref }}
+          path: .pipelines
+          sparse-checkout: pipelines
+          persist-credentials: false
+
+      - name: The tag is a release of the default branch
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ "${REF_TYPE}" != "tag" || ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::a release is a tag vMAJOR.MINOR.PATCH, not ${REF_TYPE} '${TAG}'"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${DEFAULT_BRANCH}"; then
+            echo "::error::${TAG} is not on ${DEFAULT_BRANCH}: tag a commit of the default branch"
+            exit 1
+          fi
+
+      # One image per tag, never replaced: a second run (a failed dispatch, say) takes the digest of what is there.
+      - name: Image
+        id: image
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          DOCKERFILE: ${{ inputs.dockerfile }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="${GITHUB_REPOSITORY,,}"
+          image="ghcr.io/${repo}:${TAG}"
+          echo "${GH_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          if digest="$(docker buildx imagetools inspect "${image}" --format '{{.Manifest.Digest}}' 2>/dev/null)"; then
+            echo "::notice::${image} exists already (${digest}): not built again"
+          else
+            docker build -f "${DOCKERFILE}" -t "${image}" \
+              --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+              --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+              --label "org.opencontainers.image.version=${TAG}" .
+            docker push "${image}" | tee "${RUNNER_TEMP}/push.log"
+            digest="$(grep -oE 'sha256:[a-f0-9]{64}' "${RUNNER_TEMP}/push.log" | tail -n 1)"
+            [[ -n "${digest}" ]] || {
+              echo "::error::could not read the digest of the pushed image"
+              exit 1
+            }
+          fi
+          echo "image=${image}" >>"${GITHUB_OUTPUT}"
+          echo "digest=${digest}" >>"${GITHUB_OUTPUT}"
+
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.image.outputs.image }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "::notice::the release ${TAG} exists already"
+          else
+            gh release create "${TAG}" --verify-tag --title "${TAG}" --generate-notes \
+              --notes "Image: \`${IMAGE}@${DIGEST}\`"
+          fi
+
+      # The release is done: a failure here is a warning, and the same step can be run by hand (catalog-update).
+      - name: Tell the homelab
+        uses: ./.pipelines/pipelines/actions/dispatch-homelab-update
+        with:
+          client-id: ${{ inputs.homelab-dispatch-client-id }}
+          private-key: ${{ secrets.homelab-dispatch-private-key }}
+          repo: ${{ github.repository }}
+          name: ${{ inputs.name }}
+          tag: ${{ github.ref_name }}
+          digest: ${{ steps.image.outputs.digest }}

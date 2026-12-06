@@ -1,0 +1,160 @@
+name: catalog-update
+
+# Puts a release of an app into the catalog (docs/adr/033): the release job of the app repository (lib-app-release)
+# starts it with the tag and the digest of the image it just pushed. An app that is not in the catalog gets its
+# onboarding pull request (its file and its SLO; the secrets come next, from the control node); one that is gets the
+# pull request that moves it to the new tag, which GitHub merges when `ci-ok` is green. The dispatch App has no other
+# power here: the workflow checks what it is given (scripts/catalog-update.sh, and the tag against the repository).
+# By hand: Actions -> catalog-update -> Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: "Repository of the app, owner/name (bernats-homelab/* or Bemesko/*)"
+        required: true
+        type: string
+      tag:
+        description: "Release tag, vMAJOR.MINOR.PATCH"
+        required: true
+        type: string
+      digest:
+        description: "Digest of ghcr.io/<repo>:<tag>, sha256:..."
+        required: true
+        type: string
+      name:
+        description: "Name of the app, when it is not the name of the repository (a new app only)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# One at a time per app; a second release waits for the first pull request instead of racing it.
+concurrency:
+  group: catalog-update-${{ inputs.repo }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    # Skipped until the Renovate GitHub App exists (docs/adr/021): its token is what makes CI run on the pull request.
+    if: github.repository == 'Bemesko/homelab' && vars.RENOVATE_APP_CLIENT_ID != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: GitHub App token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          token: ${{ steps.token.outputs.token }}
+
+      # The inputs only ever reach a shell as environment variables, never inside the script text.
+      - name: The release is real
+        env:
+          REPO: ${{ inputs.repo }}
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ "${REPO}" =~ ^(bernats-homelab|Bemesko)/[A-Za-z0-9._-]+$ && "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'${REPO}' at '${TAG}' is not an app repository and a release tag"
+            exit 1
+          fi
+          info="$(gh api "repos/${REPO}" --jq '[.private, .default_branch] | @tsv')" ||
+            {
+              echo "::error::${REPO} is not a public repository (the apps of the catalog are public)"
+              exit 1
+            }
+          read -r private default_branch <<<"${info}"
+          if [[ "${private}" != "false" ]]; then
+            echo "::error::${REPO} is private: the apps of the catalog are public"
+            exit 1
+          fi
+          sha="$(gh api "repos/${REPO}/commits/${TAG}" --jq .sha)" ||
+            {
+              echo "::error::${REPO} has no tag ${TAG}"
+              exit 1
+            }
+          # The tag has to be on the default branch: a tag on a side branch is not a release.
+          status="$(gh api "repos/${REPO}/compare/${default_branch}...${sha}" --jq .status)"
+          if [[ "${status}" != "behind" && "${status}" != "identical" ]]; then
+            echo "::error::${TAG} of ${REPO} is not on ${default_branch} (${status})"
+            exit 1
+          fi
+
+      - name: Update the catalog file
+        id: catalog
+        env:
+          REPO: ${{ inputs.repo }}
+          TAG: ${{ inputs.tag }}
+          DIGEST: ${{ inputs.digest }}
+          NAME: ${{ inputs.name }}
+        run: ./scripts/catalog-update.sh "${REPO}" "${TAG}" "${DIGEST}" ${NAME:+"${NAME}"} >>"${GITHUB_OUTPUT}"
+
+      # A new app is a new SLO (and the control node derives its probes from the same file).
+      - name: Control machine tools
+        if: steps.catalog.outputs.mode == 'onboard'
+        uses: ./.github/actions/setup-tools
+      - name: Regenerate the SLO rules
+        if: steps.catalog.outputs.mode == 'onboard'
+        run: ./scripts/generate-slos.sh
+
+      - name: Pull request
+        if: steps.catalog.outputs.mode != 'noop'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          APP: ${{ steps.catalog.outputs.name }}
+          MODE: ${{ steps.catalog.outputs.mode }}
+          REPO: ${{ inputs.repo }}
+          TAG: ${{ inputs.tag }}
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          branch="catalog/${APP}-${TAG}"
+          git config user.name "bemesko-homelab-renovate[bot]"
+          git config user.email "bemesko-homelab-renovate[bot]@users.noreply.github.com"
+          git switch -c "${branch}"
+          git add kubernetes
+          if [[ "${MODE}" == "onboard" ]]; then
+            title="Onboard ${APP} ${TAG} to the app catalog"
+            cat >"${RUNNER_TEMP}/body.md" <<BODY
+          First release of [${REPO}](https://github.com/${REPO}/releases/tag/${TAG}) (\`${DIGEST}\`):
+          its catalog file and its SLO.
+          Opened by \`catalog-update\` ([ADR 033](docs/adr/033-app-platform-contract.md)), started by the release of the app.
+
+          **Before merging**, on the control node (the secrets need the age key):
+
+          \`\`\`bash
+          git fetch origin ${branch} && git switch ${branch}
+          scripts/app-secrets.sh ${APP} --commit
+          git push
+          \`\`\`
+
+          Not merged by itself: without its secrets the app would not start. In \`kubernetes/apps/catalog/${APP}.yaml\`
+          you can still set the host, the size of the database, or \`sso: false\` (with its reason).
+          BODY
+          else
+            title="Update ${APP} to ${TAG}"
+            cat >"${RUNNER_TEMP}/body.md" <<BODY
+          [${REPO}](https://github.com/${REPO}/releases/tag/${TAG}) released ${TAG} (\`${DIGEST}\`).
+          Opened by \`catalog-update\` ([ADR 033](docs/adr/033-app-platform-contract.md)); merged by GitHub when \`ci-ok\` is green.
+          BODY
+          fi
+          git commit -q -m "${title}"
+          # A release run again, or a second one before the first merged: the branch is the workflow's own.
+          git push --force origin "HEAD:refs/heads/${branch}"
+          number="$(gh pr list --head "${branch}" --state open --json number --jq '.[0].number // empty')"
+          if [[ -z "${number}" ]]; then
+            url="$(gh pr create --head "${branch}" --base main --title "${title}" --body-file "${RUNNER_TEMP}/body.md")"
+            number="${url##*/}"
+          fi
+          if [[ "${MODE}" == "bump" ]]; then
+            gh pr merge "${number}" --auto --merge
+          fi
+          echo "::notice::https://github.com/Bemesko/homelab/pull/${number}"

@@ -628,14 +628,14 @@ host: <name>                                  # optional, the name on the tailne
 
 ### Adding an app
 
-Until the shared pipelines (#40) and the new template (#196) exist, the app repo is made by hand to the contract above. Then:
+The app repo calls the shared pipelines (`lib-app-ci` on every push, `lib-app-release` on a tag, [pipelines/README.md](pipelines/README.md)); the new template (#196) will have them wired. Then:
 
-1. In the app repo, release the tag (`vX.Y.Z`) and take the digest of its image.
-2. Here, on a branch, add `kubernetes/apps/catalog/<name>.yaml` and run `scripts/generate-slos.sh` (the SLO of the app comes from the file).
+1. In the app repo, push the tag `vX.Y.Z` on `main`. The release builds the image and tells this repository the tag and the digest, and `catalog-update.yaml` opens the onboarding pull request: the file `kubernetes/apps/catalog/<name>.yaml` and the SLO of the app (generated from it). Without the dispatch App in the app repo, run *Actions → catalog-update* here with the repository, the tag and the digest.
+2. Edit the file on that branch if the defaults are not right (host, size of the database, `sso: false` with its reason).
 3. **On the Pi, on that branch**: `scripts/app-secrets.sh <name>`. It makes the sign-in client and the backup keys (the same key in the app's Secret and in RustFS), writes `kubernetes/workloads/apps/<name>/` and prints nothing secret; re-running keeps what exists, `--rotate` makes new ones. Commit what it lists (or pass `--commit`) and push.
-4. Open the pull request and merge it. ArgoCD creates `<name>` and `<name>-platform`; Reloader restarts the proxy once its Secret syncs, and the control node picks up the probes at the next `make control-node` (it reads the same catalog).
+4. Merge the pull request. ArgoCD creates `<name>` and `<name>-platform`; Reloader restarts the proxy once its Secret syncs, and the control node picks up the probes at the next `make control-node` (it reads the same catalog).
 
-A new version: the release job of the app starts `catalog-update.yaml` here with the tag and the digest, and it opens the pull request that changes `targetRevision` and `imageDigest` together, which merges by itself (not built yet, [ADR 033](docs/adr/033-app-platform-contract.md) phase 2: until then, make that pull request by hand). Renovate does not touch the catalog, because it could not read a private image. Taking a file out of the catalog never deletes the database: the `<name>-platform` Application stays, and the cluster is deleted by hand.
+A new version: the release job of the app starts `catalog-update.yaml` here with the tag and the digest, and it opens the pull request that changes `targetRevision` and `imageDigest` together, which merges by itself once `ci-ok` is green. Renovate does not touch the catalog, because it could not read a private image. Taking a file out of the catalog never deletes the database: the `<name>-platform` Application stays, and the cluster is deleted by hand.
 
 Repos from the personal `Bemesko` account must be **public**, and so must their GHCR package: the GitHub App credential only covers the org. The e2e walks the whole path with the template itself as a catalog app (`smokeApp`, Ansible `external_apps_smoke_enabled=true`), without a file in the catalog.
 
