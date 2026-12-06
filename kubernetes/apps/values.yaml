@@ -58,8 +58,8 @@ ssoApps:
 smokeApp:
   enabled: false
   repoURL: https://github.com/bernats-homelab/repotpl-k8s-app
-  targetRevision: v0.2.2
-  imageDigest: sha256:b85e2cf1e6afe9ecee192ba0abe7d90b14df4fe053f634429981440424409488
+  targetRevision: v1.0.0
+  imageDigest: sha256:a02a7482fbf7aabab3e92efd9cc0f6d1ae8ea3ce51eac3915a39fa5dd0247d30
 
 # SINGLE SOURCE of chart versions. Ansible reads this file for the initial ArgoCD
 # helm install, so the bootstrap and the self-managed release always use the same version.
