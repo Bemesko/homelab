@@ -1,0 +1,4 @@
+repoURL: https://github.com/bernats-homelab/repotpl-k8s-app
+targetRevision: v1.0.0
+imageDigest: sha256:a02a7482fbf7aabab3e92efd9cc0f6d1ae8ea3ce51eac3915a39fa5dd0247d30
+database: {}
