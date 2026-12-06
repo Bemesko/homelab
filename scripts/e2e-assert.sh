@@ -702,7 +702,7 @@ retry "logs do namespace argocd no Loki" loki_has_argocd_logs
 echo "==> Observability: synthetic trace (telemetrygen -> otel-agent -> gateway -> Tempo)"
 kubectl -n observability delete job e2e-telemetrygen --ignore-not-found
 kubectl -n observability create job e2e-telemetrygen \
-  --image=ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.163.0@sha256:569b79a39f8313db839a727e8eac161c66b8a6c2e633f2da4ad352ce7b383c23 \
+  --image=ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.166.0@sha256:991d61b8cd49382d912cbd9c58ba9759c6df8e7991ff8b5859ee5cc3cec433dc \
   -- /telemetrygen traces --otlp-endpoint=otel-agent.observability.svc:4317 --otlp-insecure --traces=5 --service=e2e-telemetrygen
 kubectl -n observability wait job/e2e-telemetrygen --for=condition=Complete --timeout=300s
 tempo_has_trace() {
