@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # CI helper (docs/adr/015): decides whether the e2e (k3s + ArgoCD on the runner) is worth running, and how much of it.
-# Prints `e2e=true|false` and `e2e_profile=none|lite|full` (append them to $GITHUB_OUTPUT).
+# Prints `e2e=true|false`, `e2e_profile=none|lite|full` and `pipelines=true|false` (append them to $GITHUB_OUTPUT).
 #
 # Environment:
 #   EVENT_NAME  GitHub event (pull_request, push, schedule, workflow_dispatch)
@@ -11,6 +11,9 @@
 #         has to become Healthy. Automerge relies on this gate (docs/adr/021).
 #   lite: the change can affect the host bootstrap. Unknown paths land here (fail-safe).
 #   none: every changed file is known not to affect the cluster.
+#
+# `pipelines` is separate: the self-test of the shared pipelines (pipelines-test.yaml) runs when the pipelines, the
+# reusable workflows or the k3s version they install change (docs/adr/033).
 set -euo pipefail
 
 # profile_for <path>: prints the profile a change to <path> needs.
@@ -24,7 +27,7 @@ profile_for() {
     # the tofu-validate hook in lint covers fmt + validate.
     infra/*) echo none ;;
     # Shared pipeline library: only the app repositories run it.
-    pipelines/* | .github/workflows/pipelines-release.yaml) echo none ;;
+    pipelines/* | .github/workflows/pipelines-release.yaml | .github/workflows/pipelines-test.yaml | .github/workflows/lib-*.yaml) echo none ;;
     kubernetes/apps/values.yaml) values_profile ;;
     kubernetes/apps/catalog/*.yaml) catalog_profile "$1" ;;
     kubernetes/values/* | kubernetes/workloads/* | kubernetes/platform/*) echo full ;;
@@ -105,12 +108,16 @@ PY
 }
 
 main() {
-  local profile=none changed="" path needed
+  local profile=none pipelines=false changed="" path needed
 
   # Only pull requests are classified: main already ran in the PR, nightly/dispatch call e2e-full directly.
   if [[ "${EVENT_NAME:-}" == "pull_request" ]]; then
     # Captured first so that a failing git diff aborts instead of reading as "nothing changed".
     changed="$(git diff --name-only --no-renames "${BASE_SHA}" HEAD)"
+  fi
+
+  if grep -Eq '^(pipelines/|\.github/workflows/(lib-|pipelines-test)|ansible/group_vars/all/main\.yaml$)' <<<"${changed}"; then
+    pipelines=true
   fi
 
   while IFS= read -r path; do
@@ -133,6 +140,7 @@ main() {
     echo "e2e=true"
   fi
   echo "e2e_profile=${profile}"
+  echo "pipelines=${pipelines}"
 }
 
 main "$@"

@@ -1,0 +1,112 @@
+# What the platform gives an app, as far as the database goes (docs/adr/033), for the e2e of the shared pipelines: a
+# throwaway Postgres (no operator, no password, data in memory) with the names the platform chart creates, so the app
+# reads the same Secret in the CI as in the cluster: `__APP__-postgres-app`, key `uri`, pointing at `__APP__-postgres-rw`.
+# `__APP__` is replaced by scripts/render-fixtures.sh.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: __APP__-postgres-app
+type: Opaque
+stringData:
+  uri: postgresql://app@__APP__-postgres-rw:5432/postgres
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: __APP__-postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: postgres
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # the `postgres` user of the alpine image
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:18.1-alpine@sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29
+          # Without docker-entrypoint.sh: on the k3s of a runner the server hung on its first I/O after starting (in the
+          # entrypoint's psql too). initdb runs directly, without fsync, with synchronous I/O (io_method=sync, new in 18)
+          # and without huge pages. A throwaway database: superuser `app`, no password, database `postgres`.
+          command: [sh, -c]
+          args:
+            - |
+              set -eu
+              if [ ! -s "$PGDATA/PG_VERSION" ]; then
+                mkdir -p "$PGDATA"
+                initdb --username=app --auth=trust --no-sync --no-instructions
+                echo "host all all all trust" >> "$PGDATA/pg_hba.conf"
+              fi
+              exec postgres -c listen_addresses='*' -c fsync=off -c synchronous_commit=off \
+                -c full_page_writes=off -c shared_buffers=32MB -c io_method=sync -c huge_pages=off
+          ports:
+            - name: postgres
+              containerPort: 5432
+          # Liveness and readiness only after it is up, with up to 5 minutes for initdb.
+          startupProbe:
+            exec:
+              command: [pg_isready, -U, app, -d, postgres, -h, 127.0.0.1]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, app, -d, postgres, -h, 127.0.0.1]
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: [pg_isready, -U, app, -d, postgres, -h, 127.0.0.1]
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              # the data too, which lives in memory (the volume `data`)
+              memory: 768Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+# The name of the read-write Service of a CloudNativePG cluster called `__APP__-postgres`.
+apiVersion: v1
+kind: Service
+metadata:
+  name: __APP__-postgres-rw
+spec:
+  selector:
+    app.kubernetes.io/component: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

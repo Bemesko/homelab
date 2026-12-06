@@ -1,0 +1,19 @@
+{
+  "name": "fixture-app",
+  "private": true,
+  "type": "module",
+  "description": "A tiny app that follows the platform contract (docs/adr/033): the shared pipelines run against it (pipelines-test.yaml).",
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/exporter-metrics-otlp-proto": "0.301.1",
+    "@opentelemetry/exporter-trace-otlp-proto": "0.301.1",
+    "@opentelemetry/instrumentation-http": "0.301.1",
+    "@opentelemetry/instrumentation-pg": "0.79.1",
+    "@opentelemetry/instrumentation-runtime-node": "0.38.0",
+    "@opentelemetry/resources": "3.1.1",
+    "@opentelemetry/sdk-metrics": "3.1.1",
+    "@opentelemetry/sdk-node": "0.301.1",
+    "import-in-the-middle": "3.6.0",
+    "pg": "8.23.1"
+  }
+}

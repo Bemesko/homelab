@@ -27,6 +27,7 @@ jobs:
     outputs:
       e2e: ${{ steps.classify.outputs.e2e }}
       e2e_profile: ${{ steps.classify.outputs.e2e_profile }}
+      pipelines: ${{ steps.classify.outputs.pipelines }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -89,10 +90,16 @@ jobs:
     with:
       profile: ${{ needs.changes.outputs.e2e_profile }}
 
+  # The shared pipelines against the fixture app (docs/adr/033): only when they, or the k3s they install, change.
+  pipelines:
+    needs: [changes]
+    if: needs.changes.outputs.pipelines == 'true'
+    uses: ./.github/workflows/pipelines-test.yaml
+
   # Stable aggregate for the branch protection. Skipped is fine (e2e not needed); failed or cancelled is not.
   ci-ok:
     if: always()
-    needs: [changes, lint, render, checksums, e2e]
+    needs: [changes, lint, render, checksums, e2e, pipelines]
     runs-on: ubuntu-26.04
     steps:
       - name: Every required job passed or was skipped

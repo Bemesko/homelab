@@ -6,7 +6,7 @@
     "enabled": true
   },
   "kubernetes": {
-    "managerFilePatterns": ["/^kubernetes/.+\\.ya?ml$/"]
+    "managerFilePatterns": ["/^kubernetes/.+\\.ya?ml$/", "/^pipelines/fixtures/.+\\.ya?ml$/"]
   },
   "customManagers": [
     {

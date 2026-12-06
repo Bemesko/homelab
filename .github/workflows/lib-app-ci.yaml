@@ -1,0 +1,279 @@
+name: lib-app-ci
+
+# Shared CI of an app of the homelab platform (docs/adr/033, #40). The app repository calls it from a thin workflow:
+#
+#   jobs:
+#     ci:
+#       uses: Bemesko/homelab/.github/workflows/lib-app-ci.yaml@v1
+#       with:
+#         name: my-app
+#         unit-command: npm test
+#
+# It checks that `deploy/base` follows the platform contract (a Deployment and a Service, nothing of the environment),
+# then brings up k3s on the runner with what the platform gives an app in the cluster (a Postgres, the Secret
+# `<name>-postgres-app`, the telemetry settings and a collector, pipelines/fixtures/platform) and checks the app: it
+# becomes Available, `/healthz` and `/readyz` answer, `/readyz` follows the database, and the telemetry arrives.
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: "Name of the app: its Deployment, its Service and its service.name (the name of the catalog file)"
+        type: string
+        required: true
+      working-directory:
+        description: "Folder of the app inside the repository (deploy/base, the Dockerfile and the unit command are relative to it)"
+        type: string
+        default: "."
+      dockerfile:
+        description: "Dockerfile, relative to working-directory"
+        type: string
+        default: Dockerfile
+      node-version:
+        description: "Node.js version for the unit command (actions/setup-node); empty uses the one of the runner"
+        type: string
+        default: ""
+      unit-command:
+        description: "Unit tests, run in working-directory (for example `npm ci && npm test`); empty skips the job"
+        type: string
+        default: ""
+      smoke-path:
+        description: "Path of the app that must answer 200 with the database (for example /api/categories); empty skips it"
+        type: string
+        default: ""
+      smoke-expect:
+        description: "Text that the body of smoke-path must contain; empty accepts any 200"
+        type: string
+        default: ""
+      telemetry-expect:
+        description: "Extra lines, one per line, the collector must have received (for example a span name); the contract's own are always checked"
+        type: string
+        default: ""
+      pipelines-ref:
+        description: "Ref of Bemesko/homelab that holds the scripts and the fixtures; the same major as the one this workflow is called at"
+        type: string
+        default: v1
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Does not need a cluster: the rendered deploy/base against the contract, in seconds.
+  contract:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Scripts of the shared pipelines
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: Bemesko/homelab
+          ref: ${{ inputs.pipelines-ref }}
+          path: .pipelines
+          sparse-checkout: pipelines
+          persist-credentials: false
+
+      # A caller on a major that is on its way out gets told here, in its own log (pipelines/deprecations.yaml on main).
+      - name: Deprecation notice
+        env:
+          PIPELINES_REF: ${{ inputs.pipelines-ref }}
+        run: |
+          list="${RUNNER_TEMP}/deprecations.yaml"
+          if curl -fsSL --retry 2 -o "${list}" https://raw.githubusercontent.com/Bemesko/homelab/main/pipelines/deprecations.yaml; then
+            python3 .pipelines/pipelines/scripts/check-deprecations.py --ref "${PIPELINES_REF}" "${list}"
+          else
+            echo "::notice::could not read the deprecation list of the shared pipelines"
+          fi
+
+      - name: Platform contract of deploy/base
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          APP: ${{ inputs.name }}
+          CHECK: ${{ github.workspace }}/.pipelines/pipelines/scripts/check-app-contract.py
+        run: |
+          python3 -c 'import yaml' 2>/dev/null || sudo apt-get install -y --no-install-recommends python3-yaml
+          kubectl kustomize deploy/base >"${RUNNER_TEMP}/base.yaml"
+          python3 "${CHECK}" --name "${APP}" "${RUNNER_TEMP}/base.yaml"
+
+  unit:
+    if: inputs.unit-command != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        if: inputs.node-version != ''
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: Unit tests
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          UNIT_COMMAND: ${{ inputs.unit-command }}
+        run: bash -euo pipefail -c "${UNIT_COMMAND}"
+
+  # k3s on the runner with the image built here, the app's deploy/base and the fixtures of the platform.
+  e2e:
+    needs: [contract]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    env:
+      APP: ${{ inputs.name }}
+      NS: ci
+      CI_IMAGE: docker.io/library/app-ci:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Fixtures and pins of the shared pipelines
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: Bemesko/homelab
+          ref: ${{ inputs.pipelines-ref }}
+          path: .pipelines
+          # The k3s version is the one of the cluster: read from where the playbook has it, never copied here.
+          sparse-checkout: |
+            pipelines
+            ansible/group_vars/all/main.yaml
+          persist-credentials: false
+      - name: Move the pipelines out of the build context
+        run: mv .pipelines "${RUNNER_TEMP}/homelab"
+
+      - name: k3s (the version of the cluster, installer checked by sha256)
+        run: |
+          python3 -c 'import yaml' 2>/dev/null || sudo apt-get install -y --no-install-recommends python3-yaml
+          vars="${RUNNER_TEMP}/homelab/ansible/group_vars/all/main.yaml"
+          K3S_VERSION="$(python3 -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))["k3s_version"])' "${vars}")"
+          K3S_INSTALL_SHA256="$(python3 -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))["k3s_install_script_sha256"])' "${vars}")"
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/k3s-install.sh" \
+            "https://raw.githubusercontent.com/k3s-io/k3s/${K3S_VERSION//+/%2B}/install.sh"
+          echo "${K3S_INSTALL_SHA256}  ${RUNNER_TEMP}/k3s-install.sh" | sha256sum --check -
+          sudo INSTALL_K3S_VERSION="${K3S_VERSION}" INSTALL_K3S_EXEC="server --disable traefik" \
+            sh "${RUNNER_TEMP}/k3s-install.sh"
+          # The node takes a few seconds to register; before that the wait finds nothing.
+          timeout 120 bash -c 'until sudo k3s kubectl get nodes -o name 2>/dev/null | grep -q .; do sleep 2; done'
+          sudo k3s kubectl wait --for=condition=Ready node --all --timeout=300s
+
+      - name: Build the image and import it into k3s
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          DOCKERFILE: ${{ inputs.dockerfile }}
+        run: |
+          docker build -t "${CI_IMAGE}" -f "${DOCKERFILE}" .
+          docker save "${CI_IMAGE}" | sudo k3s ctr images import -
+
+      # What the platform will give the app in the cluster (docs/adr/033): the same names, a throwaway Postgres.
+      - name: Deploy the app on top of the platform fixtures
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          work="${RUNNER_TEMP}/stack"
+          mkdir -p "${work}"
+          cp -r deploy "${work}/"
+          "${RUNNER_TEMP}/homelab/pipelines/scripts/render-fixtures.sh" "${APP}" "${work}/platform"
+          cat >"${work}/kustomization.yaml" <<YAML
+          apiVersion: kustomize.config.k8s.io/v1beta1
+          kind: Kustomization
+          resources:
+            - deploy/base
+            - platform/postgres.yaml
+            - platform/otelcol.yaml
+          images:
+            - name: app-image
+              newName: ${CI_IMAGE%%:*}
+              newTag: ${CI_IMAGE##*:}
+          YAML
+          sudo k3s kubectl create namespace "${NS}"
+          sudo k3s kubectl kustomize "${work}" | sudo k3s kubectl -n "${NS}" apply -f -
+
+      - name: Everything becomes Available
+        run: |
+          sudo k3s kubectl -n "${NS}" wait deployment --all --for=condition=Available --timeout=300s
+
+      - name: /healthz and /readyz answer
+        run: |
+          proxy="/api/v1/namespaces/${NS}/services/${APP}:http/proxy"
+          for path in /healthz /readyz; do
+            if ! sudo k3s kubectl get --raw "${proxy}${path}" >/dev/null; then
+              echo "::error::${path} did not answer 200"
+              exit 1
+            fi
+          done
+
+      - name: The app answers with the database (smoke-path)
+        if: inputs.smoke-path != ''
+        env:
+          SMOKE_PATH: ${{ inputs.smoke-path }}
+          SMOKE_EXPECT: ${{ inputs.smoke-expect }}
+        run: |
+          url="/api/v1/namespaces/${NS}/services/${APP}:http/proxy${SMOKE_PATH}"
+          for _ in $(seq 30); do
+            if body="$(sudo k3s kubectl get --raw "${url}" 2>/dev/null)" && grep -qF -- "${SMOKE_EXPECT}" <<<"${body}"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::${SMOKE_PATH} did not answer 200 with '${SMOKE_EXPECT}'"
+          sudo k3s kubectl get --raw "${url}" || true
+          exit 1
+
+      # The contract says /readyz asks the database: without it the pod leaves the Service but is not restarted
+      # (/healthz does not depend on the database), and it comes back by itself.
+      - name: /readyz follows the database
+        run: |
+          kubectl() { sudo k3s kubectl -n "${NS}" "$@"; }
+          selector="$(kubectl get service "${APP}" -o json | jq -r '.spec.selector | to_entries | map("\(.key)=\(.value)") | join(",")')"
+          kubectl scale deployment "${APP}-postgres" --replicas=0
+          kubectl wait pod -l app.kubernetes.io/component=postgres --for=delete --timeout=120s || true
+          kubectl wait pod -l "${selector}" --for=condition=Ready=false --timeout=180s || {
+            echo "::error::/readyz kept answering 200 with the database down"
+            exit 1
+          }
+          restarts="$(kubectl get pod -l "${selector}" -o jsonpath='{.items[*].status.containerStatuses[*].restartCount}')"
+          if [[ "${restarts// /}" != "0" ]]; then
+            echo "::error::the app restarted (${restarts}) when the database went down: /healthz must not depend on it"
+            exit 1
+          fi
+          kubectl scale deployment "${APP}-postgres" --replicas=1
+          kubectl wait pod -l "${selector}" --for=condition=Ready --timeout=300s
+
+      - name: Telemetry reached the collector
+        env:
+          EXTRA: ${{ inputs.telemetry-expect }}
+        run: |
+          kubectl() { sudo k3s kubectl -n "${NS}" "$@"; }
+          expected=(
+            "service.name: Str(${APP})"
+            "http.server.request.duration"
+            "nodejs.eventloop"
+          )
+          while IFS= read -r line; do
+            [[ -z "${line}" ]] || expected+=("${line}")
+          done <<<"${EXTRA}"
+          for _ in $(seq 40); do
+            logs="$(kubectl logs "deployment/${APP}-otelcol" --tail=-1)"
+            missing=()
+            for line in "${expected[@]}"; do
+              grep -qF -- "${line}" <<<"${logs}" || missing+=("${line}")
+            done
+            [[ ${#missing[@]} -eq 0 ]] && exit 0
+            sleep 3
+          done
+          printf '::error::the collector did not receive: %s\n' "${missing[@]}"
+          exit 1
+
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl() { sudo k3s kubectl -n "${NS}" "$@"; }
+          kubectl get all -o wide || true
+          kubectl describe pods || true
+          kubectl logs "deployment/${APP}" --tail=100 || true
+          kubectl logs "deployment/${APP}-postgres" --tail=50 || true
+          kubectl logs "deployment/${APP}-otelcol" --tail=200 || true
+          kubectl get events --sort-by=.lastTimestamp || true
