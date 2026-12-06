@@ -120,7 +120,7 @@ tests:
     asserts:
       - equal:
           path: spec.generators[1].list.elements[0].path.filename
-          value: k8s-app-smoke.yaml
+          value: app-template.yaml
         documentIndex: 0
       - equal:
           path: spec.generators[1].list.elements[0].repoURL
