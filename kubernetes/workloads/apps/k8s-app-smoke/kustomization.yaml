@@ -1,0 +1,5 @@
+# The secrets of the smoke app of the CI (kubernetes/apps/values.yaml, smokeApp; docs/adr/033). It needs none: no
+# sign-in, and the backup is off without RustFS. The platform Application reads this directory all the same.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: []

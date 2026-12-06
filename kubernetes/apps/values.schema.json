@@ -76,11 +76,12 @@
     "smokeApp": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["enabled", "repoURL", "targetRevision"],
+      "required": ["enabled", "repoURL", "targetRevision", "imageDigest"],
       "properties": {
         "enabled": { "type": "boolean" },
         "repoURL": { "$ref": "#/definitions/appRepoURL" },
-        "targetRevision": { "$ref": "#/definitions/appRevision" }
+        "targetRevision": { "$ref": "#/definitions/appRevision" },
+        "imageDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
       }
     },
     "charts": {

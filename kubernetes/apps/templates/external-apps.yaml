@@ -2,13 +2,9 @@
 {{- /*
 Apps from other repos (template bernats-homelab/repotpl-k8s-app), declared under `apps`
 in values.yaml. The app repo holds the kustomize in deploy/; only the Application lives here,
-pinned to a tag. See docs/adr/007-external-apps.md.
+pinned to a tag. See docs/adr/007-external-apps.md. The apps of the catalog (docs/adr/033) are in app-sets.yaml.
 */}}
-{{- $apps := deepCopy .Values.apps }}
-{{- if .Values.smokeApp.enabled }}
-{{- $_ := set $apps "k8s-app-smoke" (pick .Values.smokeApp "repoURL" "targetRevision") }}
-{{- end }}
-{{- range $name, $app := $apps }}
+{{- range $name, $app := .Values.apps }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application

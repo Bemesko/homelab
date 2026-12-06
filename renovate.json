@@ -30,20 +30,20 @@
     },
     {
       "customType": "regex",
-      "description": "External apps, pinned by git tag",
+      "description": "External apps still under `apps:` (indented four spaces; smokeApp, with a digest, has its own manager below), pinned by git tag",
       "managerFilePatterns": ["/^kubernetes/apps/values\\.yaml$/"],
       "matchStrings": [
-        "repoURL: https://github\\.com/(?<depName>\\S+)\\n\\s+targetRevision: (?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+        "\\n {4}repoURL: https://github\\.com/(?<depName>\\S+)\\n {4}targetRevision: (?<currentValue>v\\d+\\.\\d+\\.\\d+)"
       ],
       "datasourceTemplate": "github-tags",
       "depTypeTemplate": "homelab-app"
     },
     {
       "customType": "regex",
-      "description": "Apps of the catalog (docs/adr/033): the release tag and the digest of its image, in the same pull request. The image is ghcr.io/<owner>/<repo>:<tag>, published by the release of the app",
-      "managerFilePatterns": ["/^kubernetes/apps/catalog/[^/]+\\.yaml$/"],
+      "description": "Apps of the catalog (docs/adr/033) and the smoke app of the e2e (smokeApp in values.yaml): the release tag and the digest of its image, in the same pull request. The image is ghcr.io/<owner>/<repo>:<tag>, published by the release of the app",
+      "managerFilePatterns": ["/^kubernetes/apps/catalog/[^/]+\\.yaml$/", "/^kubernetes/apps/values\\.yaml$/"],
       "matchStrings": [
-        "repoURL: https://github\\.com/(?<depName>\\S+)\\ntargetRevision: (?<currentValue>v\\d+\\.\\d+\\.\\d+)\\nimageDigest: (?<currentDigest>sha256:[a-f0-9]{64})"
+        "repoURL: https://github\\.com/(?<depName>\\S+)\\n\\s*targetRevision: (?<currentValue>v\\d+\\.\\d+\\.\\d+)\\n\\s*imageDigest: (?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker",
       "packageNameTemplate": "ghcr.io/{{{lowercase depName}}}",

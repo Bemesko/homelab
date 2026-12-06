@@ -21,8 +21,31 @@ namespace of the app would be on the deny list of the AppProject (templates/appp
 {{- if hasKey $.Values.apps $name -}}
 {{- fail (printf "catalog/%s.yaml: %q is also under `apps` in values.yaml; an app is in one place" $name $name) -}}
 {{- end -}}
+{{- if and $.Values.smokeApp.enabled (eq $name "k8s-app-smoke") -}}
+{{- fail "catalog/k8s-app-smoke.yaml: the name belongs to the smoke app of the CI (smokeApp in values.yaml)" -}}
+{{- end -}}
 {{- if or (hasSuffix "-sso" $name) (hasSuffix "-platform" $name) -}}
 {{- fail (printf "catalog/%s.yaml: names ending in -sso or -platform belong to the Applications the platform creates" $name) -}}
 {{- end -}}
 {{- end -}}
+{{- end -}}
+
+{{/*
+The generator that stands in for a catalog file in CI (smokeApp.enabled): the same keys as a file, and the path the
+templates read the name from. Nothing when the smoke app is off.
+*/}}
+{{- define "apps.smokeGenerator" -}}
+{{- if .Values.smokeApp.enabled -}}
+- list:
+    elements:
+      - path:
+          filename: k8s-app-smoke.yaml
+        repoURL: {{ .Values.smokeApp.repoURL }}
+        targetRevision: {{ .Values.smokeApp.targetRevision }}
+        imageDigest: {{ .Values.smokeApp.imageDigest }}
+        database: {}
+        # The template has no sign-in secrets to make (they come from scripts/app-secrets.sh, on the Pi).
+        sso: false
+        ssoReason: the smoke app of the CI has no one to sign in
+{{- end }}
 {{- end -}}
