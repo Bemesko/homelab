@@ -11,6 +11,7 @@ configMapGenerator:
       - rules/data-protection.yaml
       - rules/files.yaml
       - rules/grocery-ops.yaml
+      - rules/notes-demo.yaml
       - rules/notes.yaml
       - rules/observability.yaml
       - rules/photos.yaml

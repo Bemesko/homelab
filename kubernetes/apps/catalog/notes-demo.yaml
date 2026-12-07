@@ -1,0 +1,4 @@
+repoURL: https://github.com/Bemesko/notes-demo
+targetRevision: v0.1.0
+imageDigest: sha256:c18c489196896bc9927be915dd5c7c69b9703f3999e4ff5cfe7566dec4121b3b
+database: {}
