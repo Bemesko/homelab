@@ -230,9 +230,32 @@ tests:
   - it: Reloader (docs/adr/032) watches only the namespaces of the workloads that ask for it; the tailnet ones only with the tailnet
     template: templates/reloader.yaml
     asserts:
-      - equal:
+      # `contains`, not `equal`: the namespaces of the catalog apps (kubernetes/apps/catalog, docs/adr/033) follow these
+      # in the list, and the catalog grows with every onboarding pull request.
+      - contains:
           path: spec.sources[0].helm.valuesObject.reloader.namespaces
-          value: [observability, nextcloud, immich, tsidp, obsidian, natsidian, home-assistant, grocery-ops]
+          content: observability
+      - contains:
+          path: spec.sources[0].helm.valuesObject.reloader.namespaces
+          content: nextcloud
+      - contains:
+          path: spec.sources[0].helm.valuesObject.reloader.namespaces
+          content: immich
+      - contains:
+          path: spec.sources[0].helm.valuesObject.reloader.namespaces
+          content: tsidp
+      - contains:
+          path: spec.sources[0].helm.valuesObject.reloader.namespaces
+          content: obsidian
+      - contains:
+          path: spec.sources[0].helm.valuesObject.reloader.namespaces
+          content: natsidian
+      - contains:
+          path: spec.sources[0].helm.valuesObject.reloader.namespaces
+          content: home-assistant
+      - contains:
+          path: spec.sources[0].helm.valuesObject.reloader.namespaces
+          content: grocery-ops
       - equal:
           path: spec.destination.namespace
           value: reloader
