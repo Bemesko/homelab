@@ -17,7 +17,7 @@ readonly REPO_ROOT
 
 # --- pinned versions (Renovate bumps them; after a manual edit: scripts/update-checksums.sh) ----
 # renovate: datasource=pypi depName=ansible-core
-readonly ANSIBLE_CORE_VERSION="2.22.0"
+readonly ANSIBLE_CORE_VERSION="2.22.1"
 # renovate: datasource=pypi depName=ansible-lint
 readonly ANSIBLE_LINT_VERSION="26.11.1"
 # renovate: datasource=pypi depName=pre-commit
