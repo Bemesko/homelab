@@ -1,0 +1,5 @@
+# The secrets of notes-demo (docs/adr/033), written by scripts/app-secrets.sh. The namespace comes from the Application.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+generators:
+  - secret-generator.yaml
