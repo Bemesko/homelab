@@ -11,6 +11,7 @@ stringData:
     cnpg-grocery-ops: ENC[AES256_GCM,data:k6F8IQSmjKeXhnjYa6cOSkwrLo/vBaqZtoshT2ofTb6P1cHW6snY+Q==,iv:LoUpPEzbyJ0+M69kfpGQSj09k+ikFf9eRafmXqMY8hs=,tag:957p/UIPWTWgFfNFPJyw9g==,type:str]
     cnpg-bernats-finances: ENC[AES256_GCM,data:nBkk5E234zyGuU/hM48vVErwcahPMEAUoybS56at9cQ3HFSRc5qYtg==,iv:pRezVuAO8OgShKmSujTF8MocFSQxBZgq8mRjUSuyetI=,tag:JJ2E7LssFTMJzn+1msKe2Q==,type:str]
     cnpg-nextcloud: ENC[AES256_GCM,data:jvRbUuI8TXb7SM3bx1lPzSzODBSltCgL9HZlTxo5xQQ=,iv:3NK4FlUG7yIPukCTOje6ZzDCeHd8u+WFPj61/PoPIMA=,tag:sC8npbsW/05wi5TcjskytA==,type:str]
+    cnpg-notes-demo: ENC[AES256_GCM,data:UZ9vaHVTf6WsbFj3H0upBXU5pS4aqKN2sTJKAQ46WloMFPSywIuq3g==,iv:6/JLLqA8nwquTGT7eJOJqH6AxqpzYkAyb8LD37hfB0g=,tag:KS1aMhGJQoBrPO2ZYq+S4Q==,type:str]
 sops:
     age:
         - enc: |
@@ -40,7 +41,7 @@ sops:
             e/EIvlAJODmOKoS8Gl94rGuPG/pTCPhZlgv4EErYBeiFjmoeZQuFnA==
             -----END AGE ENCRYPTED FILE-----
           recipient: age1kn09fr57m2vz4jhpw6e8k9qswm0sl702h6kecry5rn0kpjyyuf4sf33yde
-    lastmodified: "2026-11-30T20:35:27Z"
-    mac: ENC[AES256_GCM,data:/Xs+yRUzwMR/OR343LJueTXIIBFa7/G6ylQlV2tQjU8OGGxFYyGSaMn+/qnWa1mEXS4Vco1AB0XGHmXKIYDkoE60q+4rCaW+d5P4tCRVGTA3KbQJac1zYShNQJ4nQ+HLfXPz9wkAIO8qoEdRdIb//qsQdl+sHADR2QYE7/+bq9M=,iv:rBFL8d7X69RtpDCyd2YCq5u9+49IysgaRpAeGcy6OfE=,tag:uCtTL9lojnjJbgTTtgK4zQ==,type:str]
+    lastmodified: "2026-12-07T23:07:12Z"
+    mac: ENC[AES256_GCM,data:g5BzTr4GraDtVapYZ/qLs2gbwHhwAOBpgq+HyR+9gf77exrfnehCUrBef2G3rjB1ETvjWS2KM+w/I+bYguUxrgHVUbrwAby/rAANpYSvT93+CK29wMjNcYtDH5xyqrzadzIinsiFRorQ7L3wUY52pXLPoOnV340CNT3htES3+qc=,iv:Z6zyRCCnv2xsLsNFVaW3ouI3dNL9PQGrSU5xEkCzBlU=,tag:MedKXmdTkVYs0yY631rcWw==,type:str]
     unencrypted_regex: ^(apiVersion|metadata|kind|type)$
     version: 3.13.3
