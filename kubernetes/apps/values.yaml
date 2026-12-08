@@ -44,7 +44,7 @@ apps:
   # Household finances PWA (Nuxt 4 + Postgres by CloudNativePG) → https://bernats-finances.<your-tailnet>
   bernats-finances:
     repoURL: https://github.com/bernats-homelab/bernats-finances-v4
-    targetRevision: v0.10.0
+    targetRevision: v0.10.1
 
 # Apps above whose tailnet Ingress sits behind the Tailscale sign-in (docs/adr/031): each name needs an entry in `apps`
 # and a directory `kubernetes/workloads/<name>-sso`; the app's repo points its Ingress at the Service `<name>-sso`.
