@@ -130,7 +130,8 @@
     {
       "description": "linuxserver.io tags carry a build number",
       "matchDepNames": ["lscr.io/linuxserver/obsidian"],
-      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ls(?<build>\\d+)$"
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ls(?<build>\\d+)$",
+      "automerge": false
     },
     {
       "description": "VectorChord tags are prefixed with the Postgres major they are built for",
