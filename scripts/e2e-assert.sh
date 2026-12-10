@@ -766,7 +766,7 @@ echo "==> Reloader restarts a Deployment when the Secret it names changes (docs/
 kubectl -n reloader rollout status deploy/reloader-reloader --timeout=300s
 kubectl -n reloader create secret generic e2e-reload --from-literal=value=one
 kubectl -n reloader create deployment e2e-reload \
-  --image=busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec -- sleep 3600
+  --image=busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4 -- sleep 3600
 kubectl -n reloader annotate deployment/e2e-reload secret.reloader.stakater.com/reload=e2e-reload
 kubectl -n reloader set env deployment/e2e-reload --from=secret/e2e-reload
 kubectl -n reloader rollout status deploy/e2e-reload --timeout=300s
