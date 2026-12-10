@@ -9,9 +9,9 @@ groups:
   - record: slo:sli_error:ratio_rate5m
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[5m]))
+        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[5m]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[5m]))
+        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[5m]))
       )
       )
     labels:
@@ -23,9 +23,9 @@ groups:
   - record: slo:sli_error:ratio_rate30m
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[30m]))
+        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[30m]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[30m]))
+        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[30m]))
       )
       )
     labels:
@@ -37,9 +37,9 @@ groups:
   - record: slo:sli_error:ratio_rate1h
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[1h]))
+        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[1h]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[1h]))
+        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[1h]))
       )
       )
     labels:
@@ -51,9 +51,9 @@ groups:
   - record: slo:sli_error:ratio_rate2h
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[2h]))
+        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[2h]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[2h]))
+        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[2h]))
       )
       )
     labels:
@@ -65,9 +65,9 @@ groups:
   - record: slo:sli_error:ratio_rate6h
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[6h]))
+        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[6h]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[6h]))
+        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[6h]))
       )
       )
     labels:
@@ -79,9 +79,9 @@ groups:
   - record: slo:sli_error:ratio_rate1d
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[1d]))
+        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[1d]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[1d]))
+        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[1d]))
       )
       )
     labels:
@@ -93,9 +93,9 @@ groups:
   - record: slo:sli_error:ratio_rate3d
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[3d]))
+        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[3d]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[3d]))
+        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[3d]))
       )
       )
     labels:
@@ -107,9 +107,9 @@ groups:
   - record: slo:sli_error:ratio_rate30d
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[30d]))
+        sum by (probe) (increase(probe_failures_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[30d]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|keepass|keepass-pod|nas-nfs"}[30d]))
+        sum by (probe) (increase(probe_checks_total{probe=~"obsidian|natsidian|obsidian-pod|natsidian-pod|nas-nfs"}[30d]))
       )
       )
     labels:
