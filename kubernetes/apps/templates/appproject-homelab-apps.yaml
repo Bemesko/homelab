@@ -17,7 +17,7 @@ spec:
     # Any namespace, except the system and platform ones (ArgoCD negation).
     - server: https://kubernetes.default.svc
       namespace: "*"
-    {{- range list "argocd" "kube-system" "kube-public" "kube-node-lease" "default" "tailscale" "cnpg-system" "immich" "obsidian" "natsidian" "lan-proxy" "home-assistant" "hello-world" "cert-manager" "rustfs" "backup" "tsidp" "reloader" }}
+    {{- range list "argocd" "kube-system" "kube-public" "kube-node-lease" "default" "tailscale" "cnpg-system" "immich" "obsidian" "natsidian" "keepass" "lan-proxy" "home-assistant" "hello-world" "cert-manager" "rustfs" "backup" "tsidp" "reloader" }}
     - server: https://kubernetes.default.svc
       namespace: "!{{ . }}"
     {{- end }}

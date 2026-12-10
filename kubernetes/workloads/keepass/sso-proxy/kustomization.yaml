@@ -1,0 +1,13 @@
+# oauth2-proxy in front of KeePassXC, only for the tailnet Ingress (docs/adr/034, docs/adr/031).
+# The overlay of keepass lists this directory as a resource and adds the Secret `keepass-sso` (alpha configuration with the
+# OIDC client, cookie secret, owner e-mail), written by scripts/sso-clients.sh.
+# The home network path (workloads/lan-proxy, docs/adr/027) does not go through it: it reaches the Service `keepass`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/name: keepass-sso
+    includeSelectors: true
+resources:
+  - deployment.yaml
+  - service.yaml

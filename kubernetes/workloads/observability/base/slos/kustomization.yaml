@@ -16,4 +16,5 @@ configMapGenerator:
       - rules/observability.yaml
       - rules/photos.yaml
       - rules/platform.yaml
+      - rules/secrets.yaml
       - rules/sso.yaml

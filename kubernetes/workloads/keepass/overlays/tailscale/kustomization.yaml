@@ -1,0 +1,24 @@
+# Laptop: exposed on the tailnet as https://keepass.<your-tailnet> behind the Tailscale sign-in (oauth2-proxy, docs/adr/031),
+# and on the home network with basic auth (service-lan.yaml and workloads/lan-proxy, docs/adr/027).
+# The secret lives only here because CI does not decrypt secrets outside hello-world.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: keepass
+resources:
+  - ../../base
+  - ingress.yaml
+  # oauth2-proxy for the tailnet Ingress (docs/adr/031); the home network path stays on the Service `keepass`.
+  - ../../sso-proxy
+  - service-lan.yaml
+generators:
+  - secret-generator.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: keepass
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/envFrom
+        value:
+          - secretRef:
+              name: keepass-auth

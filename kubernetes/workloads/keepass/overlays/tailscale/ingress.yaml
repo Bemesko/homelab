@@ -1,0 +1,17 @@
+# https://keepass.<your-tailnet>, with automatic Tailscale TLS (Selkies requires a
+# secure context for WebCodecs). The backend is oauth2-proxy, which signs the person in with Tailscale
+# (docs/adr/031) and passes the request to the Service `keepass` (HTTP on 3000).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: keepass
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: keepass-sso
+      port:
+        name: http
+  tls:
+    - hosts:
+        - keepass

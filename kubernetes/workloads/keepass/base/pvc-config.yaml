@@ -1,0 +1,12 @@
+# App state (KeePassXC configuration, auto-lock settings), on the laptop disk.
+# The database itself lives in the keepass-db PVC (kubernetes/workloads/keepass/storage).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: keepass-config
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi

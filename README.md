@@ -364,6 +364,23 @@ The vault reaches the phone through the NAS's Syncthing. Together with power man
   ```
   Then open `http://localhost:8384`.
 
+## KeePassXC in the browser (the database on the NAS)
+
+The `.kdbx` on the NAS opens in KeePassXC running in the cluster, from any browser, without installing KeePass on the device ([ADR 034](docs/adr/034-keepassxc-in-the-browser.md)). The file stays a normal `.kdbx`: the KeePassXC applications keep opening it.
+
+| Where | Address |
+|---|---|
+| Tailnet (Tailscale sign-in) | `https://keepass.<your-tailnet>` |
+| Home network | `https://keepass.<name>.duckdns.org` (user and password below) |
+| Home network, DuckDNS or internet down | `https://<laptop LAN IP>:30003` (self-signed certificate) |
+
+1. **NAS (OMV UI):** share the **folder** that holds the `.kdbx` (not only the file: KeePassXC saves through a temporary file) with an NFS share, **Read/Write**, for `<laptop Tailscale IP>/32` with `subtree_check,all_squash,anonuid=<uid>,anongid=<gid>`, like the Obsidian vaults. Put the path in `nas_storage_exports.keepass` of `local.yaml` and run `make apply`.
+2. **Secrets (on the Pi):** the files in `kubernetes/workloads/keepass/overlays/tailscale/` are committed encrypted. Read the home network user and password with `sops -d kubernetes/workloads/keepass/overlays/tailscale/auth.sops.yaml`. Then, **on the pull request's branch and before merging it**, run `scripts/sso-clients.sh <your-tailnet>.ts.net --owner keepass=<e-mail>` and commit what it lists: until `keepass-sso` is filled in, the tailnet address stays closed (the proxy does not start); the home network address works.
+3. **Probes (after the app is up):** the SLO `secrets` reads them ([ADR 024](docs/adr/024-slo-based-alerting.md)). In `ansible/inventory/local.yaml` add `keepass` (`/oauth2/auth`, 4xx) and `keepass-pod` (`https://<laptop-lan-ip>:30003/`, 4xx, `insecure_skip_verify: true`) like in `inventory.example.yaml`, and run `make control-node`.
+4. **First access:** in KeePassXC use *Open Database* on `/data/keepass/<file>.kdbx`. In *Settings → Security* turn on the lock after inactivity and the clipboard clearing.
+
+Edit the database in one place at a time: NFS does not carry change notifications, so the browser does not see a save made elsewhere until the file is reopened.
+
 ## Nextcloud (files from the NAS)
 
 Nextcloud gives Bernardo and Natalia a Google Drive-like interface (web, desktop and phone apps, WebDAV) over the NAS, plus Calendar, Contacts, Tasks and Deck. The users' own files live in a dedicated export; the SSD root of the NAS appears as a **read-only** External Storage. Photos stay in Immich. See [ADR 030](docs/adr/030-nextcloud.md).
@@ -484,7 +501,7 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
   3. Under *Diagnostics → System Logs → Remote* (the name varies with the OMV version), send syslog to `127.0.0.1`, port `5140`, TCP.
   4. The NAS shows up in Grafana with `job="nas-host"` (metrics) and `service_name="nas-host"` (logs). After that, the OMV graphs (*System → Monitoring*) can be turned off: collectd/rrd would only write to the USB stick for nothing.
 - **Costs (OpenCost):** `https://opencost.<your-tailnet>` shows the cost per namespace, pod and node, and the Grafana dashboard *Costs → OpenCost / Overview* uses the same metrics. The UI has no login: only devices on the tailnet can reach it. Prices come from OpenCost's `default.json` (GCP us-central1 reference, in USD): what matters is the proportion between apps, not the absolute amount.
-- **SLOs and what sends email** ([ADR 024](docs/adr/024-slo-based-alerting.md)): email comes from the error budget of the journeys (photos, notes, own apps, data protection, observability) burning, plus a few hardware and "someone has to act" alerts; the other rules are `info`. The *Observability → SLOs* dashboard shows the budget left per journey and where the platform spends it.
+- **SLOs and what sends email** ([ADR 024](docs/adr/024-slo-based-alerting.md)): email comes from the error budget of the journeys (photos, notes, secrets, own apps, data protection, observability) burning, plus a few hardware and "someone has to act" alerts; the other rules are `info`. The *Observability → SLOs* dashboard shows the budget left per journey and where the platform spends it.
   - Specs in `kubernetes/workloads/observability/base/slos/specs/`; after editing one run `scripts/generate-slos.sh` (the rules in `slos/rules/` are generated). `scripts/test-slos.sh` runs the promtool tests. A new journey needs no new alert rule.
   - The probes run on the control node: copy `otel_host_agent_http_probes` and `otel_host_agent_tcp_probes` from `inventory.example.yaml` to the Pi's `ansible/inventory/local.yaml`, then `make control-node`. Keep the probe names.
 - **Community dashboards and alerts:** Grafana comes with ready-made folders: *Hosts* (laptop and NAS), *Kubernetes* (namespaces and pods), *Costs* (OpenCost), *Apps* (ArgoCD, CloudNativePG and Immich), *Observability* (OTel collectors, Loki, Tempo and Prometheus), *Network* (CoreDNS) and *Logs*. They are versioned in `kubernetes/workloads/observability/base/dashboards/`, with version and sha256 in `dashboards.lock`; the community ones are adjusted to our metrics by jq patches. The alert rules (`base/alerts/`) derive from community rules, with `severity` `critical`, `warning` or `info`.

@@ -60,7 +60,7 @@
           { "not": { "pattern": "-sso$" } },
           {
             "not": {
-              "enum": ["root", "argocd", "tailscale-operator", "hello-world", "cloudnative-pg", "immich-database", "immich", "obsidian", "natsidian", "lan-proxy", "home-assistant-database", "home-assistant", "nextcloud-database", "nextcloud", "backup", "app-template", "prometheus", "loki", "tempo", "grafana", "otel-agent", "otel-gateway", "observability", "opencost", "cert-manager", "barman-cloud-plugin", "rustfs"]
+              "enum": ["root", "argocd", "tailscale-operator", "hello-world", "cloudnative-pg", "immich-database", "immich", "obsidian", "natsidian", "keepass", "lan-proxy", "home-assistant-database", "home-assistant", "nextcloud-database", "nextcloud", "backup", "app-template", "prometheus", "loki", "tempo", "grafana", "otel-agent", "otel-gateway", "observability", "opencost", "cert-manager", "barman-cloud-plugin", "rustfs"]
             }
           }
         ]

@@ -17,6 +17,8 @@ all:
             data: </export/immich-data>
             obsidian: </export/borbsidian>
             natsidian: </export/natsidian>
+            # The folder with the KeePass .kdbx (docs/adr/034).
+            keepass: </export/keepass>
             # Nextcloud user files (docs/adr/030): owned by uid/gid 33 (www-data), or all_squash with anonuid/anongid 33.
             nextcloud: </export/nextcloud>
             home_assistant: </export/home-assistant>
@@ -86,6 +88,9 @@ all:
             - {name: natsidian, url: "https://natsidian.<your-tailnet>/oauth2/auth", status_class: 4xx}
             - {name: obsidian-pod, url: "https://<laptop-lan-ip>:30001/", status_class: 4xx, insecure_skip_verify: true}
             - {name: natsidian-pod, url: "https://<laptop-lan-ip>:30002/", status_class: 4xx, insecure_skip_verify: true}
+            # KeePassXC in the browser (ADR 034): same shape as the vaults above.
+            - {name: keepass, url: "https://keepass.<your-tailnet>/oauth2/auth", status_class: 4xx}
+            - {name: keepass-pod, url: "https://<laptop-lan-ip>:30003/", status_class: 4xx, insecure_skip_verify: true}
             # grocery-ops sits behind its own oauth2-proxy on the tailnet (ADR 031), so `/api/categorias` redirects to the
             # sign-in: probe `/oauth2/auth` (401 without a session) before the app's repo points its Ingress at the proxy.
             # It proves the Ingress and the proxy, no longer the database behind the app.
