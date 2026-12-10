@@ -10,6 +10,10 @@ http:
       entryPoints: [websecure]
       rule: Host(`natsidian.{{ env "LAN_DOMAIN" }}`)
       service: natsidian
+    keepass:
+      entryPoints: [websecure]
+      rule: Host(`keepass.{{ env "LAN_DOMAIN" }}`)
+      service: keepass
     nextcloud:
       entryPoints: [websecure]
       rule: Host(`nextcloud.{{ env "LAN_DOMAIN" }}`)
@@ -23,6 +27,10 @@ http:
       loadBalancer:
         servers:
           - url: http://obsidian.natsidian.svc.cluster.local
+    keepass:
+      loadBalancer:
+        servers:
+          - url: http://keepass.keepass.svc.cluster.local
     nextcloud:
       loadBalancer:
         servers:

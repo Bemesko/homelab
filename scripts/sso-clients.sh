@@ -23,6 +23,7 @@ readonly IMMICH_FILE="${REPO_ROOT}/kubernetes/workloads/immich/sso/immich-sso.so
 readonly OBSIDIAN_DIR="${REPO_ROOT}/kubernetes/workloads/obsidian/overlays/tailscale"
 readonly HOME_ASSISTANT_FILE="${REPO_ROOT}/kubernetes/workloads/home-assistant/overlays/tailscale/home-assistant-sso.sops.yaml"
 readonly NATSIDIAN_DIR="${REPO_ROOT}/kubernetes/workloads/natsidian/overlays/tailscale"
+readonly KEEPASS_DIR="${REPO_ROOT}/kubernetes/workloads/keepass/overlays/tailscale"
 readonly CLIENTS_FILE="${REPO_ROOT}/kubernetes/workloads/tsidp/base/clients.sops.yaml"
 readonly GRAFANA_FILE="${REPO_ROOT}/kubernetes/workloads/observability/overlays/tailscale/grafana-sso.sops.yaml"
 
@@ -44,7 +45,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --owner)
-      [[ $# -ge 2 && "$2" =~ ^(borbsidian|natsidian)=[^[:space:]=@]+@[^[:space:]=@]+$ ]] || usage
+      [[ $# -ge 2 && "$2" =~ ^(borbsidian|natsidian|keepass)=[^[:space:]=@]+@[^[:space:]=@]+$ ]] || usage
       owners["${2%%=*}"]="${2#*=}"
       shift 2
       ;;
@@ -124,16 +125,16 @@ sops_put "${HOME_ASSISTANT_FILE}" auth_oidc.yaml "${ha_package}"
 # The image still asks for that basic auth, so the proxy sends it for the person who signed in: the header is built
 # here from obsidian-auth, so it follows the password if that changes (re-run without --rotate).
 # oauth2-proxy alpha configuration of one vault (docs/adr/031).
-alpha_config() { # <client-id> <client-secret>
+alpha_config() { # <client-id> <client-secret> <service>
   cat <<YAML
 server:
   bindAddress: 0.0.0.0:4180
 upstreamConfig:
   upstreams:
-    - id: obsidian
+    - id: $3
       path: /
-      # The Service \`obsidian\` of the same namespace (port 80 -> the Selkies web server). WebSockets pass through.
-      uri: http://obsidian:80
+      # The Service \`$3\` of the same namespace (port 80 -> the Selkies web server). WebSockets pass through.
+      uri: http://$3:80
 injectRequestHeaders:
   # The image still asks for its own basic auth; the proxy sends it for the person who signed in (UPSTREAM_AUTHORIZATION).
   - name: Authorization
@@ -146,9 +147,9 @@ YAML
 
 obsidian_missing_owner=()
 obsidian_client_entries=()
-setup_vault() { # <vault> <overlay-directory> <host>
-  local vault="$1" dir="$2" file id secret cookie user password email
-  file="${dir}/obsidian-sso.sops.yaml"
+setup_vault() { # <vault> <overlay-directory> [<service> [<label>]]  (KeePassXC reuses this, docs/adr/034)
+  local vault="$1" dir="$2" service="${3:-obsidian}" label="${4:-Obsidian (${1})}" file id secret cookie user password email
+  file="${dir}/${service}-sso.sops.yaml"
   read -r id secret < <(ensure_credentials "${file}" OAUTH2_PROXY_CLIENT_ID OAUTH2_PROXY_CLIENT_SECRET)
   cookie="$(sops_get "${file}" OAUTH2_PROXY_COOKIE_SECRET)"
   if [[ "${rotate}" == true || "${cookie}" == "unset" ]]; then
@@ -156,7 +157,7 @@ setup_vault() { # <vault> <overlay-directory> <host>
   fi
   # With --alpha-config the proxy has no flags for the provider, the upstream or the bind address: all of it is this file.
   # It lives in the Secret because the client id and the tailnet name stay out of Git.
-  sops_put "${file}" ALPHA_CONFIG "$(alpha_config "${id}" "${secret}")"
+  sops_put "${file}" ALPHA_CONFIG "$(alpha_config "${id}" "${secret}" "${service}")"
   sops_put "${file}" OAUTH2_PROXY_REDIRECT_URL "https://${vault}.${tailnet_domain}/oauth2/callback"
   user="$(sops_get "${dir}/auth.sops.yaml" CUSTOM_USER)"
   password="$(sops_get "${dir}/auth.sops.yaml" PASSWORD)"
@@ -167,10 +168,12 @@ setup_vault() { # <vault> <overlay-directory> <host>
   elif [[ "$(sops_get "${file}" OWNER_EMAILS)" == "unset" ]]; then
     obsidian_missing_owner+=("${vault}")
   fi
-  obsidian_client_entries+=("$(client_entry "${id}" "${secret}" "Obsidian (${vault})" "https://${vault}.${tailnet_domain}/oauth2/callback")")
+  obsidian_client_entries+=("$(client_entry "${id}" "${secret}" "${label}" "https://${vault}.${tailnet_domain}/oauth2/callback")")
 }
 setup_vault borbsidian "${OBSIDIAN_DIR}"
 setup_vault natsidian "${NATSIDIAN_DIR}"
+# The same stack for the KeePass database: its own Service, Secret and sign-in client (the vault name is also the tailnet host).
+setup_vault keepass "${KEEPASS_DIR}" keepass "KeePassXC"
 
 # --- Apps from other repos (docs/adr/031, docs/adr/033) ---------------------------------------------------------------
 # The Tailscale sign-in in front of an app: one client and one Secret each. Anyone in the tailnet may sign in. The app's
@@ -203,7 +206,7 @@ clients="$(
 )"
 sops_put "${CLIENTS_FILE}" oidc-funnel-clients.json "${clients}"
 
-echo "OK: Grafana sign-in turned on, ArgoCD, Nextcloud, Immich, Home Assistant, Obsidian and app sign-in clients set, tsidp clients written. Review with 'sops <file>' and commit:"
+echo "OK: Grafana sign-in turned on, ArgoCD, Nextcloud, Immich, Home Assistant, Obsidian, KeePassXC and app sign-in clients set, tsidp clients written. Review with 'sops <file>' and commit:"
 echo "  ${GRAFANA_FILE#"${REPO_ROOT}"/}"
 echo "  ${ARGOCD_FILE#"${REPO_ROOT}"/}"
 echo "  ${NEXTCLOUD_FILE#"${REPO_ROOT}"/}"
@@ -213,6 +216,7 @@ echo "  ${HOME_ASSISTANT_FILE#"${REPO_ROOT}"/}"
 for dir in "${OBSIDIAN_DIR}" "${NATSIDIAN_DIR}"; do
   echo "  ${dir#"${REPO_ROOT}"/}/obsidian-sso.sops.yaml"
 done
+echo "  ${KEEPASS_DIR#"${REPO_ROOT}"/}/keepass-sso.sops.yaml"
 for file in "${app_sso_files[@]}"; do
   echo "  ${file}"
 done

@@ -1,0 +1,89 @@
+# KeePassXC desktop in the browser (linuxserver/keepassxc, Selkies on port 3000; the same
+# server speaks HTTPS with a self-signed certificate on 3001, used on the home network, ADR 027).
+# The database folder comes from the keepass-db PVC (NFS on the NAS; local-path in CI) and the app
+# state (settings, last opened file) lives in /config, on the laptop disk.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keepass
+  annotations:
+    # The image starts as root (s6-overlay fixes /config and switches to the PUID) and
+    # writes to the rootfs; allowPrivilegeEscalation=false still applies (no sudo).
+    ignore-check.kube-linter.io/run-as-non-root: "the linuxserver s6-overlay starts as root and switches to the PUID"
+    ignore-check.kube-linter.io/no-read-only-root-fs: "s6-overlay and Selkies write to the rootfs"
+spec:
+  replicas: 1
+  # RWO volumes: the new pod only starts after the old one releases the database.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {}
+  template:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: keepass
+          image: lscr.io/linuxserver/keepassxc:2.8.0-r1-ls142@sha256:7f009d496f1ed5044528f128cf7a957cbbda8437c9d3a0bb5a0fe868aba6ecf0
+          env:
+            # Same owner as the NFS export all_squash (Bernardo:users).
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "100"
+            - name: TZ
+              value: America/Sao_Paulo
+            - name: TITLE
+              value: keepass
+          ports:
+            - name: http
+              containerPort: 3000
+            - name: https
+              containerPort: 3001
+          # TCP, not HTTP: with basic auth (tailscale overlay) / answers 401.
+          # Same startup budget as the Obsidian image (also linuxserver/Selkies, which re-owns its app files on first
+          # start and was slow on the laptop disk): the startupProbe holds the liveness off for up to 10 min.
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
+          # Ready only while the database folder answers (docs/adr/025): statfs asks the NFS server instead
+          # of the cache. A NAS failure takes the pod out of the Service, the Ingress answers an
+          # error and the notes SLO sees it. Liveness stays TCP: a restart cannot fix the NAS.
+          readinessProbe:
+            exec:
+              command: [stat, -f, /data/keepass]
+            periodSeconds: 30
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: http
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [NET_RAW]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: db
+              mountPath: /data/keepass
+            # Selkies browsers/Qt apps need a /dev/shm bigger than the default 64Mi (--shm-size=1gb).
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: keepass-config
+        - name: db
+          persistentVolumeClaim:
+            claimName: keepass-db
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi

@@ -1,0 +1,11 @@
+# KeePass database folder. In base it lives on local-path (CI, empty folder).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: keepass-db
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
