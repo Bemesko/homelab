@@ -23,7 +23,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: obsidian
-          image: lscr.io/linuxserver/obsidian:v1.15.1-ls155@sha256:2b8d7c8cff4308bbef67d56755ec051b2a321355fdff1f1d63a1bcf69008613d
+          image: lscr.io/linuxserver/obsidian:v1.15.1-ls156@sha256:de893836695a2233d2902c110dfff5980ca3d981f67c9425e901257135677803
           env:
             # Same owner as the NFS export all_squash (Bernardo:users).
             - name: PUID
