@@ -1,7 +1,9 @@
 # User that owns the checkout and the tools: the connection user (these tasks run without become).
 control_node_toolchain_user: "{{ ansible_user | default(lookup('ansible.builtin.env', 'USER')) }}"
 # The repo the control node runs from. git_repo_url and git_revision come from group_vars/all.
-control_node_toolchain_repo_url: "{{ git_repo_url }}"
+# The checkout uses the SSH form of the URL (https://github.com/o/r -> git@github.com:o/r.git) so the
+# Pi can push branches with the key control_node_keys creates; ArgoCD keeps the public https URL.
+control_node_toolchain_repo_url: "{{ git_repo_url | regex_replace('^https://github\\.com/(.+?)(\\.git)?$', 'git@github.com:\\1.git') }}"
 control_node_toolchain_repo_version: "{{ git_revision }}"
 # Checkout directory, relative to the owner's home.
 control_node_toolchain_repo_dir: homelab
