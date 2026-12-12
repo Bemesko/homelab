@@ -12,6 +12,9 @@ node-taint: {{ k3s_node_taints | to_json }}
 write-kubeconfig-mode: "0600"
 disable:
   - traefik
+  # The bundled chart re-created its install Job every ~15s on k3s v1.37.3 and pinned the CPU.
+  # The CRDs carry helm.sh/resource-policy=keep, so they stay installed.
+  - gateway-api-crd
 tls-san: {{ k3s_tls_sans | to_json }}
 {% if k3s_agent_token | length > 0 %}
 agent-token: {{ k3s_agent_token | to_json }}
