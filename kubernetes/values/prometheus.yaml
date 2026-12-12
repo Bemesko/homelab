@@ -13,6 +13,8 @@ server:
     # OTLP on /api/v1/otlp (otel-gateway) and remote write from the Tempo metrics-generator.
     - web.enable-otlp-receiver
     - web.enable-remote-write-receiver
+    # TEMPORARY: delete the false-positive keepass probe series; remove in the follow-up PR.
+    - web.enable-admin-api
   extraArgs:
     enable-feature: exemplar-storage
   global:
