@@ -130,6 +130,13 @@ repos:
         pass_filenames: false
         files: ^scripts/(test-)?catalog-update\.sh$
 
+      - id: board-labels-test
+        name: sync-board-labels.py (labels from the board)
+        language: system
+        entry: python3 scripts/test-sync-board-labels.py
+        pass_filenames: false
+        files: ^scripts/(test-)?sync-board-labels\.py$
+
       - id: tofu-validate
         name: tofu fmt + validate (infra/)
         language: script
