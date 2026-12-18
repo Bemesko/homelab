@@ -9,8 +9,8 @@ fullnameOverride: otel-agent
 image:
   repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib
   # renovate: image=ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib
-  tag: 0.163.2
-  digest: sha256:7f22d2a6748110ffb6a59bc0df448bccbf501cdb667d610ede4c61d3863d5849
+  tag: 0.167.0
+  digest: sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
 
 # No kubeletMetrics preset: kubeletstats emitted container_memory_working_set_bytes and
 # other cAdvisor names with k8s_* labels, and would duplicate the real cAdvisor series.
