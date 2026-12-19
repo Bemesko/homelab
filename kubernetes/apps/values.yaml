@@ -109,11 +109,11 @@ charts:
   prometheus:
     repoURL: https://prometheus-community.github.io/helm-charts
     chart: prometheus
-    version: 29.49.0
+    version: 31.3.0
   loki:
     repoURL: https://grafana-community.github.io/helm-charts
     chart: loki
-    version: 21.6.5
+    version: 22.1.1
   tempo:
     repoURL: https://grafana-community.github.io/helm-charts
     chart: tempo
@@ -121,7 +121,7 @@ charts:
   grafana:
     repoURL: https://grafana-community.github.io/helm-charts
     chart: grafana
-    version: 14.7.1
+    version: 15.1.0
   # One chart, two releases: otel-agent (DaemonSet) and otel-gateway (Deployment).
   opentelemetryCollector:
     repoURL: https://open-telemetry.github.io/opentelemetry-helm-charts
