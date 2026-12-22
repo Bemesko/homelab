@@ -30,3 +30,9 @@
         - name: Clean up after a drill that passed
           ansible.builtin.import_tasks: cleanup.yaml
           when: not (postgres_restore_keep | bool)
+
+        # The alert restore-drill-missing looks for this line (kubernetes/workloads/observability/base/alerts/restore.yaml).
+        - name: Say that the drill passed
+          ansible.builtin.debug:
+            msg: "restore drill passed: app={{ postgres_restore_app }}"
+          when: postgres_restore_mode == 'drill'

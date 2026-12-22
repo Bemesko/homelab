@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Schedule of the restore drill (homelab, docs/adr/035)
+
+[Timer]
+OnCalendar={{ control_node_restore_drill_on_calendar }}
+# A missed run is not caught up at boot, at whatever hour that is: the "no passed drill" alert reports it.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

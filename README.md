@@ -99,6 +99,7 @@ The playbooks run from a Raspberry Pi 3B (Debian 13, aarch64, wired, on the tail
 | `control_node_keys` | the Pi's SSH key and age identity; trusts the laptop's and the NAS's SSH host keys over the tailnet |
 | `control_node_toolchain` | a checkout of this repo, the runtime tools, a copy of `local.yaml` |
 | `control_node_logging` | persistent journal (32 MB) and rotation of the Ansible log |
+| `control_node_restore_drill` | a weekly timer for the [restore drill](docs/runbooks/restore-postgres.md#scheduled-drill) of the database backups; off by default ([ADR 035](docs/adr/035-scheduled-restore-drill.md)) |
 | `otel_host_agent` | collector that ships the Ansible runs to the cluster stack |
 
 ### Day to day

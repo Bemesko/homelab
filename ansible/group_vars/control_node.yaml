@@ -14,3 +14,6 @@ otel_host_agent_journald_matches:
 otel_host_agent_memory_limit_mib: 100
 # The probes of the apps of the catalog (docs/adr/033) come from kubernetes/apps/catalog, on top of the inventory's.
 otel_host_agent_catalog_probes: true
+# The weekly restore drill of the database backups (docs/adr/035). Turning it on also means unpausing its alert in
+# kubernetes/workloads/observability/base/alerts/restore.yaml: see docs/runbooks/restore-postgres.md.
+control_node_restore_drill_enabled: false

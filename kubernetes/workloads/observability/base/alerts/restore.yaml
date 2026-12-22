@@ -1,0 +1,40 @@
+# The scheduled restore drill (docs/adr/035). A drill that fails already raises control-node-apply-failed; this one
+# catches the drills that do not run or do not finish. Paused until the schedule is turned on
+# (docs/runbooks/restore-postgres.md). One rule per app of control_node_restore_drill_apps.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: restore
+    folder: Homelab
+    interval: 1h
+    rules:
+      # Own. The line is printed by the postgres_restore role at the end of a drill that passed, by hand or scheduled.
+      # 8 days: one week plus the margin of a run. Loki keeps 14.
+      - uid: restore-drill-missing-grocery-ops
+        title: No passed restore drill of grocery-ops in 8 days
+        condition: B
+        for: 0s
+        isPaused: true
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: "grocery-ops: no restore drill has passed in 8 days; check `systemctl status homelab-restore-drill` on the control node"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 691200, to: 0}
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum(count_over_time({service_name="control-node"} |= `restore drill passed: app=grocery-ops` [8d]))
+                or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}

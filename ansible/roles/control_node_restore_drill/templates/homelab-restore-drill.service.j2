@@ -1,0 +1,20 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Restore drill of the database backups (homelab, docs/adr/035)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User={{ control_node_restore_drill_user }}
+WorkingDirectory={{ ansible_facts['getent_passwd'][control_node_restore_drill_user][4] }}/{{ control_node_restore_drill_repo_dir }}
+# Ansible refuses to start without a UTF-8 locale, and a unit does not get the one of a login.
+Environment=LANG=C.UTF-8 LC_ALL=C.UTF-8 NO_COLOR=1 PYTHONUNBUFFERED=1
+# The identifier the host collector ships to Loki. The unit captures the output itself (JOURNAL= below turns off the
+# `tee` of the Makefile, which could be killed with the unit before writing the PLAY RECAP the alert reads).
+SyslogIdentifier=homelab-ansible
+TimeoutStartSec={{ control_node_restore_drill_timeout }}
+# One database at a time; the first failure stops the run.
+{% for app in control_node_restore_drill_apps %}
+ExecStart=/usr/bin/make restore-drill APP={{ app }} JOURNAL=
+{% endfor %}

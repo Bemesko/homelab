@@ -33,6 +33,34 @@ deleted. When it fails, it is kept: look at it, then `make restore-clean APP=gro
 
 The report is printed and saved in `~/restore-reports/`. Copy its numbers into [Results](#results).
 
+## Scheduled drill
+
+The control node can run the drill by itself, every Sunday at 07:30 UTC ([ADR 035](../adr/035-scheduled-restore-drill.md)).
+**It ships off.** To turn it on:
+
+1. Write the completeness criteria and pass one drill by hand on the Pi.
+2. In one PR: set `control_node_restore_drill_enabled: true` in `ansible/group_vars/control_node.yaml` and remove
+   `isPaused: true` from `kubernetes/workloads/observability/base/alerts/restore.yaml`.
+3. After the merge, on the Pi, at a quiet hour: `make control-node`, then run the unit once, which is what the timer runs:
+   ```bash
+   sudo systemctl start homelab-restore-drill.service
+   ```
+   It returns when the drill ends. Its passed line also keeps the new alert quiet until the first Sunday.
+
+On the Pi:
+
+```bash
+systemctl list-timers homelab-restore-drill.timer     # next run
+systemctl status homelab-restore-drill.service        # last run
+journalctl -u homelab-restore-drill.service -e        # its output (also in Loki, service_name="control-node")
+```
+
+When a run fails, its namespace is kept and every later run refuses to start: look at it, then
+`make restore-clean APP=<app>`.
+
+To drill another database, add its namespace to `control_node_restore_drill_apps` **and** a `restore-drill-missing-<app>`
+rule to `alerts/restore.yaml`. A database that is written to all the time needs looser criteria first.
+
 ## Real restore
 
 1. Choose the moment, in UTC, **before** the damage. Without `TARGET_TIME` you get everything that was archived.

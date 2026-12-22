@@ -2,6 +2,7 @@
 
 - **Status:** accepted. On 2026-11-23 the PC's age key left every recipient list; the restore test below is still open
 - **Date:** 2026-11-22
+- **Amended by:** [035](035-scheduled-restore-drill.md) (a weekly restore drill runs on the Pi by a timer)
 - **Issue:** #32 (relates to #23 Wake-on-LAN, which the Pi will also serve)
 - **Updates:** [002](002-sops-age-secrets.md) (who holds the age key), [003](003-remote-control-node.md) (where Ansible runs), [004](004-ksops.md) (recipients of the app secrets)
 
@@ -13,7 +14,7 @@ A Raspberry Pi 3B (Debian 13 trixie, aarch64, wired to the modem, powered over U
 
 ## Decision
 
-- **Where it runs.** `make plan` and `make apply` run by hand, over SSH, on the Pi, against the laptop and the NAS. No scheduled plan, no self-hosted runner, no automatic apply.
+- **Where it runs.** `make plan` and `make apply` run by hand, over SSH, on the Pi, against the laptop and the NAS. No scheduled plan, no self-hosted runner, no automatic apply. The one thing on a schedule is the restore drill, added later ([035](035-scheduled-restore-drill.md)).
 - **Everything on the Pi is Ansible.** `ansible/control-node.yaml` (`make control-node`) configures it: `control_node_base` (system updates, unattended-upgrades, log2ram, no swap), `control_node_tailscale`, `control_node_ssh`, `control_node_keys`, `control_node_toolchain`, `control_node_logging` and `otel_host_agent`. The first run comes from a machine that still has access; afterwards the Pi runs it on itself (`--connection local`, the Makefile's default on aarch64).
 - **Tailscale.** A pinned arm64 binary (sha256) joins the tailnet with a **tagged pre-auth key** kept in `ansible/secrets/secrets.sops.yaml`. The key is only used while the node is not logged in.
 - **Keys.** The Pi's SSH key (ed25519) and age identity are created by Ansible and stay **in clear on the SD card**, owned by the connection user. A separate **recovery** age key exists only in the password manager. The PC keeps no key once it is discarded; secrets are edited on the Pi.
