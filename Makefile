@@ -48,7 +48,7 @@ GITHUB_DIR := infra/github
 GITHUB_TOFU := sops exec-env $(GITHUB_DIR)/secrets.sops.yaml
 
 .PHONY: help deps lint test-changed test-unit test-render test check-inventory plan apply idempotency kernel-upgrade kubeconfig control-access control-node reset \
-	tofu-plan tofu-apply backup-secret github-plan github-apply oracle-plan oracle-apply
+	restore restore-drill restore-clean tofu-plan tofu-apply backup-secret github-plan github-apply oracle-plan oracle-apply
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -62,10 +62,11 @@ lint: ## All pre-commit hooks on all files
 test-changed: ## pre-commit only on the files this branch changed vs $(BASE_REF) (quick check before pushing)
 	pre-commit run --from-ref $(BASE_REF) --to-ref HEAD
 
-test-unit: ## helm lint + helm unittest of the app-of-apps and platform charts
+test-unit: ## helm lint + helm unittest of the app-of-apps, platform and restore charts
 	helm lint --strict kubernetes/apps
 	helm lint --strict kubernetes/platform/app -f kubernetes/platform/app/ci/example.yaml
-	helm unittest kubernetes/apps kubernetes/platform/app
+	helm lint --strict kubernetes/platform/restore -f kubernetes/platform/restore/ci/example.yaml
+	helm unittest kubernetes/apps kubernetes/platform/app kubernetes/platform/restore
 
 test-render: ## Render the repo manifests and upstream charts, validate them (kubeconform/kube-linter) and check chart images
 	./scripts/validate-manifests.sh local
@@ -89,6 +90,20 @@ idempotency: check-inventory ## Re-apply and fail if anything changes
 
 kernel-upgrade: check-inventory ## Upgrade the kernel, reboot the laptop and validate the cluster (ADR 010)
 	cd ansible && $(PLAYBOOK) kernel-upgrade.yaml
+
+# Restore an app's Postgres from its backups next to the original (docs/runbooks/restore-postgres.md). APP is the
+# namespace; CLUSTER, TARGET_TIME (UTC) and EXTRA_ARGS are optional.
+RESTORE = cd ansible && ansible-playbook restore-postgres.yaml -e postgres_restore_app=$(APP) \
+	$(if $(CLUSTER),-e postgres_restore_cluster=$(CLUSTER)) $(if $(TARGET_TIME),-e postgres_restore_target_time=$(TARGET_TIME)) $(EXTRA_ARGS)
+
+restore: ## Restore APP's database into <APP>-restore and keep it (TARGET_TIME=... for a point in time)
+	$(RESTORE) -e postgres_restore_mode=restore $(JOURNAL)
+
+restore-drill: ## Rehearse a point-in-time restore of APP: verify, report RPO/RTO, clean up (writes marker rows)
+	$(RESTORE) -e postgres_restore_mode=drill $(JOURNAL)
+
+restore-clean: ## Delete the database restored from APP
+	$(RESTORE) -e postgres_restore_mode=clean $(JOURNAL)
 
 kubeconfig: check-inventory ## Update ~/.kube/notebook.yaml
 	cd ansible && $(PLAYBOOK) site.yaml --tags kubeconfig $(JOURNAL)

@@ -1,0 +1,19 @@
+# What to do: restore (and keep), drill (restore to a chosen moment, verify, clean up) or clean.
+postgres_restore_mode: restore
+# Namespace of the source database, which is the name of the app.
+postgres_restore_app: ""
+# Source Cluster. Empty: the only one in the namespace that has backups.
+postgres_restore_cluster: ""
+# Point in time, UTC (2026-12-21T10:00:00Z). Empty: everything that was archived. The drill picks its own.
+postgres_restore_target_time: ""
+# Scratch namespace of the restored database.
+postgres_restore_namespace: "{{ postgres_restore_app }}-restore"
+# Keep the scratch namespace at the end.
+postgres_restore_keep: "{{ postgres_restore_mode == 'restore' }}"
+# Seconds to wait for the restored database to be ready.
+postgres_restore_timeout: 1800
+# Seconds the drill waits for its last marker to be archived (the operator forces a WAL switch every 5 min).
+postgres_restore_archive_wait: 900
+postgres_restore_report_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/restore-reports"
+postgres_restore_kubeconfig: "{{ kubeconfig_local_path }}"
+postgres_restore_chart: "{{ playbook_dir }}/../kubernetes/platform/restore"

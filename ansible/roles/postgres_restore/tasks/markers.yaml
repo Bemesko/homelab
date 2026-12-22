@@ -1,0 +1,90 @@
+# The point in time sits between two markers: a restore to it has the first and not the second. The second also has to
+# exist: recovery fails if nothing was committed after the target, and an idle app commits nothing.
+- name: Name this run
+  ansible.builtin.set_fact:
+    postgres_restore_run: "{{ now(utc=true).strftime('%Y%m%dT%H%M%SZ') }}"
+
+- name: Write the marker before the target
+  ansible.builtin.include_tasks: psql.yaml
+  vars:
+    postgres_restore_psql_namespace: "{{ postgres_restore_app }}"
+    postgres_restore_psql_pod: "{{ postgres_restore_source.status.currentPrimary }}"
+    postgres_restore_psql_writes: true
+    postgres_restore_sql: >-
+      create schema if not exists restore_drill;
+      create table if not exists restore_drill.marker (run text, label text, at timestamptz default clock_timestamp());
+      insert into restore_drill.marker (run, label) values ('{{ postgres_restore_run }}', 'before');
+
+- name: Take the fingerprint the restore has to match
+  ansible.builtin.include_tasks: psql.yaml
+  vars:
+    postgres_restore_psql_namespace: "{{ postgres_restore_app }}"
+    postgres_restore_psql_pod: "{{ postgres_restore_source.status.currentPrimary }}"
+    postgres_restore_sql: "{{ postgres_restore_fingerprint_sql }}"
+
+- name: Keep the fingerprint
+  ansible.builtin.set_fact:
+    postgres_restore_expected: "{{ postgres_restore_psql.stdout | from_json }}"
+
+- name: Leave a gap before the target
+  ansible.builtin.pause:
+    seconds: 2
+
+- name: Take the target time from the clock of the database
+  ansible.builtin.include_tasks: psql.yaml
+  vars:
+    postgres_restore_psql_namespace: "{{ postgres_restore_app }}"
+    postgres_restore_psql_pod: "{{ postgres_restore_source.status.currentPrimary }}"
+    postgres_restore_sql: select to_char(clock_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+
+- name: Keep the target time
+  ansible.builtin.set_fact:
+    postgres_restore_target_time: "{{ postgres_restore_psql.stdout | trim }}"
+
+- name: Leave a gap after the target
+  ansible.builtin.pause:
+    seconds: 2
+
+- name: Write the marker after the target
+  ansible.builtin.include_tasks: psql.yaml
+  vars:
+    postgres_restore_psql_namespace: "{{ postgres_restore_app }}"
+    postgres_restore_psql_pod: "{{ postgres_restore_source.status.currentPrimary }}"
+    postgres_restore_psql_writes: true
+    postgres_restore_sql: "insert into restore_drill.marker (run, label) values ('{{ postgres_restore_run }}', 'after')"
+
+# A query of its own: the statements of one `psql -c` are one transaction, and the segment has to be read after the commit.
+- name: Read the WAL segment that holds the marker
+  ansible.builtin.include_tasks: psql.yaml
+  vars:
+    postgres_restore_psql_namespace: "{{ postgres_restore_app }}"
+    postgres_restore_psql_pod: "{{ postgres_restore_source.status.currentPrimary }}"
+    postgres_restore_sql: select pg_walfile_name(pg_current_wal_lsn()) || ' ' || current_setting('archive_timeout')
+
+- name: Note the WAL segment of the marker
+  ansible.builtin.set_fact:
+    postgres_restore_segment: "{{ (postgres_restore_psql.stdout | trim).split(' ')[0] }}"
+    postgres_restore_archive_timeout: "{{ (postgres_restore_psql.stdout | trim).split(' ')[1] }}"
+
+# No pg_switch_wal: how long the marker takes to leave the laptop on its own is the data a failure now would lose.
+- name: Wait for the marker to be archived (measures the RPO)
+  kubernetes.core.k8s_exec:
+    namespace: "{{ postgres_restore_app }}"
+    pod: "{{ postgres_restore_source.status.currentPrimary }}"
+    container: postgres
+    command: "psql -U postgres -d {{ postgres_restore_database }} -X -q -At -v ON_ERROR_STOP=1 -c {{ postgres_restore_archived_sql | quote }}"
+  vars:
+    postgres_restore_archived_sql: >-
+      select round(extract(epoch from a.last_archived_time - m.at)) from pg_stat_archiver a, restore_drill.marker m
+      where m.run = '{{ postgres_restore_run }}' and m.label = 'after' and a.last_archived_wal not like '%.history'
+      and left(a.last_archived_wal, 24) >= '{{ postgres_restore_segment }}'
+  register: postgres_restore_archived
+  changed_when: false
+  failed_when: postgres_restore_archived.rc != 0
+  until: postgres_restore_archived.rc != 0 or postgres_restore_archived.stdout | trim | length > 0
+  retries: "{{ postgres_restore_archive_wait | int // 10 }}"
+  delay: 10
+
+- name: Keep the observed RPO
+  ansible.builtin.set_fact:
+    postgres_restore_rpo_seconds: "{{ postgres_restore_archived.stdout | trim | int }}"

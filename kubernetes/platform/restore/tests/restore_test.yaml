@@ -1,0 +1,34 @@
+suite: restore
+templates:
+  - cluster.yaml
+  - objectstore.yaml
+values:
+  - ../ci/example.yaml
+tests:
+  - it: never archives to the store it restores from
+    template: cluster.yaml
+    asserts:
+      - notExists: {path: spec.plugins}
+      - notExists: {path: spec.backup}
+  - it: recovers from the folder of the source and stops at the target
+    template: cluster.yaml
+    asserts:
+      - equal: {path: "spec.externalClusters[0].plugin.parameters.serverName", value: grocery-ops-db}
+      - equal: {path: "spec.externalClusters[0].plugin.parameters.barmanObjectName", value: grocery-ops-db-source}
+      - equal: {path: spec.bootstrap.recovery.recoveryTarget.targetTime, value: "2026-12-21T10:00:00Z"}
+  - it: replays all the WAL without a target
+    template: cluster.yaml
+    set:
+      source.targetTime: ""
+    asserts:
+      - notExists: {path: spec.bootstrap.recovery.recoveryTarget}
+  - it: never deletes backups
+    template: objectstore.yaml
+    asserts:
+      - notExists: {path: spec.retentionPolicy}
+  - it: rejects a target that is not UTC
+    template: cluster.yaml
+    set:
+      source.targetTime: "2026-12-21 10:00:00-03:00"
+    asserts:
+      - failedTemplate: {}

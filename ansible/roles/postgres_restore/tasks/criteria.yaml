@@ -1,0 +1,9 @@
+# What counts as a complete restore in a drill.
+#   postgres_restore_expected: the source, right before the target time
+#   postgres_restore_actual:   the restored database
+# Both are {"<schema>.<table>": {"rows": <count>, "hash": "<hash of the content>"}}.
+#
+# TODO(owner): replace this task with the checks a restore must pass.
+- name: Decide what a complete restore is
+  ansible.builtin.fail:
+    msg: "No completeness criteria yet: write them in ansible/roles/postgres_restore/tasks/criteria.yaml."

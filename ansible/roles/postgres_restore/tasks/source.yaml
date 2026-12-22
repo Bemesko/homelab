@@ -1,0 +1,88 @@
+# Everything the restore needs comes from the live objects of the app (ArgoCD recreates them from Git even after the
+# data is lost), so this works for any database with backups.
+- name: Read the databases of the app
+  kubernetes.core.k8s_info:
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: "{{ postgres_restore_app }}"
+  register: postgres_restore_clusters
+
+- name: Keep the ones with backups
+  ansible.builtin.set_fact:
+    postgres_restore_candidates: >-
+      {%- set found = [] -%}
+      {%- for item in postgres_restore_clusters.resources -%}
+      {%- if item.spec.plugins | default([]) | selectattr('name', 'equalto', postgres_restore_plugin) | list
+          and postgres_restore_cluster in ['', item.metadata.name] -%}
+      {%- set _ = found.append(item) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ found }}
+
+- name: Check there is exactly one
+  ansible.builtin.assert:
+    that: postgres_restore_candidates | length == 1
+    fail_msg: >-
+      Expected one database with backups in {{ postgres_restore_app }}, found
+      {{ postgres_restore_candidates | map(attribute='metadata.name') | list }}. Choose with CLUSTER=.
+
+- name: Describe the source database
+  ansible.builtin.set_fact:
+    postgres_restore_source: "{{ postgres_restore_candidates[0] }}"
+    postgres_restore_plugin_parameters: >-
+      {{ (postgres_restore_candidates[0].spec.plugins | selectattr('name', 'equalto', postgres_restore_plugin) | first).parameters }}
+
+- name: Name the source database
+  ansible.builtin.set_fact:
+    postgres_restore_source_name: "{{ postgres_restore_source.metadata.name }}"
+    postgres_restore_server_name: "{{ postgres_restore_plugin_parameters.serverName | default(postgres_restore_source.metadata.name) }}"
+    postgres_restore_database: >-
+      {{ postgres_restore_source.spec.bootstrap.initdb.database
+         | default(postgres_restore_source.spec.bootstrap.recovery.database) | default('app') }}
+    postgres_restore_owner: >-
+      {{ postgres_restore_source.spec.bootstrap.initdb.owner
+         | default(postgres_restore_source.spec.bootstrap.recovery.owner) | default('app') }}
+
+- name: Read the ObjectStore of the backups
+  kubernetes.core.k8s_info:
+    api_version: barmancloud.cnpg.io/v1
+    kind: ObjectStore
+    namespace: "{{ postgres_restore_app }}"
+    name: "{{ postgres_restore_plugin_parameters.barmanObjectName }}"
+  register: postgres_restore_store
+
+- name: Read the recovery window
+  ansible.builtin.set_fact:
+    postgres_restore_first_point: >-
+      {{ (((postgres_restore_store.resources[0].status | default({})).serverRecoveryWindow | default({}))
+          .get(postgres_restore_server_name, {})).firstRecoverabilityPoint | default('') }}
+
+# The window is a status the plugin fills in. A drill requires it; a real restore goes on without it, because right after
+# the cluster was rebuilt it can still be empty while the backups are there (the recovery itself fails if they are not).
+- name: Check there is a base backup
+  when: postgres_restore_mode == 'drill'
+  ansible.builtin.assert:
+    that: postgres_restore_first_point | length > 0
+    fail_msg: "No base backup of {{ postgres_restore_server_name }} yet."
+
+- name: Check the target is inside the recovery window
+  when: postgres_restore_target_time | length > 0 and postgres_restore_first_point | length > 0
+  ansible.builtin.assert:
+    # Both are UTC RFC 3339, so the text up to the seconds sorts like the time.
+    that: postgres_restore_target_time[:19] >= postgres_restore_first_point[:19]
+    fail_msg: "TARGET_TIME is before the first recoverable point, {{ postgres_restore_first_point }}."
+
+- name: Warn that the recovery window is unknown
+  when: postgres_restore_first_point | length == 0
+  ansible.builtin.debug:
+    msg: >-
+      The ObjectStore reports no recovery window for {{ postgres_restore_server_name }}. Trying anyway: it fails if
+      there is no base backup.
+
+- name: Check the source is healthy before writing to it
+  when: postgres_restore_mode == 'drill'
+  ansible.builtin.assert:
+    that:
+      - postgres_restore_source.status.conditions | selectattr('type', 'equalto', 'Ready') | map(attribute='status') | first == 'True'
+      - postgres_restore_source.status.conditions | selectattr('type', 'equalto', 'ContinuousArchiving') | map(attribute='status') | first == 'True'
+    fail_msg: "{{ postgres_restore_source_name }} is not Ready or its WAL is not being archived: fix that before a drill."

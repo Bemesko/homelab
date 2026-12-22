@@ -267,21 +267,8 @@ Every Postgres (Immich, Home Assistant and the external apps) is backed up by Cl
   - `kubectl -n <ns> get backups`
   - The recovery window is in `kubectl -n <ns> get objectstore <cluster>-backup -o jsonpath='{.status}'`.
 - **Alerts:** archiving failing for 15 min and a base backup older than 26 h, in `base/alerts/backups.yaml` (UI only); the email comes from the `data-protection` SLO ([ADR 024](docs/adr/024-slo-based-alerting.md)).
-- **Restore into a new cluster:** create a `Cluster` in the same namespace with the source's spec (image, `postgresql`, storage) and, instead of the plugin:
-  ```yaml
-  bootstrap:
-    recovery:
-      source: origin
-      # recoveryTarget: {targetTime: "2026-11-21T16:53:25Z"}   # point in time (UTC); omit for the latest WAL
-  externalClusters:
-    - name: origin
-      plugin:
-        name: barman-cloud.cloudnative-pg.io
-        parameters: {barmanObjectName: <cluster>-backup, serverName: <cluster>}
-  ```
-  - Leave `spec.plugins` out of the new cluster: archiving to the same `serverName` would mix the histories.
-  - To replace the original, stop the app, delete the old `Cluster`, recreate it under the original name with `bootstrap.recovery` and the same `serverName`, then put the `plugins` back.
-  - Tested on 2026-11-21: Immich identical (72 tables, 252,198 rows); Home Assistant PITR stopped exactly at the target.
+- **Restore:** `make restore-drill APP=<namespace>` rehearses a point-in-time restore; `make restore APP=<namespace> [TARGET_TIME=...]` restores next to the original. See the [runbook](docs/runbooks/restore-postgres.md).
+- **First test** (by hand, 2026-11-21): Immich identical (72 tables, 252,198 rows); Home Assistant PITR stopped exactly at the target.
 - **Old Immich dumps:** Immich's own `pg_dump` (in `immich-data/backups`) is off. The files there are from before ADR 014 and can be removed by hand.
 
 ## Obsidian in the browser (vaults on the NAS)

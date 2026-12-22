@@ -1,0 +1,19 @@
+# Restore of {{ postgres_restore_app }}/{{ postgres_restore_source_name }} ({{ postgres_restore_mode }})
+
+- Date (UTC): {{ now(utc=true).strftime('%Y-%m-%d %H:%M') }}
+- Result: {{ postgres_restore_result }}
+- Target time: {{ postgres_restore_target_time | default('', true) or 'end of the archived WAL' }}
+- First recoverable point: {{ postgres_restore_first_point | default('', true) or 'unknown' }}
+- RTO (restored Cluster created to Ready): {{ postgres_restore_rto_seconds }} s
+{% if postgres_restore_mode == 'drill' %}
+- RPO observed (last commit to its WAL being archived): {{ postgres_restore_rpo_seconds }} s (archive_timeout {{ postgres_restore_archive_timeout }})
+- Markers restored: {{ postgres_restore_markers }}
+{% endif %}
+- pg_amcheck exit code: {{ postgres_restore_amcheck.rc }}
+
+| Table | Rows {{ 'expected' if postgres_restore_mode == 'drill' else 'live now' }} | Rows restored | Same content |
+|---|---|---|---|
+{% set expected = postgres_restore_expected | default({}) %}
+{% for table in (expected.keys() | list + postgres_restore_actual.keys() | list) | unique | sort %}
+| {{ table }} | {{ expected.get(table, {}).get('rows', '-') }} | {{ postgres_restore_actual.get(table, {}).get('rows', '-') }} | {{ 'yes' if expected.get(table) == postgres_restore_actual.get(table) else 'no' }} |
+{% endfor %}

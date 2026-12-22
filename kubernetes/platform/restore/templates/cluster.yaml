@@ -1,0 +1,47 @@
+# The restored database. It has no `plugins` on purpose, so it never archives WAL or takes backups: writing to the
+# folder of the source would mix the two histories.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Values.name }}
+spec:
+  instances: 1
+  # Single node: a PDB would prevent draining the node itself.
+  enablePDB: false
+  {{- with .Values.cluster.imageName }}
+  imageName: {{ . }}
+  {{- end }}
+  {{- with .Values.cluster.imageCatalogRef }}
+  imageCatalogRef:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.cluster.postgresql }}
+  postgresql:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  bootstrap:
+    recovery:
+      source: origin
+      database: {{ .Values.database }}
+      owner: {{ .Values.owner }}
+      {{- with .Values.source.targetTime }}
+      recoveryTarget:
+        targetTime: {{ . | quote }}
+      {{- end }}
+  externalClusters:
+    - name: origin
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: {{ .Values.name }}-source
+          serverName: {{ .Values.source.serverName }}
+  storage:
+    {{- toYaml .Values.cluster.storage | nindent 4 }}
+  {{- with .Values.cluster.walStorage }}
+  walStorage:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.cluster.resources }}
+  resources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
