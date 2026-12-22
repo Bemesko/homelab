@@ -1,9 +1,26 @@
-# What counts as a complete restore in a drill.
+# What counts as a complete restore in a drill: every table comes back with the same content.
 #   postgres_restore_expected: the source, right before the target time
 #   postgres_restore_actual:   the restored database
 # Both are {"<schema>.<table>": {"rows": <count>, "hash": "<hash of the content>"}}.
-#
-# TODO(owner): replace this task with the checks a restore must pass.
-- name: Decide what a complete restore is
-  ansible.builtin.fail:
-    msg: "No completeness criteria yet: write them in ansible/roles/postgres_restore/tasks/criteria.yaml."
+# A write by the app between the fingerprint and the target time (a few seconds) shows up as a difference.
+
+# Equality alone accepts a table that is empty on both sides, so a drill after an accidental wipe would pass.
+- name: Check the source had purchases to restore
+  when: postgres_restore_app == 'grocery-ops'
+  ansible.builtin.assert:
+    that: postgres_restore_expected.get('public.compra', {}).get('rows', 0) > 0
+    fail_msg: "public.compra is empty in the source: there are no purchases to prove the restore with."
+
+# The first condition keeps two databases without tables (a wrong database name) from matching.
+- name: Check every table came back with the same content
+  vars:
+    postgres_restore_differences: >-
+      {{ postgres_restore_expected | dict2items
+         | symmetric_difference(postgres_restore_actual | dict2items)
+         | map(attribute='key') | unique | sort }}
+  ansible.builtin.assert:
+    that:
+      - postgres_restore_expected | length > 0
+      - postgres_restore_differences | length == 0
+    success_msg: "{{ postgres_restore_expected | length }} tables match."
+    fail_msg: "Tables that differ: {{ postgres_restore_differences | join(', ') or 'none, but the source has no tables' }}"

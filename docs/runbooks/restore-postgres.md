@@ -23,7 +23,8 @@ make restore-drill APP=grocery-ops
 
 It writes a row in the live database, picks a target time, writes a second row, waits for that WAL to be archived, restores
 to the target time and checks that only the first row came back. It also runs `pg_amcheck` and compares every table with
-what it held just before the target (`ansible/roles/postgres_restore/tasks/criteria.yaml`).
+what it held just before the target: every table must come back identical, and the `grocery-ops` drill also fails when
+there are no purchases (`compra`) to restore (`ansible/roles/postgres_restore/tasks/criteria.yaml`).
 
 The rows live in a `restore_drill` schema of the app's database, dropped at the end. Run it while nobody is using the app:
 a write in the few seconds between the fingerprint and the target time shows up as a difference.
@@ -38,7 +39,7 @@ The report is printed and saved in `~/restore-reports/`. Copy its numbers into [
 The control node can run the drill by itself, every Sunday at 07:30 UTC ([ADR 035](../adr/035-scheduled-restore-drill.md)).
 **It ships off.** To turn it on:
 
-1. Write the completeness criteria and pass one drill by hand on the Pi.
+1. Pass one drill by hand on the Pi.
 2. In one PR: set `control_node_restore_drill_enabled: true` in `ansible/group_vars/control_node.yaml` and remove
    `isPaused: true` from `kubernetes/workloads/observability/base/alerts/restore.yaml`.
 3. After the merge, on the Pi, at a quiet hour: `make control-node`, then run the unit once, which is what the timer runs:

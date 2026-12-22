@@ -1,4 +1,4 @@
-# The weekly restore drill (docs/adr/035). Off until its criteria are written and a drill run by hand has passed:
+# The weekly restore drill (docs/adr/035). Off until a drill run by hand has passed:
 # see "Scheduled drill" in docs/runbooks/restore-postgres.md.
 control_node_restore_drill_enabled: false
 # Namespaces of the databases to drill, one after the other. Each one needs its own alert in alerts/restore.yaml.
