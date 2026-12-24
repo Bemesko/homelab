@@ -1,0 +1,11 @@
+# One query on a database pod, as the postgres superuser over the local socket. The module does not fail on the exit
+# code of the command, hence failed_when.
+- name: "Query {{ postgres_restore_psql_namespace }}"
+  kubernetes.core.k8s_exec:
+    namespace: "{{ postgres_restore_psql_namespace }}"
+    pod: "{{ postgres_restore_psql_pod }}"
+    container: postgres
+    command: "psql -U postgres -d {{ postgres_restore_database }} -X -q -At -v ON_ERROR_STOP=1 -c {{ postgres_restore_sql | quote }}"
+  register: postgres_restore_psql
+  changed_when: postgres_restore_psql_writes | default(false)
+  failed_when: postgres_restore_psql.rc != 0

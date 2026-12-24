@@ -1,0 +1,23 @@
+argument_specs:
+  main:
+    short_description: "Weekly restore drill of the database backups, from the control node (ADR 035)"
+    options:
+      control_node_restore_drill_enabled:
+        type: bool
+        description: Runs the drill on the schedule. When false the units are installed and the timer is off.
+      control_node_restore_drill_apps:
+        type: list
+        elements: str
+        description: Namespaces of the databases to drill.
+      control_node_restore_drill_on_calendar:
+        type: str
+        description: systemd OnCalendar expression.
+      control_node_restore_drill_timeout:
+        type: str
+        description: Time limit of one run (systemd time span).
+      control_node_restore_drill_user:
+        type: str
+        description: User that runs the drill.
+      control_node_restore_drill_repo_dir:
+        type: str
+        description: Checkout of this repo, relative to the home of the user.

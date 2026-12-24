@@ -1,0 +1,146 @@
+- name: Create the scratch namespace
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: "{{ postgres_restore_namespace }}"
+        labels: "{{ {postgres_restore_label: 'true'} }}"
+
+- name: Find the Secrets the ObjectStore uses
+  ansible.builtin.set_fact:
+    postgres_restore_secret_names: >-
+      {{ (postgres_restore_store.resources[0].spec.configuration.s3Credentials.values() | selectattr('name', 'defined') | list
+          + [postgres_restore_store.resources[0].spec.configuration.endpointCA | default({})] | selectattr('name', 'defined') | list)
+         | map(attribute='name') | unique | list }}
+
+- name: Read the backup credentials
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Secret
+    namespace: "{{ postgres_restore_app }}"
+    name: "{{ item }}"
+  loop: "{{ postgres_restore_secret_names }}"
+  register: postgres_restore_secrets
+  no_log: true
+
+- name: Copy them to the scratch namespace
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: "{{ item.item }}"
+        namespace: "{{ postgres_restore_namespace }}"
+      type: "{{ item.resources[0].type }}"
+      data: "{{ item.resources[0].data }}"
+  loop: "{{ postgres_restore_secrets.results }}"
+  no_log: true
+
+- name: Render the restored database
+  kubernetes.core.helm_template:
+    chart_ref: "{{ postgres_restore_chart }}"
+    release_name: restore
+    release_namespace: "{{ postgres_restore_namespace }}"
+    release_values:
+      name: "{{ postgres_restore_source_name }}"
+      source:
+        serverName: "{{ postgres_restore_server_name }}"
+        targetTime: "{{ postgres_restore_target_time }}"
+        configuration: "{{ postgres_restore_store.resources[0].spec.configuration }}"
+        instanceSidecarConfiguration: "{{ postgres_restore_store.resources[0].spec.instanceSidecarConfiguration | default({}) }}"
+      database: "{{ postgres_restore_database }}"
+      owner: "{{ postgres_restore_owner }}"
+      cluster: >-
+        {{ postgres_restore_source.spec | dict2items
+           | selectattr('key', 'in', ['imageName', 'imageCatalogRef', 'postgresql', 'storage', 'walStorage', 'resources'])
+           | items2dict }}
+  register: postgres_restore_rendered
+
+- name: Restore and wait
+  block:
+    - name: Create the restored database
+      kubernetes.core.k8s:
+        state: present
+        namespace: "{{ postgres_restore_namespace }}"
+        definition: "{{ item }}"
+      loop: "{{ postgres_restore_rendered.stdout | from_yaml_all | select | list }}"
+      loop_control:
+        label: "{{ item.kind }}/{{ item.metadata.name }}"
+
+    # A recovery that cannot work (a target past the last commit, a missing backup) is retried by the operator for as
+    # long as it is left there: three failed pods are enough to stop waiting.
+    - name: Wait for the recovery to finish or to fail
+      kubernetes.core.k8s_info:
+        api_version: v1
+        kind: Pod
+        namespace: "{{ postgres_restore_namespace }}"
+      register: postgres_restore_pods
+      until: >-
+        postgres_restore_pods.resources | selectattr('status.phase', 'equalto', 'Failed') | list | length >= 3 or
+        postgres_restore_pods.resources | selectattr('metadata.name', 'equalto', postgres_restore_source_name ~ '-1')
+        | selectattr('status.phase', 'equalto', 'Running') | list | length > 0
+      retries: "{{ postgres_restore_timeout | int // 5 }}"
+      delay: 5
+
+    - name: Check the recovery did not fail
+      ansible.builtin.assert:
+        that: postgres_restore_pods.resources | selectattr('status.phase', 'equalto', 'Failed') | list | length < 3
+        fail_msg: The recovery failed three times.
+        quiet: true
+
+    - name: Wait for it to be ready
+      kubernetes.core.k8s_info:
+        api_version: postgresql.cnpg.io/v1
+        kind: Cluster
+        namespace: "{{ postgres_restore_namespace }}"
+        name: "{{ postgres_restore_source_name }}"
+      register: postgres_restore_restored
+      until: >-
+        (postgres_restore_restored.resources[0].status | default({})).conditions | default([])
+        | selectattr('type', 'equalto', 'Ready') | selectattr('status', 'equalto', 'True') | list | length > 0
+      retries: "{{ postgres_restore_timeout | int // 5 }}"
+      delay: 5
+  rescue:
+    - name: Read the pods of the restore
+      kubernetes.core.k8s_info:
+        api_version: v1
+        kind: Pod
+        namespace: "{{ postgres_restore_namespace }}"
+      register: postgres_restore_pods
+
+    - name: Read their logs
+      kubernetes.core.k8s_log:
+        namespace: "{{ postgres_restore_namespace }}"
+        name: "{{ item }}"
+        all_containers: true
+        tail_lines: 300
+      loop: "{{ postgres_restore_pods.resources | map(attribute='metadata.name') | list }}"
+      register: postgres_restore_logs
+      failed_when: false
+
+    - name: Pick the errors of Postgres out of the logs
+      ansible.builtin.set_fact:
+        postgres_restore_errors: >-
+          {{ postgres_restore_logs.results | default([]) | map(attribute='log_lines', default=[]) | flatten
+             | select('search', '"error_severity":"(FATAL|PANIC)"') | map('from_json') | map(attribute='record.message')
+             | unique | list }}
+
+    - name: Report why the restore did not finish
+      ansible.builtin.fail:
+        msg: >-
+          The restored database did not become ready. Postgres said:
+          {{ postgres_restore_errors | join('; ') or 'nothing fatal, see the logs of the pods' }}.
+          "recovery ended before configured recovery target was reached" means nothing was committed after TARGET_TIME:
+          use an earlier one, or none. The namespace {{ postgres_restore_namespace }} was kept for inspection
+          (make restore-clean APP={{ postgres_restore_app }} removes it).
+
+- name: Measure the time the restore took (RTO)
+  ansible.builtin.set_fact:
+    postgres_restore_rto_seconds: >-
+      {{ ((postgres_restore_restored.resources[0].status.conditions | selectattr('type', 'equalto', 'Ready') | first)
+          .lastTransitionTime | to_datetime('%Y-%m-%dT%H:%M:%SZ')
+          - postgres_restore_restored.resources[0].metadata.creationTimestamp | to_datetime('%Y-%m-%dT%H:%M:%SZ'))
+         .total_seconds() | int }}

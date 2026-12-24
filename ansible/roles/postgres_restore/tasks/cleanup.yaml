@@ -1,0 +1,38 @@
+- name: Delete the scratch namespace and the restored database in it
+  kubernetes.core.k8s:
+    state: absent
+    api_version: v1
+    kind: Namespace
+    name: "{{ postgres_restore_namespace }}"
+    wait: true
+    wait_timeout: 600
+
+# The markers live in the source database. Their removal is a convenience: it must not fail a clean-up when that
+# database is gone.
+- name: Remove the drill markers from the source database
+  when: postgres_restore_mode in ['drill', 'clean']
+  block:
+    - name: Read the databases of the app
+      kubernetes.core.k8s_info:
+        api_version: postgresql.cnpg.io/v1
+        kind: Cluster
+        namespace: "{{ postgres_restore_app }}"
+      register: postgres_restore_live
+
+    - name: Drop the marker schema
+      kubernetes.core.k8s_exec:
+        namespace: "{{ postgres_restore_app }}"
+        pod: "{{ item.status.currentPrimary }}"
+        container: postgres
+        command: >-
+          psql -U postgres -d {{ postgres_restore_marker_database }} -X -q -At -v ON_ERROR_STOP=1
+          -c 'drop schema if exists restore_drill cascade'
+      loop: "{{ postgres_restore_live.resources | selectattr('status.currentPrimary', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.metadata.name }}"
+      vars:
+        postgres_restore_marker_database: >-
+          {{ item.spec.bootstrap.initdb.database | default(item.spec.bootstrap.recovery.database) | default('app') }}
+      register: postgres_restore_dropped
+      changed_when: false
+      failed_when: false

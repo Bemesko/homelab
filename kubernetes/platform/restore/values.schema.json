@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "source", "database", "owner", "cluster"],
+  "properties": {
+    "global": { "type": "object" },
+    "name": { "type": "string", "minLength": 1 },
+    "database": { "type": "string", "minLength": 1 },
+    "owner": { "type": "string", "minLength": 1 },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["serverName", "configuration"],
+      "properties": {
+        "serverName": { "type": "string", "minLength": 1 },
+        "targetTime": { "type": "string", "pattern": "^($|\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$)" },
+        "configuration": { "type": "object", "required": ["destinationPath"] },
+        "instanceSidecarConfiguration": { "type": "object" }
+      }
+    },
+    "cluster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["storage"],
+      "properties": {
+        "imageName": { "type": "string" },
+        "imageCatalogRef": { "type": "object" },
+        "postgresql": { "type": "object" },
+        "storage": { "type": "object", "required": ["size"] },
+        "walStorage": { "type": "object" },
+        "resources": { "type": "object" }
+      }
+    }
+  }
+}

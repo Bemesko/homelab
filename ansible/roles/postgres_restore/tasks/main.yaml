@@ -1,0 +1,38 @@
+# The kubeconfig goes through the environment, as in cluster_bootstrap.
+- name: Work on the cluster
+  environment:
+    K8S_AUTH_KUBECONFIG: "{{ postgres_restore_kubeconfig }}"
+    KUBECONFIG: "{{ postgres_restore_kubeconfig }}"
+  block:
+    - name: Check the request
+      ansible.builtin.import_tasks: check.yaml
+
+    - name: Remove the restored database
+      ansible.builtin.import_tasks: cleanup.yaml
+      when: postgres_restore_mode == 'clean'
+
+    - name: Restore
+      when: postgres_restore_mode != 'clean'
+      block:
+        - name: Find the source database and its backups
+          ansible.builtin.import_tasks: source.yaml
+
+        - name: Write the drill markers
+          ansible.builtin.import_tasks: markers.yaml
+          when: postgres_restore_mode == 'drill'
+
+        - name: Restore into the scratch namespace
+          ansible.builtin.import_tasks: restore.yaml
+
+        - name: Verify the restored data
+          ansible.builtin.import_tasks: verify.yaml
+
+        - name: Clean up after a drill that passed
+          ansible.builtin.import_tasks: cleanup.yaml
+          when: not (postgres_restore_keep | bool)
+
+        # The alert restore-drill-missing looks for this line (kubernetes/workloads/observability/base/alerts/restore.yaml).
+        - name: Say that the drill passed
+          ansible.builtin.debug:
+            msg: "restore drill passed: app={{ postgres_restore_app }}"
+          when: postgres_restore_mode == 'drill'

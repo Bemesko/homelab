@@ -69,6 +69,10 @@ render_local() {
   helm template app-template "${platform_chart}" -n app-template --set name=app-template \
     --set tailscaleEnabled=false --set backupEnabled=false \
     --set-json "app=$(python3 -c 'import json, sys, yaml; s = yaml.safe_load(open(sys.argv[1]))["smokeApp"]; print(json.dumps({"repoURL": s["repoURL"], "targetRevision": s["targetRevision"], "imageDigest": s["imageDigest"], "database": {}, "sso": False, "ssoReason": "the smoke app of the CI has no one to sign in"}))' "${REPO_ROOT}/kubernetes/apps/values.yaml")"
+  # The restore chart (docs/runbooks/restore-postgres.md), as the role renders it.
+  local restore_chart="${REPO_ROOT}/kubernetes/platform/restore"
+  echo "---"
+  helm template restore "${restore_chart}" -n example-restore -f "${restore_chart}/ci/example.yaml"
   local dir
   while read -r dir; do
     echo "---"

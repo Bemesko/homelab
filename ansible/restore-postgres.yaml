@@ -1,0 +1,12 @@
+# Restores the Postgres (CNPG) of an app from its backups into a scratch namespace, next to the original, which it
+# never replaces. Runs on the controller against the cluster with the exported kubeconfig (`make kubeconfig`).
+# Usage: make restore-drill | restore | restore-clean APP=<namespace> (docs/runbooks/restore-postgres.md).
+- name: Restore a Postgres database from its backups
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    # ansible.cfg points to the system Python for the hosts; the Kubernetes library lives in the one of ansible-core.
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  roles:
+    - role: postgres_restore

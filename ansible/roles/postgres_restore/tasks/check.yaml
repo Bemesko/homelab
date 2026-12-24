@@ -1,0 +1,39 @@
+- name: Check the parameters
+  ansible.builtin.assert:
+    that:
+      - postgres_restore_app | length > 0
+      - postgres_restore_namespace != postgres_restore_app
+      - postgres_restore_target_time is match('^($|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$)')
+      - postgres_restore_mode != 'drill' or postgres_restore_target_time | length == 0
+    fail_msg: >-
+      Set APP to the namespace of the database. TARGET_TIME is UTC (2026-12-21T10:00:00Z) and only for `make restore`;
+      the drill picks its own.
+
+- name: Read the scratch namespace
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Namespace
+    name: "{{ postgres_restore_namespace }}"
+  register: postgres_restore_scratch
+
+- name: Refuse to touch a namespace this role did not create
+  ansible.builtin.assert:
+    that: >-
+      postgres_restore_scratch.resources | length == 0 or
+      (postgres_restore_scratch.resources[0].metadata.labels | default({})).get(postgres_restore_label) == 'true'
+    fail_msg: "Namespace {{ postgres_restore_namespace }} exists and is not a restore namespace."
+
+- name: Refuse to restore over a previous restore
+  when: postgres_restore_mode != 'clean'
+  block:
+    - name: Read the databases of the scratch namespace
+      kubernetes.core.k8s_info:
+        api_version: postgresql.cnpg.io/v1
+        kind: Cluster
+        namespace: "{{ postgres_restore_namespace }}"
+      register: postgres_restore_previous
+
+    - name: Check there is none
+      ansible.builtin.assert:
+        that: postgres_restore_previous.resources | length == 0
+        fail_msg: "{{ postgres_restore_namespace }} already has a restored database: make restore-clean APP={{ postgres_restore_app }} first."

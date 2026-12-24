@@ -1,0 +1,13 @@
+- name: Reload systemd for the restore drill
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: not ansible_check_mode
+
+# A running timer keeps its old schedule; a stopped one stays stopped.
+- name: Restart the restore drill timer
+  ansible.builtin.systemd_service:
+    name: homelab-restore-drill.timer
+    state: restarted
+  when:
+    - not ansible_check_mode
+    - control_node_restore_drill_enabled | bool
