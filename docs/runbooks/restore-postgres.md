@@ -36,17 +36,19 @@ The report is printed and saved in `~/restore-reports/`. Copy its numbers into [
 
 ## Scheduled drill
 
-The control node can run the drill by itself, every Sunday at 07:30 UTC ([ADR 035](../adr/035-scheduled-restore-drill.md)).
-**It ships off.** To turn it on:
+The control node runs the drill by itself, every Sunday at 07:30 UTC ([ADR 035](../adr/035-scheduled-restore-drill.md)).
+`control_node_restore_drill_enabled` in `ansible/group_vars/control_node.yaml` turns it on; to turn it off, set it to
+`false`, add `isPaused: true` to the rule in `kubernetes/workloads/observability/base/alerts/restore.yaml` and run
+`make control-node`.
 
-1. Pass one drill by hand on the Pi.
-2. In one PR: set `control_node_restore_drill_enabled: true` in `ansible/group_vars/control_node.yaml` and remove
-   `isPaused: true` from `kubernetes/workloads/observability/base/alerts/restore.yaml`.
-3. After the merge, on the Pi, at a quiet hour: `make control-node`, then run the unit once, which is what the timer runs:
-   ```bash
-   sudo systemctl start homelab-restore-drill.service
-   ```
-   It returns when the drill ends. Its passed line also keeps the new alert quiet until the first Sunday.
+To install the timer (the first time, or on a rebuilt Pi), from `main` and at a quiet hour:
+
+```bash
+make control-node                                      # if it stops after reinstalling the tools, run it again
+sudo systemctl start homelab-restore-drill.service     # what the timer runs; returns when the drill ends
+```
+
+The second command checks the unit works on the Pi, and its passed line keeps the alert quiet until the next Sunday.
 
 On the Pi:
 
