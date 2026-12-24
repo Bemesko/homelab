@@ -29,7 +29,7 @@ there are no purchases (`compra`) to restore (`ansible/roles/postgres_restore/ta
 The rows live in a `restore_drill` schema of the app's database, dropped at the end. Run it while nobody is using the app:
 a write in the few seconds between the fingerprint and the target time shows up as a difference.
 
-It takes up to about 10 minutes, mostly waiting for the WAL to be archived. When it passes, the scratch namespace is
+It takes about 15 minutes on the laptop: up to 5 minutes waiting for the WAL to be archived, then the restore and the checks. When it passes, the scratch namespace is
 deleted. When it fails, it is kept: look at it, then `make restore-clean APP=grocery-ops`.
 
 The report is printed and saved in `~/restore-reports/`. Copy its numbers into [Results](#results).
@@ -141,9 +141,9 @@ may not archive into a folder that already has WAL ("Expected empty archive"), s
 
 | Date | App | RTO | RPO observed | Result |
 |---|---|---|---|---|
-| _not yet run on the cluster_ | | | | |
+| 2026-12-24 | `grocery-ops` | 362 s | 305 s | passed: 17 tables identical, `pg_amcheck` clean |
 
 ## Scope
 
-Tested with a database shaped like the grocery-ops one. A database with extensions (Immich) gets the same image and
+Run on the cluster with `grocery-ops`. A database with extensions (Immich) gets the same image and
 `postgresql` settings copied over, but has not been restored with this playbook.
