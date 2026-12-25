@@ -29,8 +29,8 @@ templates:
   - templates/coredns-custom.yaml
   - templates/cert-manager.yaml
   - templates/barman-cloud-plugin.yaml
-# offsiteBackup is false in values.yaml (the backup Application is only rendered once activated, ADR 019);
-# the suite turns it on so the generic checks below also cover templates/backup.yaml.
+# The suite sets offsiteBackup.enabled explicitly, whatever values.yaml says (ADR 019), so the generic
+# checks below also cover templates/backup.yaml.
 set:
   offsiteBackup.enabled: true
 tests:

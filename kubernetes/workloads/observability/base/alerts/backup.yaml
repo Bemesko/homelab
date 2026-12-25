@@ -8,15 +8,15 @@ groups:
     folder: Homelab
     interval: 5m
     rules:
-      # Runs every day at 04:00. During the initial upload (several days, each run cut
-      # at 22h) this alert fires until the first full backup finishes.
+      # Runs every day at 04:00. Paused until the first full backup finishes: during the initial
+      # upload (several days, each run cut at 22h) it would fire on every day. README step 8, ADR 019.
       - uid: backup-offsite-stale
         title: Off-site backup without a successful run in 26h
         condition: B
         for: 0s
         noDataState: OK
         execErrState: Error
-        isPaused: true # until offsiteBackup.enabled (kubernetes/apps/values.yaml) is turned on, ADR 019
+        isPaused: true # until the first full off-site backup (README step 8), ADR 019
         labels: {severity: info}
         annotations:
           summary: >-
@@ -41,14 +41,15 @@ groups:
 
       # k8s-job-failed (kubernetes.yaml) is only info; this one is warning so it arrives by
       # email. Jobs are removed 20h after they finish (ttlSecondsAfterFinished), so the
-      # alert clears by itself. restic exit code 3 (unreadable file) also fails the Job.
+      # alert clears by itself. restic exit code 3 (unreadable file) also fails the Job. Paused until
+      # the first full backup: the initial upload is cut at 22h each day, so it would fire on every day.
       - uid: backup-offsite-failed
         title: Off-site backup failed
         condition: B
         for: 0s
         noDataState: OK
         execErrState: Error
-        isPaused: true # until offsiteBackup.enabled (kubernetes/apps/values.yaml) is turned on, ADR 019
+        isPaused: true # until the first full off-site backup (README step 8), ADR 019
         labels: {severity: warning}
         annotations:
           summary: >-

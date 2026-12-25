@@ -23,8 +23,8 @@ kubectl wait --for=condition=Ready node --all --timeout=300s
 
 apps=(root argocd hello-world)
 if [[ "${profile}" == "full" ]]; then
-  # The off-site backup is opt-in (offsiteBackup.enabled in kubernetes/apps/values.yaml, ADR 019): the
-  # CI renders the chart with that same file, so the Application only exists once it is activated.
+  # The off-site backup follows offsiteBackup.enabled in kubernetes/apps/values.yaml (ADR 019): the
+  # CI renders the chart with that same file, so the Application exists only while the flag is true.
   offsite_backup=false
   if grep -A1 '^offsiteBackup:' kubernetes/apps/values.yaml | grep -q 'enabled: true'; then
     offsite_backup=true
