@@ -29,6 +29,7 @@ Adding the NAS laptop to the cluster as a node would add load to the machine tha
   - Retention: 48 hourly, 14 daily, 8 weekly, 6 monthly. `prune` and `check` once a week.
 - **Copies.** The repository has to sit inside the NAS area that the Rsync replica copies to the USB disk. The off-site restic job ([019](019-offsite-backup-hetzner-restic.md)) reads the whole SSD root, so it takes the repository along once it is enabled.
 - **Syncthing moves into the cluster**, only to reach the other devices (the alternative that [006](006-obsidian-nas-nfs.md) left for later). It is not part of the backup.
+- **The phone keeps a local copy of the `.kdbx`.** Today it opens the file over SMB; Syncthing will deliver it instead, so it also opens with the homelab down. An edit on the phone and one in the browser between two syncs produce a conflict file, to be merged in KeePassXC.
 - **Not backed up this way:** Postgres (Barman already does it), Prometheus, Loki and Tempo.
 
 ## Rejected alternatives
@@ -51,7 +52,7 @@ Adding the NAS laptop to the cluster as a node would add load to the machine tha
 ## Migration
 
 1. Back up the current NFS volumes and restore one of them to a scratch volume.
-2. Run Syncthing in the cluster and pair the devices.
+2. Run Syncthing in the cluster, pair the devices and point the phone's KeePass app at its local copy instead of SMB.
 3. For each app: stop it, copy the folder to a new `local-path` claim (a PVC is immutable, so it needs a new name), start it and check the files.
 4. Remove the NAS from those Syncthing folders, then update the SLO specs.
 
@@ -59,5 +60,5 @@ Adding the NAS laptop to the cluster as a node would add load to the machine tha
 
 ## Open questions
 
-- Which devices open the vaults or the `.kdbx` directly over SMB today?
+- Does any device besides the phone open the vaults or the `.kdbx` directly over SMB?
 - Is the RustFS export under the SSD root that the off-site job reads?
