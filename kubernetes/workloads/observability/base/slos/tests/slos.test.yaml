@@ -77,6 +77,88 @@ tests:
           - labels: 'slo:sli_error:ratio_rate1h{sloth_id="data-protection-backup-freshness", sloth_service="data-protection", sloth_slo="backup-freshness", sloth_window="1h", tier="journey"}'
             value: 1
 
+  # A new database archives WAL, but no base backup has ever worked: the plugin reports 0. The first
+  # 26h are the wait for the first daily backup; after that it is unprotected.
+  - name: never had a base backup
+    interval: 1m
+    input_series:
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="notes-demo", pod="notes-demo-postgres-1"}'
+        values: "0x1700"
+      - series: 'cnpg_collector_up{namespace="notes-demo", pod="notes-demo-postgres-1"}'
+        values: "1x1700"
+      - series: 'kube_persistentvolumeclaim_created{namespace="notes-demo", persistentvolumeclaim="notes-demo-postgres-1"}'
+        values: "0x1700"
+      - series: 'cnpg_pg_stat_archiver_last_failed_time{namespace="notes-demo", pod="notes-demo-postgres-1"}'
+        values: "0x1700"
+      - series: 'cnpg_pg_stat_archiver_last_archived_time{namespace="notes-demo", pod="notes-demo-postgres-1"}'
+        values: "1x1700"
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate1h{sloth_service="data-protection"}
+        eval_time: 1500m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate1h{sloth_id="data-protection-backup-freshness", sloth_service="data-protection", sloth_slo="backup-freshness", sloth_window="1h", tier="journey"}'
+            value: 0
+      - expr: slo:sli_error:ratio_rate1h{sloth_service="data-protection"}
+        eval_time: 1680m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate1h{sloth_id="data-protection-backup-freshness", sloth_service="data-protection", sloth_slo="backup-freshness", sloth_window="1h", tier="journey"}'
+            value: 1
+
+  # The same, without the backup metric at all. The database next to it has fresh backups and must not hide it.
+  - name: base backup metric missing
+    interval: 1m
+    input_series:
+      - series: 'cnpg_collector_up{namespace="notes-demo", pod="notes-demo-postgres-1"}'
+        values: "1x1700"
+      - series: 'kube_persistentvolumeclaim_created{namespace="notes-demo", persistentvolumeclaim="notes-demo-postgres-1"}'
+        values: "0x1700"
+      - series: 'cnpg_pg_stat_archiver_last_failed_time{namespace="notes-demo", pod="notes-demo-postgres-1"}'
+        values: "0x1700"
+      - series: 'cnpg_pg_stat_archiver_last_archived_time{namespace="notes-demo", pod="notes-demo-postgres-1"}'
+        values: "1x1700"
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="immich", pod="immich-database-1"}'
+        values: "1+60x1700"
+      - series: 'cnpg_collector_up{namespace="immich", pod="immich-database-1"}'
+        values: "1x1700"
+      - series: 'kube_persistentvolumeclaim_created{namespace="immich", persistentvolumeclaim="immich-database-1"}'
+        values: "0x1700"
+      - series: 'cnpg_pg_stat_archiver_last_failed_time{namespace="immich", pod="immich-database-1"}'
+        values: "0x1700"
+      - series: 'cnpg_pg_stat_archiver_last_archived_time{namespace="immich", pod="immich-database-1"}'
+        values: "1x1700"
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate1h{sloth_service="data-protection"}
+        eval_time: 1500m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate1h{sloth_id="data-protection-backup-freshness", sloth_service="data-protection", sloth_slo="backup-freshness", sloth_window="1h", tier="journey"}'
+            value: 0
+      - expr: slo:sli_error:ratio_rate1h{sloth_service="data-protection"}
+        eval_time: 1680m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate1h{sloth_id="data-protection-backup-freshness", sloth_service="data-protection", sloth_slo="backup-freshness", sloth_window="1h", tier="journey"}'
+            value: 1
+
+  # Old database, fresh backups: protected.
+  - name: fresh base backup
+    interval: 1m
+    input_series:
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="immich", pod="immich-database-1"}'
+        values: "1+60x1700"
+      - series: 'cnpg_collector_up{namespace="immich", pod="immich-database-1"}'
+        values: "1x1700"
+      - series: 'kube_persistentvolumeclaim_created{namespace="immich", persistentvolumeclaim="immich-database-1"}'
+        values: "0x1700"
+      - series: 'cnpg_pg_stat_archiver_last_failed_time{namespace="immich", pod="immich-database-1"}'
+        values: "0x1700"
+      - series: 'cnpg_pg_stat_archiver_last_archived_time{namespace="immich", pod="immich-database-1"}'
+        values: "1x1700"
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate1h{sloth_service="data-protection"}
+        eval_time: 1680m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate1h{sloth_id="data-protection-backup-freshness", sloth_service="data-protection", sloth_slo="backup-freshness", sloth_window="1h", tier="journey"}'
+            value: 0
+
   # Cluster metrics stop for 29 minutes after more than a day of history.
   - name: metrics gap
     interval: 1m
