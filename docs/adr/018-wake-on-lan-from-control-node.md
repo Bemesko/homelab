@@ -73,5 +73,5 @@ Tested on 2026-11-23, with someone at home. Times come from the sender's log or 
   - The Pi had not rebooted, so `/usr/local/sbin/homelab-wol` was run by hand at 12:53:45. It skipped the laptop, which answered, and sent the NAS two packets; the NAS booted after the first one (12:54:12) and answered a ping 124 s after the script started. SSH over the tailnet came later, by 13:00.
   - Afterwards NFS, Samba and the power guard were active, both data disks passed `fsck` as clean with no journal replay, and no pod was unhealthy. The two `quotaon` units showed as failed with `File exists` (quotas already on).
 - **Abrupt power loss on the NAS:** it failed in real power cuts (see the consequences).
-- **Not tested:** the Acer lasting about 3 hours on battery until the guard shuts it down.
+- **Not tested:** the Acer lasting about 3 hours on battery until the guard shuts it down. The guard's shutdown path was validated for real on 2026-11-20 (100% to 10%, a clean shutdown at 15:16).
 - **Cable:** the laptop's wired link dropped five times in 38 seconds on 2026-11-23 at 19:58, before any change in this work, and came back after the cable was reconnected. The port still negotiates 100 Mbps, which is the follow-up already open in [ADR 017](017-notebook-wired-network.md).
