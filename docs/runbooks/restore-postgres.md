@@ -84,6 +84,8 @@ rule to `alerts/restore.yaml`. A database that is written to all the time needs 
 5. `make restore-clean APP=grocery-ops`.
 
 The restored database archives nothing and takes no backups: it is a copy to read from, not a new production.
+Kept for more than 26 hours, it counts as a database without a base backup: the `postgres-base-backup-missing` alert
+fires and the `data-protection` SLO spends its budget (and sends email) until `make restore-clean`.
 
 ### When it fails
 
