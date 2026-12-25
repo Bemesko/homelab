@@ -41,7 +41,7 @@ The `power` role applies to both laptops: in the k3s play and in a `hosts: nas` 
 
 ## Consequences
 
-- **NAS battery:** it lasts less than a minute at 10%, so its shutdown is "best effort" until the battery is replaced (Sanyo 42T4654 or equivalent).
+- **NAS battery:** it is worn, and its charge reading does not predict how long it lasts. It was recorded as under a minute at 10%, but on 2026-12-25 the NAS stayed lit for about 12 minutes from 5% ([ADR 018](018-wake-on-lan-from-control-node.md)). With so little charge the guard shuts the NAS down as soon as it sees the power gone. The shutdown stays "best effort" until the battery is replaced (Sanyo 42T4654 or equivalent).
 - **RTC:** powering back on depends on the BIOS waking from S5 on the RTC, which is tested with someone at home (`rtcwake -m no -s 300` + `systemctl poweroff`). Where it does not work, `power_rtc_wake_interval: 0` on that host.
   - **T400 (2026-11-14): does not wake.** The alarm stayed programmed in the chip (`/proc/driver/rtc`) and nothing cleared it on shutdown, but BIOS 3.23 ignores it in S5. The NAS uses `power_rtc_wake_interval: 0`: it shuts down safely and only comes back through the power button.
   - **Acer (2026-11-15): does not wake.** The Insyde BIOS keeps the right time in UTC and also ignores the alarm in S5. The BIOS's only "wake" option is Wake on LAN, which only applies to the wired NIC, and the Acer is on Wi-Fi.
