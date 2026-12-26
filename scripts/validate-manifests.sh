@@ -12,7 +12,11 @@ readonly REPO_ROOT
 # renovate: datasource=github-releases depName=kubernetes/kubernetes extractVersion=^v(?<version>.+)$
 readonly KUBERNETES_VERSION="1.37.3"
 readonly CACHE_DIR="${REPO_ROOT}/.cache/kubeconform"
-readonly CRD_SCHEMAS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+# One address per resource: the API groups that Kubernetes serves itself, or the catalog for the custom resources.
+# With "default" plus the catalog, every custom resource was first looked up in the wrong place, and kubeconform
+# does not cache that 404: each run repeated the requests, until raw.githubusercontent.com refused them.
+readonly NATIVE_GROUPS='"v1" "apps" "batch" "autoscaling" "policy" "admissionregistration.k8s.io" "apiextensions.k8s.io" "apiregistration.k8s.io" "authentication.k8s.io" "authorization.k8s.io" "certificates.k8s.io" "coordination.k8s.io" "discovery.k8s.io" "events.k8s.io" "flowcontrol.apiserver.k8s.io" "internal.apiserver.k8s.io" "networking.k8s.io" "node.k8s.io" "rbac.authorization.k8s.io" "resource.k8s.io" "scheduling.k8s.io" "storage.k8s.io" "storagemigration.k8s.io"'
+readonly SCHEMAS="https://raw.githubusercontent.com/{{if eq .Group ${NATIVE_GROUPS}}}yannh/kubernetes-json-schema/master/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}{{else}}datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}{{end}}.json"
 readonly REQUEST_REFUSED='status (code )?(429|5[0-9]{2})|429 Too Many Requests|: 5[0-9]{2} [A-Z]'
 readonly DOWNLOAD_FAILED='failed downloading schema at|error while downloading schema at'
 
@@ -23,8 +27,7 @@ kubeconform_args=(
   -summary
   -kubernetes-version "${KUBERNETES_VERSION}"
   -cache "${CACHE_DIR}"
-  -schema-location default
-  -schema-location "${CRD_SCHEMAS}"
+  -schema-location "${SCHEMAS}"
   # The catalog's ObjectStore (Barman Cloud plugin) predates v0.16: it lacks
   # s3AddressingStyle and zstd for data. The CRD in the cluster validates it on apply.
   -skip ObjectStore
