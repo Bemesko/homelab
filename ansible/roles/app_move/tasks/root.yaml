@@ -1,0 +1,44 @@
+# On a revision from before the merge, root would create the old Application again.
+- name: Ask root to look at Git now
+  kubernetes.core.k8s:
+    state: patched
+    api_version: argoproj.io/v1alpha1
+    kind: Application
+    namespace: argocd
+    name: root
+    merge_type: merge
+    definition:
+      metadata:
+        annotations:
+          argocd.argoproj.io/refresh: hard
+  changed_when: false
+
+- name: Wait for ArgoCD to answer
+  kubernetes.core.k8s_info:
+    api_version: argoproj.io/v1alpha1
+    kind: Application
+    namespace: argocd
+    name: root
+  register: app_move_root
+  until: "'argocd.argoproj.io/refresh' not in app_move_root.resources[0].metadata.annotations | default({})"
+  retries: 60
+  delay: 3
+
+- name: Ask for the catalog file at the revision root sees
+  ansible.builtin.uri:
+    url: "{{ app_move_github_api }}/contents/{{ app_move_catalog_file }}?ref={{ app_move_root.resources[0].status.sync.revision }}"
+    status_code: [200, 404]
+  register: app_move_root_sees
+
+- name: Check root sees the merge
+  ansible.builtin.assert:
+    that: app_move_root_sees.status == 200
+    fail_msg: >-
+      Root is still on {{ app_move_root.resources[0].status.sync.revision }}, from before the merge. Run this again in a minute.
+      Nothing was changed.
+    quiet: true
+
+- name: Turn root on
+  ansible.builtin.import_tasks: sync_on.yaml
+  vars:
+    app_move_sync_application: root

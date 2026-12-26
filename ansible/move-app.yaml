@@ -1,0 +1,12 @@
+# Moves an app with data from `apps:` to the catalog (docs/adr/033): its Postgres becomes `<app>-postgres`, restored from
+# the backup of the old one. Runs on the controller against the cluster with the exported kubeconfig (`make kubeconfig`).
+# Usage: make move-app APP=<name> PR=<number> | move-app-finish | move-app-undo (docs/runbooks/move-app-to-catalog.md).
+- name: Move an app to the catalog
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    # As in restore-postgres.yaml: the Kubernetes library lives in the Python of ansible-core.
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  roles:
+    - role: app_move

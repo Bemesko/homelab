@@ -1,0 +1,14 @@
+- name: "Turn the sync back on for {{ app_move_sync_application }}"
+  kubernetes.core.k8s:
+    state: patched
+    api_version: argoproj.io/v1alpha1
+    kind: Application
+    namespace: argocd
+    name: "{{ app_move_sync_application }}"
+    merge_type: merge
+    definition:
+      metadata:
+        annotations:
+          argocd.argoproj.io/refresh: normal
+      spec:
+        syncPolicy: "{{ app_move_sync_on }}"

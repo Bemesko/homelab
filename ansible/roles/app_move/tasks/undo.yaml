@@ -1,0 +1,98 @@
+- name: Check the merge has not happened
+  ansible.builtin.assert:
+    that:
+      - not app_move_merged
+      - app_move_new | length == 0
+    fail_msg: >-
+      {{ app_move_app }} is already in the catalog: what was written to the new database does not go back by itself. Follow
+      "Undo, after the merge" in docs/runbooks/move-app-to-catalog.md. Nothing was changed.
+    quiet: true
+
+- name: Look for a restored copy
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Namespace
+    name: "{{ app_move_app }}-restore"
+  register: app_move_scratch
+
+- name: Remove it
+  ansible.builtin.include_role:
+    name: postgres_restore
+  vars:
+    postgres_restore_mode: clean
+    postgres_restore_app: "{{ app_move_app }}"
+    postgres_restore_kubeconfig: "{{ app_move_kubeconfig }}"
+  when: app_move_scratch.resources | length > 0
+
+- name: Turn root on
+  ansible.builtin.include_tasks: sync_on.yaml
+  vars:
+    app_move_sync_application: root
+
+- name: Wait for the Application of the app, which root creates again when it is gone
+  kubernetes.core.k8s_info:
+    api_version: argoproj.io/v1alpha1
+    kind: Application
+    namespace: argocd
+    name: "{{ app_move_app }}"
+  register: app_move_back
+  until: app_move_back.resources | length > 0
+  retries: 60
+  delay: 5
+
+- name: Turn the app on
+  ansible.builtin.include_tasks: sync_on.yaml
+  vars:
+    app_move_sync_application: "{{ app_move_app }}"
+
+- name: Read what ran the app
+  kubernetes.core.k8s_info:
+    api_version: "{{ item.api }}"
+    kind: "{{ item.kind }}"
+    namespace: "{{ app_move_app }}"
+  loop:
+    - {api: apps/v1, kind: Deployment}
+    - {api: apps/v1, kind: StatefulSet}
+    - {api: batch/v1, kind: CronJob}
+  register: app_move_stopped
+
+- name: Leave it as it was
+  kubernetes.core.k8s:
+    state: patched
+    api_version: "{{ item.apiVersion }}"
+    kind: "{{ item.kind }}"
+    namespace: "{{ app_move_app }}"
+    name: "{{ item.metadata.name }}"
+    merge_type: merge
+    definition:
+      metadata:
+        annotations: "{{ {app_move_annotation: none} }}"
+      spec: >-
+        {{ {'suspend': item.metadata.annotations[app_move_annotation] == 'true'} if item.kind == 'CronJob'
+           else {'replicas': item.metadata.annotations[app_move_annotation] | int} }}
+  loop: "{{ app_move_stopped.results | map(attribute='resources') | flatten }}"
+  loop_control:
+    label: "{{ item.kind }}/{{ item.metadata.name }}"
+  when: app_move_annotation in item.metadata.annotations | default({})
+
+- name: Drop the mark
+  ansible.builtin.include_tasks: sql.yaml
+  vars:
+    app_move_sql_cluster: "{{ app_move_old_cluster }}"
+    app_move_sql: "drop table if exists {{ app_move_marker }}"
+    app_move_sql_writes: true
+
+- name: Wait for the app to be healthy
+  kubernetes.core.k8s_info:
+    api_version: argoproj.io/v1alpha1
+    kind: Application
+    namespace: argocd
+    name: "{{ app_move_app }}"
+  register: app_move_back
+  until: (app_move_back.resources[0].status.health | default({})).status | default('') == 'Healthy'
+  retries: 60
+  delay: 5
+
+- name: Say it is back
+  ansible.builtin.debug:
+    msg: "{{ app_move_app }} runs on {{ app_move_old_cluster }} again."

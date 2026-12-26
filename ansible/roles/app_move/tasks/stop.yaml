@@ -1,0 +1,68 @@
+# Root first: it would give the Application of the app its sync back, and that one would start the app.
+- name: Turn the sync off
+  kubernetes.core.k8s:
+    state: patched
+    api_version: argoproj.io/v1alpha1
+    kind: Application
+    namespace: argocd
+    name: "{{ item }}"
+    merge_type: merge
+    definition:
+      spec:
+        syncPolicy:
+          automated: null
+  loop: [root, "{{ app_move_app }}"]
+
+- name: Find what runs the app
+  ansible.builtin.set_fact:
+    app_move_workloads: >-
+      {{ app_move_application.status.resources | default([])
+         | selectattr('kind', 'in', ['Deployment', 'StatefulSet', 'CronJob']) | list }}
+
+- name: Read it
+  kubernetes.core.k8s_info:
+    api_version: "{{ item.group }}/{{ item.version }}"
+    kind: "{{ item.kind }}"
+    namespace: "{{ app_move_app }}"
+    name: "{{ item.name }}"
+  loop: "{{ app_move_workloads }}"
+  loop_control:
+    label: "{{ item.kind }}/{{ item.name }}"
+  register: app_move_running
+
+# How it was goes into an annotation, for the undo: ArgoCD only puts back what the repo of the app declares.
+- name: Stop it
+  kubernetes.core.k8s:
+    state: patched
+    api_version: "{{ item.apiVersion }}"
+    kind: "{{ item.kind }}"
+    namespace: "{{ app_move_app }}"
+    name: "{{ item.metadata.name }}"
+    merge_type: merge
+    definition:
+      metadata:
+        annotations: "{{ {app_move_annotation: (item.spec.suspend | default(false) if item.kind == 'CronJob' else item.spec.replicas) | string | lower} }}"
+      spec: "{{ {'suspend': true} if item.kind == 'CronJob' else {'replicas': 0} }}"
+  loop: "{{ app_move_running.results | map(attribute='resources') | flatten }}"
+  loop_control:
+    label: "{{ item.kind }}/{{ item.metadata.name }}"
+  # A second run finds it stopped, and must not write down that it was.
+  when: app_move_annotation not in item.metadata.annotations | default({})
+
+- name: Wait for its pods to end
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Pod
+    namespace: "{{ app_move_app }}"
+    label_selectors: "{{ item.spec.selector.matchLabels.items() | map('join', '=') | list }}"
+  loop: "{{ app_move_running.results | map(attribute='resources') | flatten | rejectattr('kind', 'equalto', 'CronJob') | list }}"
+  loop_control:
+    label: "{{ item.kind }}/{{ item.metadata.name }}"
+  register: app_move_pods
+  until: app_move_pods.resources | length == 0
+  retries: 60
+  delay: 3
+
+# The proof that nobody writes any more, whatever the client is (a Job that still runs, a psql left open).
+- name: Wait for the last connection of the app to close
+  ansible.builtin.include_tasks: quiet.yaml

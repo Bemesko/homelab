@@ -1,0 +1,44 @@
+# The app is down from its stop to the merge, so everything the merge needs is checked before the stop.
+- name: Read the pull request
+  ansible.builtin.uri:
+    url: "{{ app_move_github_api }}/pulls/{{ app_move_pr }}"
+  register: app_move_pull
+
+- name: Read what it changes, its checks and its distance from main
+  ansible.builtin.uri:
+    url: "{{ app_move_github_api }}/{{ item }}"
+  loop:
+    - "pulls/{{ app_move_pr }}/files?per_page=100"
+    - "commits/{{ app_move_pull.json.head.sha }}/check-runs?check_name=ci-ok"
+    - "compare/main...{{ app_move_pull.json.head.sha }}"
+  register: app_move_pull_details
+
+- name: Check it can be merged right away
+  ansible.builtin.assert:
+    that:
+      - app_move_pull.json.state == 'open'
+      - app_move_pull.json.base.ref == 'main'
+      - app_move_catalog_file in (app_move_pull_details.results[0].json | map(attribute='filename'))
+      - app_move_pull_details.results[1].json.check_runs | map(attribute='conclusion') | list == ['success']
+      - app_move_pull_details.results[2].json.behind_by == 0
+    fail_msg: >-
+      Pull request {{ app_move_pr }} has to be open against main, add {{ app_move_catalog_file }}, have ci-ok green and be up
+      to date with main. Nothing was changed.
+    quiet: true
+
+- name: Read the catalog file and the secrets it brings
+  ansible.builtin.uri:
+    url: "{{ app_move_github_api }}/contents/{{ item }}?ref={{ app_move_pull.json.head.sha }}"
+    headers:
+      Accept: application/vnd.github.raw+json
+    return_content: true
+  loop:
+    - "{{ app_move_catalog_file }}"
+    - "kubernetes/workloads/apps/{{ app_move_app }}/kustomization.yaml"
+  register: app_move_pull_files
+
+- name: Check the new database starts from the old one
+  ansible.builtin.assert:
+    that: ((app_move_pull_files.results[0].content | from_yaml).database | default({}, true)).restoreFrom | default('') == app_move_server_name
+    fail_msg: "{{ app_move_catalog_file }} needs `database: {restoreFrom: {{ app_move_server_name }}}`. Without it the app starts empty."
+    quiet: true
