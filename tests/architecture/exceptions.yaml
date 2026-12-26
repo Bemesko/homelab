@@ -27,6 +27,8 @@ C1:
     reason: installs the package that rootless Docker needs, never a rule (docs/adr/026)
   - subject: "ansible/roles/control_node_access/tasks/main.yaml: path: \"{{ ansible_facts['user_dir'] }}/.ssh/authorized_keys\""
     reason: only adds the keys of the control node, never removes one (docs/adr/016)
+  - subject: "ansible/roles/homelab_ops/tasks/remote.yaml: dest: \"{{ homelab_ops_remote_home }}/.ssh/authorized_keys\""
+    reason: only writes the key of the restricted user of homelab-ops, which can run that one command (docs/adr/040)
 
 # Services reachable from outside the cluster without an Ingress. None is on the internet.
 E2:

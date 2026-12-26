@@ -49,7 +49,18 @@ The user is in the group `systemd-journal`, which reads the journal and nothing 
 - **The list of services leaves out the way in to the host:** Tailscale, SSH and the network.
 - **Each call is in the journal** (`journalctl -t homelab-ops`), which Loki keeps.
 
-The first argument is the machine, by a name that is not the real one, so that the same command can serve the others later.
+The first argument is the machine, by a name that is not the real one.
+
+### The other machines
+
+`sudo homelab-ops pi <action>` runs the same script on the Raspberry Pi, over SSH:
+
+- **Only root on the laptop reads the SSH key.** The connection starts outside the slice of the user, so the network filter still closes the Pi to the session.
+- **On the Pi, the key runs `homelab-ops` and nothing else:** no shell, no terminal, no tunnel. The Pi checks the call again, with its own lists.
+- **It enters as `homelab-ops`,** a user that owns no file and cannot add a key. The role fails if that user can read the age key or the kubeconfig.
+- **The actions there:** disk, services and journal; clean the journal and the apt cache; restart the telemetry collector; reboot, after asking.
+
+`make apply` creates the key on the laptop and saves its public half on the controller. `make control-node` then installs it on the Pi, and skips this part while that file does not exist.
 
 ### Questions to the owner
 
@@ -62,7 +73,7 @@ Each one is a pull request, and extends this record:
 1. **Done:** telemetry, the journal and the new instructions of the session.
 2. **Done:** in the cluster, CPU and memory, the pause with its alert, and the `ask` rules for merges.
 3. **Done:** `homelab-ops` on the laptop.
-4. The same script on the Raspberry Pi, over SSH, with a restricted user and a key the session cannot read.
+4. **Done:** the same script on the Raspberry Pi.
 5. The same on the NAS.
 6. The cloud nodes, only if it is missed.
 

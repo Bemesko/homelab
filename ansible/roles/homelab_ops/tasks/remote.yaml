@@ -1,0 +1,39 @@
+# The side that is called: a user that owns nothing, with one key that runs one command.
+- name: Create the restricted user
+  ansible.builtin.user:
+    name: "{{ homelab_ops_user }}"
+    system: true
+    home: "{{ homelab_ops_remote_home }}"
+    create_home: false
+    shell: /bin/sh
+    password: "*"
+
+# Owned by root: the user cannot add a key of its own.
+- name: Create its home, owned by root
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ homelab_ops_remote_home }}"
+    - "{{ homelab_ops_remote_home }}/.ssh"
+
+- name: Let the key run homelab-ops, and nothing else
+  ansible.builtin.copy:
+    dest: "{{ homelab_ops_remote_home }}/.ssh/authorized_keys"
+    content: |
+      restrict,command="/usr/local/sbin/homelab-ops --ssh" {{ homelab_ops_remote_key | trim }}
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    homelab_ops_remote_key: "{{ lookup('ansible.builtin.file', homelab_ops_public_key_file) }}"
+
+- name: Check that the user cannot read the secrets of this host
+  ansible.builtin.command: runuser -u {{ homelab_ops_user }} -- test -r {{ item }}
+  loop: "{{ homelab_ops_remote_forbidden }}"
+  register: homelab_ops_remote_readable
+  changed_when: false
+  failed_when: homelab_ops_remote_readable.rc != 1

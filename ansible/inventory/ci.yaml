@@ -17,6 +17,8 @@ all:
           claude_code_enabled: true
           # The e2e creates this unit: the services of the default do not run here, or must not restart (docs/adr/040).
           homelab_ops_services: [e2e-restart]
+          # No host answers there: the e2e checks the key and that the call leaves the user slice.
+          homelab_ops_remotes: {pi: 127.0.0.1}
           # Same reason as the k3s mirrors above: Docker Hub rate limits on shared runners.
           claude_code_registry_mirrors:
             - https://mirror.gcr.io
