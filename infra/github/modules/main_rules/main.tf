@@ -12,12 +12,12 @@ variable "repository" {
 }
 
 variable "profile" {
-  description = "strict: PR + ci-ok + admin bypass on PRs. app: no force push and no deletion only (the release workflow pushes straight to main)"
+  description = "strict: PR + ci-ok + admin bypass on PRs. app-ci: the same on main, with the release tags of an app. app: no force push and no deletion only"
   type        = string
 
   validation {
-    condition     = contains(["strict", "app"], var.profile)
-    error_message = "profile must be strict or app."
+    condition     = contains(["strict", "app-ci", "app"], var.profile)
+    error_message = "profile must be strict, app-ci or app."
   }
 }
 
@@ -37,7 +37,10 @@ variable "allow_auto_merge" {
 }
 
 locals {
-  strict = var.profile == "strict"
+  # main only takes PRs with a green ci-ok.
+  gated_main = var.profile != "app"
+  # A person pushes the version tag of an app; on the homelab a workflow makes the tags.
+  app_tags = var.profile != "strict"
 }
 
 # The repository itself is only ADOPTED (import blocks in the root module) to turn auto-merge on:
@@ -106,7 +109,7 @@ resource "github_repository_ruleset" "main" {
   # Emergency path (for example to fix a broken CI): the repository admin can merge a PR over a red
   # ci-ok, never push straight to main. Personal repositories only accept the Admin role (id 5).
   dynamic "bypass_actors" {
-    for_each = local.strict ? [1] : []
+    for_each = local.gated_main ? [1] : []
     content {
       actor_id    = 5
       actor_type  = "RepositoryRole"
@@ -119,7 +122,7 @@ resource "github_repository_ruleset" "main" {
     non_fast_forward = true
 
     dynamic "pull_request" {
-      for_each = local.strict ? [1] : []
+      for_each = local.gated_main ? [1] : []
       content {
         required_approving_review_count   = var.required_approvals
         require_code_owner_review         = var.require_code_owner_review
@@ -132,7 +135,7 @@ resource "github_repository_ruleset" "main" {
     # ci-ok is the only required check (ADR 015): a skipped e2e must not block a PR. Pinned to the
     # GitHub Actions app (15368) so no other app can report a check with that name.
     dynamic "required_status_checks" {
-      for_each = local.strict ? [1] : []
+      for_each = local.gated_main ? [1] : []
       content {
         strict_required_status_checks_policy = true
 
@@ -165,7 +168,7 @@ resource "github_repository_ruleset" "release_tags" {
   }
 
   dynamic "bypass_actors" {
-    for_each = local.strict ? [] : [1]
+    for_each = local.app_tags ? [1] : []
     content {
       actor_id    = 5
       actor_type  = "RepositoryRole"
@@ -174,7 +177,7 @@ resource "github_repository_ruleset" "release_tags" {
   }
 
   rules {
-    creation = !local.strict
+    creation = local.app_tags
     update   = true
     deletion = true
   }
