@@ -125,11 +125,15 @@ grep '^Groups:' "/proc/${claude_manager}/status" | grep -qw "$(getent group syst
 echo "==> Claude Code: homelab-ops does the fixed operations as root, and refuses the rest (docs/adr/040)"
 # From the user slice, where the sessions run.
 ops() { in_claude_slice sudo -n homelab-ops notebook "$@"; }
-ops disk-usage k3s | grep -q '/var/lib/rancher/k3s/agent' || {
+# The output goes to a variable first: `grep -q` closes a pipe at the first match, which kills the command that still writes.
+# `du` also fails when a file of the running cluster goes away under it, so only the output counts.
+ops_output="$(ops disk-usage k3s || true)"
+grep -q '/var/lib/rancher/k3s/agent' <<<"${ops_output}" || {
   echo "ERROR: homelab-ops did not measure a directory only root can read" >&2
   exit 1
 }
-ops images | grep -q argocd || {
+ops_output="$(ops images)"
+grep -q argocd <<<"${ops_output}" || {
   echo "ERROR: homelab-ops did not list the images of containerd" >&2
   exit 1
 }
@@ -149,7 +153,8 @@ must_fail "homelab-ops runs an unknown action" ops shell
 for path in /usr/local/sbin/homelab-ops /etc/homelab-ops.json /etc/sudoers.d/homelab-ops; do
   must_fail "the claude user can write ${path}" claude_as test -w "${path}"
 done
-sudo journalctl --identifier=homelab-ops --output=cat --quiet | grep -q "refused claude: \['notebook', 'restart', 'ssh'\]" || {
+ops_output="$(sudo journalctl --identifier=homelab-ops --output=cat --quiet)"
+grep -qF "refused claude: ['notebook', 'restart', 'ssh']" <<<"${ops_output}" || {
   echo "ERROR: the refused call is not in the journal" >&2
   exit 1
 }
