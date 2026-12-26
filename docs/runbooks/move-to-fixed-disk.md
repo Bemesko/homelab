@@ -6,7 +6,8 @@ let ArgoCD create it again on the new disk. Merging the change does nothing by i
 program goes on with the old volume.
 
 The steps were rehearsed on 2026-12-26 with the version of k3s and the Loki and Tempo of this repository, and a few hundred
-log lines and traces. ArgoCD was not part of the rehearsal.
+log lines and traces. The same day both moved for real on the laptop: Loki (517 MB) was stopped for 9 minutes, most of them
+waiting for the sync that step 5 now asks for, and Tempo (334 MB) for 2.
 
 The commands are for Loki. For Tempo, use `APP=tempo`.
 
@@ -70,6 +71,13 @@ k() { kubectl -n observability "$@"; }
    kubectl -n argocd annotate application $APP argocd.argoproj.io/refresh=normal
    ```
 
+   If the pull request was merged before the pause, the automatic sync already failed and ArgoCD does not try that revision
+   again. When `k get statefulset $APP` still finds nothing after a minute, ask for a sync:
+
+   ```bash
+   kubectl -n argocd patch application $APP --type merge -p '{"operation":{"initiatedBy":{"username":"runbook"},"sync":{}}}'
+   ```
+
 6. **Check.** The claim is `Bound` to `fixed-loki`, the pod is ready, and Grafana shows logs from before the move and new ones.
 
    ```bash
@@ -82,7 +90,7 @@ Works until the clean-up. What was written after the move stays on the new disk.
 
 1. Pause ArgoCD again (step 1), and merge the revert of the pull request.
 2. Stop the program (step 3), then `k delete statefulset $APP` and `k delete pvc $CLAIM`.
-3. Offer the old volume to the claim again, and resume ArgoCD (the last two commands of step 5):
+3. Offer the old volume to the claim again, and resume ArgoCD (the `annotate` commands of step 5, and the sync if needed):
 
    ```bash
    kubectl patch pv "$OLD" --type=json -p '[{"op":"remove","path":"/spec/claimRef/uid"},{"op":"remove","path":"/spec/claimRef/resourceVersion"}]'
