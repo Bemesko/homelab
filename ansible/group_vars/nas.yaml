@@ -1,3 +1,19 @@
 # The system of the NAS is on a USB stick, with /var/log in RAM (docs/adr/039).
 log_limits_journal_max_use: 100M
 log_limits_file_max_size: 10M
+
+# homelab-ops for the Claude session of the laptop (docs/adr/040). It never deletes anything here.
+homelab_ops_host: nas
+homelab_ops_user: homelab-ops
+homelab_ops_remote: true
+homelab_ops_remotes: {}
+# The only group, besides root, that the SSH server of the NAS lets in.
+homelab_ops_remote_groups: [_ssh]
+homelab_ops_actions: [disk-free, disk-usage, smart, units, status, logs, journal, restart, reboot]
+homelab_ops_services: ["syncthing@{{ nas_syncthing_user }}"]
+# The system disk only: `disk-free` shows the data disks.
+homelab_ops_disk_areas: {root: /, var: /var, var-lib: /var/lib, logs: /var/log}
+homelab_ops_remote_forbidden:
+  - /etc/shadow
+  - /etc/openmediavault/config.xml
+  - "{{ nas_syncthing_home | default('/root') }}/key.pem"

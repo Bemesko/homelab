@@ -10,6 +10,8 @@ otel_host_agent_journald_matches:
   - SYSLOG_IDENTIFIER: homelab-ansible
   # The boot-time Wake-on-LAN sender (ADR 018): its window and results reach Loki.
   - SYSLOG_IDENTIFIER: homelab-wol
+  # What the Claude session of the laptop did here (docs/adr/040).
+  - SYSLOG_IDENTIFIER: homelab-ops
 # The Pi has 1 GB of RAM, shared with log2ram.
 otel_host_agent_memory_limit_mib: 100
 # The probes of the apps of the catalog (docs/adr/033) come from kubernetes/apps/catalog, on top of the inventory's.
@@ -17,3 +19,17 @@ otel_host_agent_catalog_probes: true
 # The weekly restore drill of the database backups (docs/adr/035). Turning it on also means unpausing its alert in
 # kubernetes/workloads/observability/base/alerts/restore.yaml: see docs/runbooks/restore-postgres.md.
 control_node_restore_drill_enabled: true
+# homelab-ops for the Claude session of the laptop (docs/adr/040).
+homelab_ops_public_key_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/homelab/homelab-ops.pub"
+homelab_ops_host: pi
+homelab_ops_user: homelab-ops
+homelab_ops_remote: true
+homelab_ops_remotes: {}
+homelab_ops_actions: [disk-free, disk-usage, units, status, logs, journal, clean-journal, clean-apt, restart, reboot]
+homelab_ops_services: [otelcol-contrib]
+homelab_ops_disk_areas: {root: /, var: /var, var-lib: /var/lib, logs: /var/log}
+# The journal of the Pi has a limit of 32M (control_node_logging).
+homelab_ops_journal_keep: 16M
+homelab_ops_remote_forbidden:
+  - "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/sops/age/keys.txt"
+  - "{{ kubeconfig_local_path }}"

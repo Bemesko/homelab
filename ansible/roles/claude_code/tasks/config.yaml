@@ -62,7 +62,7 @@
     group: root
     mode: "0755"
 
-- name: Ask the owner before a merge
+- name: Ask the owner before a merge, a restart of k3s and a reboot
   ansible.builtin.copy:
     dest: /etc/claude-code/managed-settings.json
     content: "{{ {'permissions': {'ask': claude_code_ask_rules}} | to_nice_json }}\n"

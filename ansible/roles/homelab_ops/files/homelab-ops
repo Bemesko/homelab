@@ -1,0 +1,220 @@
+#!/usr/bin/python3 -I
+"""Fixed operations on this host for a user without root (docs/adr/040). Installed by Ansible (role homelab_ops).
+
+Usage: homelab-ops <host> <action> [argument]
+
+It runs as root through sudo, so everything that comes from the caller is looked up in a list. Nothing from the
+caller becomes a command, an option or a path. The configuration (root-owned) says what this host allows.
+
+A call for another host goes over SSH with a key that only root reads. There, the key runs `homelab-ops --ssh` and
+nothing else, and that host checks the call again with its own lists.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import syslog
+
+CONFIG = "/etc/homelab-ops.json"
+ENVIRONMENT = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin", "LC_ALL": "C.UTF-8"}
+# Looking must not slow down the apps.
+IDLE = ["nice", "-n", "19", "ionice", "-c", "3"]
+CRICTL = ["k3s", "crictl"]
+SELF = "/usr/local/sbin/homelab-ops"
+SSH_DIRECTORY = "/etc/homelab-ops-ssh"
+# The far side splits the call on spaces: no space, quote or leading dash gets there.
+WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9@._:-]*")
+
+
+class Refused(Exception):
+    pass
+
+
+def run(command: list[str]) -> int:
+    return subprocess.run(command, env=ENVIRONMENT, stdin=subprocess.DEVNULL, check=False).returncode
+
+
+def output(command: list[str]) -> str:
+    return subprocess.run(command, env=ENVIRONMENT, stdin=subprocess.DEVNULL, check=True, capture_output=True, text=True).stdout
+
+
+def chosen(argument: str, allowed, what: str) -> str:
+    if argument not in allowed:
+        raise Refused(f"unknown {what} '{argument}'; one of: {', '.join(sorted(allowed)) or 'none'}")
+    return argument
+
+
+def disk_usage(config: dict, argument: str) -> int:
+    path = config["disk_areas"][chosen(argument, config["disk_areas"], "area")]
+    return run([*IDLE, "du", "--one-file-system", "--human-readable", "--max-depth=1", "--", path])
+
+
+def volume_usage(config: dict, argument: str) -> int:
+    root = config["volumes_path"]
+    volumes = [entry.name for entry in os.scandir(root) if entry.is_dir(follow_symlinks=False)] if os.path.isdir(root) else []
+    path = os.path.join(root, chosen(argument, volumes, "volume"))
+    return run([*IDLE, "du", "--one-file-system", "--human-readable", "--max-depth=2", "--", path])
+
+
+def restart(config: dict, argument: str) -> int:
+    return run(["systemctl", "restart", "--", f"{chosen(argument, config['services'], 'service')}.service"])
+
+
+def unit(argument: str) -> str:
+    """Any service of this host, only to look at it."""
+    listing = output(["systemctl", "list-units", "--type=service", "--all", "--plain", "--no-legend", "--full"])
+    names = [line.split()[0].removesuffix(".service") for line in listing.splitlines() if line.strip()]
+    return f"{chosen(argument, names, 'unit')}.service"
+
+
+def status(_config: dict, argument: str) -> int:
+    return run(["systemctl", "status", "--no-pager", "--lines=0", "--", unit(argument)])
+
+
+def logs(_config: dict, argument: str) -> int:
+    return run(["journalctl", "--no-pager", "--lines=300", f"--unit={unit(argument)}"])
+
+
+def clean_journal(config: dict, _argument: str) -> int:
+    return run(["journalctl", f"--vacuum-size={config['journal_keep']}"])
+
+
+def disks(listing: str) -> list[str]:
+    """`smartctl --scan`: `/dev/sda -d scsi # ...`. It says scsi for a SATA disk too, so smartctl finds the type itself later."""
+    return re.findall(r"^(/dev/[a-z0-9]+) -d ", listing, re.MULTILINE)
+
+
+def smart(_config: dict, _argument: str) -> int:
+    # A disk that sleeps stays asleep. The exit code is a set of flags, some of them about the past: the text explains it.
+    for device in disks(output(["smartctl", "--scan"])):
+        print(f"== {device}", flush=True)
+        run(["smartctl", "--nocheck=standby", "--health", "--attributes", "--log=error", device])
+    return 0
+
+
+def disabled_snaps(listing: str) -> list[tuple[str, str]]:
+    """The revisions snapd keeps after an update: `snap list --all` marks them as disabled."""
+    rows = [line.split() for line in listing.splitlines()[1:]]
+    return [
+        (row[0], row[2])
+        for row in rows
+        if len(row) >= 6 and "disabled" in row[-1].split(",") and re.fullmatch(r"[a-z0-9][a-z0-9-]*", row[0]) and re.fullmatch(r"x?\d+", row[2])
+    ]
+
+
+def clean_snaps(_config: dict, _argument: str) -> int:
+    results = [run(["snap", "remove", name, f"--revision={revision}"]) for name, revision in disabled_snaps(output(["snap", "list", "--all"]))]
+    return max(results, default=0)
+
+
+def simple(*command: str):
+    return lambda _config, _argument: run(list(command))
+
+
+# name: (function, what the argument is or None, help)
+ACTIONS = {
+    "disk-usage": (disk_usage, "area", "size of each directory of an area"),
+    "volume-usage": (volume_usage, "volume", "size of the directories of a volume of the cluster"),
+    "disk-free": (simple("df", "--human-readable", "--local"), None, "free space of each file system"),
+    "units": (simple("systemctl", "list-units", "--type=service", "--all", "--no-pager"), None, "services and their state"),
+    "status": (status, "unit", "state of a service"),
+    "logs": (logs, "unit", "last 300 lines of the journal of a service"),
+    "journal": (simple("journalctl", "--no-pager", "--lines=300"), None, "last 300 lines of the journal"),
+    "smart": (smart, None, "health of the disks"),
+    "images": (simple(*CRICTL, "images"), None, "images in containerd"),
+    "clean-images": (simple(*CRICTL, "rmi", "--prune"), None, "remove the images no container uses"),
+    "clean-journal": (clean_journal, None, "remove the oldest entries of the journal"),
+    "clean-apt": (simple("apt-get", "clean"), None, "empty the cache of apt"),
+    "clean-snaps": (clean_snaps, None, "remove the old revisions of the snaps"),
+    "trim": (simple("fstrim", "--all", "--verbose"), None, "tell the disks which blocks are free"),
+    "restart": (restart, "service", "restart a service"),
+    "reboot": (simple("systemctl", "reboot"), None, "reboot this host"),
+}
+
+
+def usage(config: dict) -> str:
+    lines = [f"Usage: homelab-ops {config['host']} <action> [argument]"]
+    for name in config["actions"]:
+        _, argument, text = ACTIONS[name]
+        lines.append(f"  {f'{name} <{argument}>' if argument else name:<24} {text}")
+    lines.append(f"  areas: {', '.join(sorted(config['disk_areas']))}")
+    lines.append(f"  services: {', '.join(sorted(config['services']))}")
+    if config["remotes"]:
+        lines.append(f"  other hosts: {', '.join(sorted(config['remotes']))} (`homelab-ops <host> help` lists their actions)")
+    return "\n".join(lines)
+
+
+def forward(address: str, arguments: list[str]) -> int:
+    for argument in arguments:
+        if not WORD.fullmatch(argument):
+            raise Refused(f"unexpected characters in {argument!r}")
+    options = {
+        "BatchMode": "yes",
+        "ConnectTimeout": "10",
+        "GlobalKnownHostsFile": "/dev/null",
+        "IdentitiesOnly": "yes",
+        "StrictHostKeyChecking": "yes",
+        "UserKnownHostsFile": f"{SSH_DIRECTORY}/known_hosts",
+    }
+    # In the system slice: the network filter of the caller's slice blocks the other hosts, and must keep doing so.
+    return run(
+        ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--slice=system.slice", "--"]
+        + ["ssh", "-T", "-F", "/dev/null", "-i", f"{SSH_DIRECTORY}/id_ed25519"]
+        + [f"-o{name}={value}" for name, value in options.items()]
+        + [f"homelab-ops@{address}", "--", *arguments]
+    )
+
+
+def dispatch(config: dict, arguments: list[str]) -> int:
+    if len(arguments) not in (2, 3):
+        raise Refused("expected <host> <action> [argument]")
+    host, action, argument = arguments[0], arguments[1], arguments[2] if len(arguments) == 3 else None
+    if chosen(host, [config["host"], *config["remotes"]], "host") != config["host"]:
+        return forward(config["remotes"][host], arguments)
+    if action == "help":
+        print(usage(config))
+        return 0
+    function, wanted, _ = ACTIONS[chosen(action, config["actions"], "action")]
+    if (argument is None) != (wanted is None):
+        raise Refused(f"{action} takes {'a ' + wanted if wanted else 'no argument'}")
+    return function(config, argument)
+
+
+def from_ssh() -> None:
+    """The forced command of the SSH key, without root yet: the same call, through sudo and its checks."""
+    os.execve("/usr/bin/sudo", ["sudo", "-n", SELF, "--", *os.environ.get("SSH_ORIGINAL_COMMAND", "").split()], ENVIRONMENT)
+
+
+def main(arguments: list[str]) -> int:
+    if arguments == ["--ssh"]:
+        from_ssh()
+    if arguments[:1] == ["--"]:
+        arguments = arguments[1:]
+    with open(CONFIG, encoding="utf-8") as file:
+        config = json.load(file)
+    if not arguments or arguments == ["--help"]:
+        print(usage(config))
+        return 0
+    syslog.openlog("homelab-ops")
+    # repr: a line break in an argument must not forge a second entry.
+    who = f"{os.environ.get('SUDO_USER', 'root')}: {arguments!r:.300}"
+    # Before it runs, too: nothing would record a reboot afterwards.
+    syslog.syslog(syslog.LOG_INFO, f"start {who}")
+    try:
+        code = dispatch(config, arguments)
+    except Refused as refusal:
+        syslog.syslog(syslog.LOG_WARNING, f"refused {who}")
+        print(f"homelab-ops: {refusal}", file=sys.stderr)
+        return 2
+    except (OSError, subprocess.CalledProcessError) as error:
+        syslog.syslog(syslog.LOG_ERR, f"failed {who}: {error}")
+        print(f"homelab-ops: {error}", file=sys.stderr)
+        return 1
+    syslog.syslog(syslog.LOG_INFO, f"exit {code} {who}")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

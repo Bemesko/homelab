@@ -11,3 +11,8 @@ fixed_disks_volumes:
     capacity: 6Gi
     namespace: observability
     claim: storage-loki-0
+  - name: tempo
+    size: 5G
+    capacity: 5Gi
+    namespace: observability
+    claim: storage-tempo-0

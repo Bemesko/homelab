@@ -35,7 +35,7 @@
 - Edit secrets on the Pi; no other machine holds an age key (issue #32)
 - The hostname, paths and Syncthing IDs of the NAS live in `local.yaml`
 - GitHub branch rules (rulesets) only through `infra/github/` (OpenTofu, `make github-plan`/`github-apply`, ADR 020); never in the UI or with `gh api`. `main` takes PRs with `ci-ok` green only: work on a branch, never push to `main`. The token and the state passphrase live only in `infra/github/secrets.sops.yaml`
-- `claude_code` (ADRs 026, 040): the `claude` user has NO sudo, no `docker` group and no Secrets access in the cluster; Docker is rootless and static; "restart" is deleting pods; the admission policy exists before the permissions. The kubectl and network limits are guards against accidents, not a security barrier (the owner's token can merge to `main`): never widen them to make a test pass
+- `claude_code` (ADRs 026, 040): the `claude` user has sudo ONLY for `homelab-ops`, no `docker` group and no Secrets access in the cluster; Docker is rootless and static; the admission policy exists before the permissions. The kubectl and network limits are guards against accidents, not a security barrier (the owner's token can merge to `main`): never widen them to make a test pass
 - The Immich version lives in `kubernetes/values/immich.yaml` (the chart does not follow the releases)
 - Everything in the repo is written in English (docs, comments, task names, alerts, log messages)
 

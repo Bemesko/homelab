@@ -1,0 +1,43 @@
+# The user that may run homelab-ops as root, and nothing else as root.
+homelab_ops_user: claude
+# The name of this host in the commands (never the real host name: it shows in logs and pull requests).
+homelab_ops_host: notebook
+# What this host allows, by the names in files/homelab-ops.
+homelab_ops_actions:
+  - disk-usage
+  - volume-usage
+  - images
+  - clean-images
+  - clean-journal
+  - clean-apt
+  - clean-snaps
+  - trim
+  - restart
+  - reboot
+# Units that `restart` accepts, without `.service`. Never the way in to the host (Tailscale, SSH, network).
+homelab_ops_services: [otelcol-contrib, k3s]
+# Directories that `disk-usage` accepts, by name. The command only prints sizes and names of directories.
+homelab_ops_disk_areas:
+  root: /
+  var: /var
+  var-lib: /var/lib
+  logs: /var/log
+  k3s: /var/lib/rancher/k3s
+  containerd: /var/lib/rancher/k3s/agent/containerd
+  volumes: /var/lib/rancher/k3s/storage
+# What `clean-journal` keeps.
+homelab_ops_journal_keep: 200M
+# Other hosts this one may send a call to, by name in the commands: their address.
+homelab_ops_remotes: >-
+  {{ ({'pi': hostvars[groups['control_node'][0]]['ansible_host']} if groups['control_node'] | default([]) | length > 0 else {})
+  | combine({'nas': hostvars[groups['nas'][0]]['ansible_host']} if groups['nas'] | default([]) | length > 0 else {}) }}
+# Public half of the key for those calls, saved on the controller: `make control-node` runs on its own, later.
+homelab_ops_public_key_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/homelab/homelab-ops.pub"
+# This host takes calls from another one: creates the restricted user `homelab_ops_user` with that key.
+homelab_ops_remote: false
+# Groups of that user: the ones the SSH server of the host lets in, if it has such a list.
+homelab_ops_remote_groups: []
+homelab_ops_remote_home: /var/lib/homelab-ops
+# Files that user must not be able to read; the role fails if it can.
+homelab_ops_remote_forbidden: []
+homelab_ops_volumes_path: /var/lib/rancher/k3s/storage
