@@ -1,0 +1,13 @@
+# Managed by Ansible (homelab), role fixed_disks. See ADR 039.
+[Unit]
+Description=Volume {{ item.name }} of the cluster (filesystem of a fixed size)
+
+[Mount]
+What={{ fixed_disks_images }}/{{ item.name }}.img
+Where={{ fixed_disks_mounts }}/{{ item.name }}
+Type=ext4
+# discard: the image is sparse, and what is deleted inside goes back to the disk of the laptop.
+Options=loop,noatime,nodev,nosuid,noexec,discard
+
+[Install]
+WantedBy=local-fs.target

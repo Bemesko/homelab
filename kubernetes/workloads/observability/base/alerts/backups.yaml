@@ -42,6 +42,38 @@ groups:
               conditions:
                 - evaluator: {type: gt, params: [0]}
 
+      # Own. At the quota (kubernetes/workloads/rustfs/provision.yaml) RustFS refuses uploads: the backups fail and the
+      # WAL piles up on the laptop. RustFS exports every 5 min, so the last hour covers a few lost samples.
+      - uid: backups-quota
+        title: Postgres backups above 70% of their quota
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: >-
+            Bucket {{ $labels.bucket }} at {{ humanizePercentage $values.A.Value }} of its quota: find which app
+            grew, or raise the quota, before the backups stop
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                max by (bucket) (last_over_time(rustfs_cluster_usage_buckets_total_bytes[1h]))
+                / max by (bucket) (last_over_time(rustfs_cluster_usage_buckets_quota_total_bytes[1h]) > 0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0.7]}
+
       # Own. Base backups run daily from 02:00 to 03:00 UTC, one cluster every 20 min (ScheduledBackup).
       # The metric comes from the plugin (cnpg_collector_last_available_backup_timestamp stays 0 with plugin backups). Only clusters that already
       # had one: a cluster without backups reports 0 and is the next rule's.
