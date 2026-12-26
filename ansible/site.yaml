@@ -40,6 +40,10 @@
     - role: kubeconfig_export
       when: tailscale_enabled | bool
       tags: [kubeconfig]
+    # What the claude user may do as root on this host (docs/adr/040).
+    - role: homelab_ops
+      when: claude_code_enabled | bool
+      tags: [claude]
     # Last: it needs the cluster (RBAC) and the finished host. Off by default (docs/adr/026).
     - role: claude_code
       when: claude_code_enabled | bool

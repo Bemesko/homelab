@@ -17,12 +17,15 @@ claude_code_shared_dir: /srv/claude-shared
 claude_code_session_name: homelab
 claude_code_capacity: 3
 claude_code_permission_mode: auto
-# Commands the sessions ask the owner about, also in the `auto` mode (docs/adr/040): the ways to merge.
+# Commands the sessions ask the owner about, also in the `auto` mode (docs/adr/040): the ways to
+# merge, the restart of k3s and the reboot of a machine.
 claude_code_ask_rules:
   - Bash(gh pr merge *)
   - Bash(gh api */merge*)
   - Bash(gh api *mergePullRequest*)
   - Bash(gh api *enablePullRequestAutoMerge*)
+  - Bash(*homelab-ops*restart*k3s*)
+  - Bash(*homelab-ops*reboot*)
 
 # Limits of the whole user slice (everything `claude` runs, containers included)
 claude_code_memory_high: 5G

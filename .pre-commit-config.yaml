@@ -121,6 +121,13 @@ repos:
         pass_filenames: false
         files: ^scripts/(test-)?catalog-update\.sh$
 
+      - id: homelab-ops-test
+        name: homelab-ops (what runs as root for the claude user, docs/adr/040)
+        language: system
+        entry: python3 -m unittest discover -s tests/homelab_ops
+        pass_filenames: false
+        files: ^(ansible/roles/homelab_ops/|tests/homelab_ops/)
+
       - id: architecture-tests
         name: architecture tests (rules of the repository, docs/adr/037)
         language: system

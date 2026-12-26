@@ -1,0 +1,28 @@
+# The user that may run homelab-ops as root, and nothing else as root.
+homelab_ops_user: claude
+# The name of this host in the commands (never the real host name: it shows in logs and pull requests).
+homelab_ops_host: notebook
+# What this host allows, by the names in files/homelab-ops.
+homelab_ops_actions:
+  - disk-usage
+  - volume-usage
+  - images
+  - clean-images
+  - clean-journal
+  - clean-apt
+  - clean-snaps
+  - trim
+  - restart
+  - reboot
+# Units that `restart` accepts, without `.service`. Never the way in to the host (Tailscale, SSH, network).
+homelab_ops_services: [otelcol-contrib, k3s]
+# Directories that `disk-usage` accepts, by name. The command only prints sizes and names of directories.
+homelab_ops_disk_areas:
+  root: /
+  var: /var
+  var-lib: /var/lib
+  logs: /var/log
+  k3s: /var/lib/rancher/k3s
+  containerd: /var/lib/rancher/k3s/agent/containerd
+  volumes: /var/lib/rancher/k3s/storage
+homelab_ops_volumes_path: /var/lib/rancher/k3s/storage

@@ -1,0 +1,35 @@
+# One root-owned command with a fixed list of actions, for a user without root (docs/adr/040).
+- name: Install the configuration
+  ansible.builtin.copy:
+    dest: /etc/homelab-ops.json
+    content: "{{ homelab_ops_config | to_nice_json }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    homelab_ops_config:
+      host: "{{ homelab_ops_host }}"
+      actions: "{{ homelab_ops_actions }}"
+      services: "{{ homelab_ops_services }}"
+      disk_areas: "{{ homelab_ops_disk_areas }}"
+      volumes_path: "{{ homelab_ops_volumes_path }}"
+
+- name: Install the command
+  ansible.builtin.copy:
+    src: homelab-ops
+    dest: /usr/local/sbin/homelab-ops
+    owner: root
+    group: root
+    mode: "0755"
+
+# Only this command. The command checks its own arguments: a pattern in sudoers would match more than it seems.
+- name: Let the user run it as root
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/homelab-ops
+    content: |
+      # Managed by Ansible (homelab, role homelab_ops, docs/adr/040).
+      {{ homelab_ops_user }} ALL=(root) NOPASSWD: /usr/local/sbin/homelab-ops
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
