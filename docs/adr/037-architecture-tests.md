@@ -21,6 +21,7 @@ Prose does not stop anyone, and often nobody is there to read it: Renovate autom
 ### The tests
 
 - `tests/architecture/`, with Python's `unittest` and PyYAML, like the tests of the shared pipelines: nothing new to install. They run as a pre-commit hook, so in the `lint` job and in `ci-ok`.
+- Rules about the final manifests are in the `rendered_*.py` files. They need Helm and the network, so they run in `make test-render` (the `render` job, also in `ci-ok`).
 - A rule is a function that takes data and returns violations. Each one has a **bad case** that must fail, and a rule that finds nothing to check fails too, because a renamed directory would otherwise turn it off in silence.
 - **Exceptions are a closed list** (`exceptions.yaml`), each with a reason. An entry that no longer matches anything fails.
 - **Only the owner approves an exception.** Coding agents tend to edit the exceptions to get a green CI, so `AGENTS.md` forbids it, and every error message says it instead of offering the exceptions file as a way out.
