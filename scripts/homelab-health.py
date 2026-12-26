@@ -75,12 +75,15 @@ def alerts(window: int) -> list[str]:
     for key, samples in fired.items():
         labels, minutes = dict(key), samples * STEP / 60
         state = "ENDED" if key not in now else "ONGOING" if key in before else "NEW"
-        severity = labels.get("severity", "")
+        severity, name = labels.get("severity", ""), labels.get("alertname")
+        if source := labels.get("datasource_uid"):
+            # Not the problem in the title of the rule: Grafana could not run its query.
+            severity, name, labels = "info", f"Grafana could not query {source}, for these rules", {"rule": name}
         if state == "ENDED" and severity == "info" and minutes < SHORT:
             short += 1
             continue
         about = "/".join(value for name, value in labels.items() if name not in NOISE)
-        groups.setdefault((state, severity, labels.get("alertname")), []).append((minutes, about))
+        groups.setdefault((state, severity, name), []).append((minutes, about))
     lines = []
     for (state, severity, name), found in sorted(
         groups.items(), key=lambda item: (STATES.index(item[0][0]), item[0][1] == "info", item[0][1], -max(item[1])[0])

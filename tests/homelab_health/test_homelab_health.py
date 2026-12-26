@@ -48,6 +48,12 @@ class AlertsTest(unittest.TestCase):
         self.assertEqual(self.alerts({blip: 5}), [])
         self.assertIn("and 1 of severity info", self.alerts({blip: 5, alert("Real", "critical"): 5})[-1])
 
+    def test_a_query_that_failed_is_not_the_alert(self):
+        failed = alert("Laptop on battery", "warning", datasource_uid="loki", ref_id="A")
+        self.assertEqual(self.alerts({failed: 10}), [])
+        lines = self.alerts({failed: 60}, now=[failed])
+        self.assertEqual(lines, ["NEW [info] Grafana could not query loki, for these rules: Laptop on battery (up to 60m)"])
+
 
 class ChangesTest(unittest.TestCase):
     def test_growth_needs_proportion_and_size(self):
