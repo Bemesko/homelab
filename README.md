@@ -714,6 +714,7 @@ After the bootstrap, everything inside the cluster is **GitOps**: change `kubern
 | `no-lockout` | No task changes Tailscale, SSH, the firewall or the host network, except the control node's Tailscale and SSH roles (ADR 016) and `host_network` (ADR 017) |
 | `yamllint --strict`, `ansible-lint` (profile `production`) | YAML/Ansible quality, FQCN, `changed_when`, permissions |
 | `shellcheck`, `shfmt` | Scripts |
+| `architecture-tests` | The rules of the repository ([`tests/architecture/`](tests/architecture/), [ADR 037](docs/adr/037-architecture-tests.md)) |
 | `actionlint` | CI workflow |
 | `helm-lint` (with `values.schema.json`), `helm-unittest` | app-of-apps chart |
 | `validate-manifests` | `kubeconform -strict` (k8s 1.37 + Application CRD) and `kube-linter` |
@@ -777,5 +778,6 @@ infra/oracle/        OpenTofu for the cloud worker node (Oracle Always Free, ADR
 infra/github/         OpenTofu for the GitHub rulesets of the homelab repositories (state encrypted in git)
 scripts/              control-node setup and checks used by pre-commit/CI (includes the KSOPS stub)
 tests/ci-age.key      PUBLIC age test key for CI (only the hello-world demo)
+tests/architecture/   the rules of the repository as tests (ADR 037)
 docs/adr/             architecture decisions
 ```

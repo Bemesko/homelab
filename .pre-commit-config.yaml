@@ -130,6 +130,14 @@ repos:
         pass_filenames: false
         files: ^scripts/(test-)?catalog-update\.sh$
 
+      - id: architecture-tests
+        name: architecture tests (rules of the repository, docs/adr/037)
+        language: system
+        entry: python3 -m unittest discover -s tests/architecture
+        pass_filenames: false
+        # The rules look at the whole repository, so any change can break one.
+        always_run: true
+
       - id: tofu-validate
         name: tofu fmt + validate (infra/)
         language: script

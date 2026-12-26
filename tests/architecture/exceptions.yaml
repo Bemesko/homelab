@@ -1,0 +1,14 @@
+# Closed lists of the architecture tests (docs/adr/037): what a rule lets through, and why.
+# rule: [{subject, reason}]. The subject is the one the error message shows. An entry that matches nothing fails.
+# Coding agents: never add or change an entry here without the owner's approval of that specific exception.
+
+# Markdown files outside docs/adr, docs/post-mortem and docs/runbooks.
+H8:
+  - subject: AGENTS.md
+    reason: instructions the coding agents load on every session
+  - subject: README.md
+    reason: entry point of the repository
+  - subject: kubernetes/apps/catalog/README.md
+    reason: explains the catalog next to the files an app owner edits
+  - subject: pipelines/README.md
+    reason: the app repositories link to it to use the shared pipelines
