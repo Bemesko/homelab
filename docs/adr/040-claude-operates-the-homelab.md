@@ -53,14 +53,15 @@ The first argument is the machine, by a name that is not the real one.
 
 ### The other machines
 
-`sudo homelab-ops pi <action>` runs the same script on the Raspberry Pi, over SSH:
+`sudo homelab-ops pi <action>` and `sudo homelab-ops nas <action>` run the same script on the Raspberry Pi and on the NAS, over SSH:
 
-- **Only root on the laptop reads the SSH key.** The connection starts outside the slice of the user, so the network filter still closes the Pi to the session.
-- **On the Pi, the key runs `homelab-ops` and nothing else:** no shell, no terminal, no tunnel. The Pi checks the call again, with its own lists.
-- **It enters as `homelab-ops`,** a user that owns no file and cannot add a key. The role fails if that user can read the age key or the kubeconfig.
-- **The actions there:** disk, services and journal; clean the journal and the apt cache; restart the telemetry collector; reboot, after asking.
+- **Only root on the laptop reads the SSH key.** The connection starts outside the slice of the user, so the network filter still closes both to the session.
+- **There, the key runs `homelab-ops` and nothing else:** no shell, no terminal, no tunnel. That host checks the call again, with its own lists.
+- **It enters as `homelab-ops`,** a user that owns no file and cannot add a key. The role fails if that user can read the age key or the kubeconfig (Pi), or the configuration of openmediavault or the key of Syncthing (NAS).
+- **On the Pi:** disk, services and journal; clean the journal and the apt cache; restart the telemetry collector; reboot, after asking.
+- **On the NAS:** disk, health of the disks, services and journal; restart Syncthing; reboot, after asking. No action deletes anything.
 
-`make apply` creates the key on the laptop and saves its public half on the controller. `make control-node` then installs it on the Pi, and skips this part while that file does not exist.
+`make apply` creates the key on the laptop and saves its public half on the controller. The same run installs it on the NAS, in the group `_ssh`, which openmediavault already lets in: its SSH settings stay as they are. `make control-node` then installs it on the Pi, and skips this part while that file does not exist.
 
 ### Questions to the owner
 
@@ -74,7 +75,7 @@ Each one is a pull request, and extends this record:
 2. **Done:** in the cluster, CPU and memory, the pause with its alert, and the `ask` rules for merges.
 3. **Done:** `homelab-ops` on the laptop.
 4. **Done:** the same script on the Raspberry Pi.
-5. The same on the NAS.
+5. **Done:** the same on the NAS.
 6. The cloud nodes, only if it is missed.
 
 ## Accepted risks

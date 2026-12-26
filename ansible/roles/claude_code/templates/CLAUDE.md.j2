@@ -14,6 +14,7 @@
 - Never call `/flush` or a `shutdown` or `downscale` path of Loki or Tempo: some of them act on a GET.
 - Work as root on this laptop: `sudo homelab-ops notebook <action>`; `sudo homelab-ops --help` lists the actions, services and areas.
 - The Raspberry Pi (control node): `sudo homelab-ops pi <action>`; `sudo homelab-ops pi help` lists them. There is no other way in.
+- The NAS: the same with `nas`: disks and their health, services, journal, and a restart of Syncthing. Never look for a way to delete there.
 - With it, look at the disk, clean caches, old logs and unused images, and restart services on your own.
 - Restarting k3s and rebooting need the owner's approval: call them directly, never from a script, so that the question appears.
 - An action that is missing from `homelab-ops` is a pull request (role `homelab_ops`), with its test.

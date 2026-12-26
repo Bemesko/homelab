@@ -17,8 +17,17 @@ loader.exec_module(ops)
 DEFAULTS = yaml.safe_load((ROLE / "defaults/main.yaml").read_text())
 CONFIG = {key: DEFAULTS[f"homelab_ops_{key}"] for key in ("host", "actions", "services", "disk_areas", "volumes_path", "journal_keep")}
 CONFIG["remotes"] = {"pi": "pi.example"}
-PI_VARS = yaml.safe_load((ROLE.parents[1] / "group_vars/control_node.yaml").read_text())
-PI = CONFIG | {key: PI_VARS[f"homelab_ops_{key}"] for key in ("host", "actions", "services", "disk_areas", "journal_keep", "remotes")}
+
+
+def called(name: str) -> dict:
+    """The configuration of a host that takes calls."""
+    variables = yaml.safe_load((ROLE.parents[1] / f"group_vars/{name}.yaml").read_text())
+    keys = ("host", "actions", "services", "disk_areas", "journal_keep", "remotes")
+    return CONFIG | {key: variables[f"homelab_ops_{key}"] for key in keys if f"homelab_ops_{key}" in variables}
+
+
+PI = called("control_node")
+NAS = called("nas")
 UNITS = "".join(f"{name}.service loaded active running A service\n" for name in ("ssh", "getty@tty1"))
 HOST = CONFIG["host"]
 WAY_IN = ("tailscale", "ssh", "network", "netplan", "resolve")
@@ -54,7 +63,7 @@ class HomelabOpsTest(unittest.TestCase):
                 self.assertEqual(self.commands, [command])
         # A new action needs its case, here or in a test of its own.
         self.assertEqual(
-            {name for name, *_ in expected} | {name for name, *_ in self.PI_COMMANDS} | {"volume-usage", "clean-snaps"}, set(ops.ACTIONS)
+            {name for name, *_ in expected} | {name for name, *_ in self.PI_COMMANDS} | {"volume-usage", "clean-snaps", "smart"}, set(ops.ACTIONS)
         )
 
     PI_COMMANDS = {
@@ -78,6 +87,14 @@ class HomelabOpsTest(unittest.TestCase):
                 self.refuses("pi", "logs", value, config=PI)
         self.refuses("pi", "restart", "ssh", config=PI)
         self.refuses("notebook", "disk-free", config=PI)
+
+    def test_the_nas_shows_its_disks_and_deletes_nothing(self):
+        listing = "/dev/sda -d scsi # /dev/sda, SCSI device\n/dev/nvme0 -d nvme # /dev/nvme0, NVMe device\n--x -d sat # odd\n"
+        with mock.patch.object(ops, "output", return_value=listing), mock.patch("builtins.print"):
+            ops.dispatch(NAS, ["nas", "smart"])
+        self.assertEqual([command[-1] for command in self.commands], ["/dev/sda", "/dev/nvme0"])
+        self.assertTrue(all("--nocheck=standby" in command for command in self.commands))
+        self.assertFalse([action for action in NAS["actions"] if action.startswith("clean") or action == "trim"])
 
     def test_a_call_for_another_host_goes_over_ssh(self):
         ops.dispatch(CONFIG, ["pi", "logs", "otelcol-contrib"])
@@ -136,8 +153,8 @@ class HomelabOpsTest(unittest.TestCase):
         self.assertEqual(self.commands, [["snap", "remove", "core22", "--revision=1748"], ["snap", "remove", "lxd", "--revision=x3"]])
 
     def test_defaults(self):
-        self.assertLessEqual(set(CONFIG["actions"] + PI["actions"]), set(ops.ACTIONS))
-        for service in CONFIG["services"] + PI["services"]:
+        self.assertLessEqual(set(CONFIG["actions"] + PI["actions"] + NAS["actions"]), set(ops.ACTIONS))
+        for service in CONFIG["services"] + PI["services"] + NAS["services"]:
             self.assertFalse(any(word in service.lower() for word in WAY_IN), f"{service} is the way in to the host")
         self.assertIn("reboot", ops.usage(CONFIG))
 

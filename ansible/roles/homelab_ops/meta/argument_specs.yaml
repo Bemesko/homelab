@@ -35,6 +35,11 @@ argument_specs:
         type: bool
         default: false
         description: Take calls from another host, as the restricted user homelab_ops_user.
+      homelab_ops_remote_groups:
+        type: list
+        elements: str
+        default: []
+        description: Groups of that user, for an SSH server that only lets some groups in.
       homelab_ops_remote_home:
         type: str
         default: /var/lib/homelab-ops
