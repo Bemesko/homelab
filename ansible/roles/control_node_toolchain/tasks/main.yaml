@@ -16,6 +16,15 @@
     control_node_toolchain_home: "{{ ansible_facts['getent_passwd'][control_node_toolchain_user][4] }}"
     control_node_toolchain_repo_path: "{{ ansible_facts['getent_passwd'][control_node_toolchain_user][4] }}/{{ control_node_toolchain_repo_dir }}"
 
+# The tag `v1` of the shared pipelines moves at each release (pipelines-release.yaml), and git refuses to replace a local
+# tag, which would fail the next task. Its own `force: true` is no way out: it also throws away uncommitted changes.
+- name: Let the tags that moved on GitHub move in the checkout
+  ansible.builtin.command: # noqa: command-instead-of-module (the git module has no option for the tags alone)
+    argv: [git, -C, "{{ control_node_toolchain_repo_path }}", fetch, --tags, --force, origin]
+    removes: "{{ control_node_toolchain_repo_path }}/.git" # nothing to do before the first clone
+  changed_when: false
+  become: false
+
 - name: Clone or fast-forward the repo
   ansible.builtin.git:
     repo: "{{ control_node_toolchain_repo_url }}"
