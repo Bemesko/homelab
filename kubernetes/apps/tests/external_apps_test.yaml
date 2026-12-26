@@ -37,18 +37,12 @@ tests:
     template: templates/external-apps.yaml
     set:
       apps:
-        bernats-finances: null
-        alpha:
-          repoURL: https://github.com/bernats-homelab/alpha
+        bernats-finances:
+          repoURL: https://github.com/bernats-homelab/one
           targetRevision: v1.2.3
-        beta:
-          repoURL: https://github.com/bernats-homelab/beta-app
-          targetRevision: v0.1.0
-          namespace: beta-ns
-          syncWave: "4"
     asserts:
       - hasDocuments:
-          count: 2
+          count: 1
       - isKind:
           of: Application
       - equal:
@@ -68,44 +62,47 @@ tests:
           content: resources-finalizer.argocd.argoproj.io
       - equal:
           path: metadata.name
-          value: alpha
-        documentIndex: 0
+          value: bernats-finances
       - equal:
           path: spec.source.targetRevision
           value: v1.2.3
-        documentIndex: 0
       - equal:
           path: spec.source.path
           value: deploy/overlays/tailscale
-        documentIndex: 0
       - equal:
           path: spec.destination.namespace
-          value: alpha
-        documentIndex: 0
+          value: bernats-finances
       - equal:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "2"
-        documentIndex: 0
+
+  - it: an apps entry can choose its namespace and sync wave
+    template: templates/external-apps.yaml
+    set:
+      apps:
+        bernats-finances:
+          repoURL: https://github.com/bernats-homelab/two
+          targetRevision: v0.1.0
+          namespace: two-ns
+          syncWave: "4"
+    asserts:
       - equal:
           path: spec.source.repoURL
-          value: https://github.com/bernats-homelab/beta-app
-        documentIndex: 1
+          value: https://github.com/bernats-homelab/two
       - equal:
           path: spec.destination.namespace
-          value: beta-ns
-        documentIndex: 1
+          value: two-ns
       - equal:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "4"
-        documentIndex: 1
 
   - it: without Tailscale (CI) external apps use deploy/base
     template: templates/external-apps.yaml
     set:
       tailscaleOperator.enabled: false
       apps:
-        alpha:
-          repoURL: https://github.com/bernats-homelab/alpha
+        bernats-finances:
+          repoURL: https://github.com/bernats-homelab/one
           targetRevision: v1.2.3
     asserts:
       - equal:
@@ -182,3 +179,13 @@ tests:
           content:
             server: https://kubernetes.default.svc
             namespace: "!cert-manager"
+
+  - it: a new app is refused under `apps`, it goes in the catalog (D1 of docs/adr/037)
+    template: templates/external-apps.yaml
+    set:
+      apps.new-app:
+        repoURL: https://github.com/bernats-homelab/new-app
+        targetRevision: v1.0.0
+    asserts:
+      - failedTemplate:
+          errorPattern: new-app

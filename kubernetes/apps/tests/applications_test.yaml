@@ -37,8 +37,7 @@ tests:
   - it: every Application has automated sync with prune and selfHeal
     set:
       # No app is under `ssoApps` any more: without one, templates/app-sso.yaml renders nothing.
-      apps.alpha: {repoURL: https://github.com/bernats-homelab/alpha, targetRevision: v1.0.0}
-      ssoApps: [alpha]
+      ssoApps: [bernats-finances]
     asserts:
       - isKind:
           of: Application
@@ -208,20 +207,19 @@ tests:
   - it: the Tailscale sign-in of an app from another repo (docs/adr/031) is an Application of its own in the app's namespace, after the app
     template: templates/app-sso.yaml
     set:
-      apps.alpha: {repoURL: https://github.com/bernats-homelab/alpha, targetRevision: v1.0.0}
-      ssoApps: [alpha]
+      ssoApps: [bernats-finances]
     asserts:
       - hasDocuments:
           count: 1
       - equal:
           path: metadata.name
-          value: alpha-sso
+          value: bernats-finances-sso
       - equal:
           path: spec.source.path
-          value: kubernetes/workloads/alpha-sso
+          value: kubernetes/workloads/bernats-finances-sso
       - equal:
           path: spec.destination.namespace
-          value: alpha
+          value: bernats-finances
       - equal:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "3"
