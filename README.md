@@ -709,7 +709,7 @@ After the bootstrap, everything inside the cluster is **GitOps**: change `kubern
 | Hook | Ensures |
 |---|---|
 | `trailing-whitespace`, `end-of-file-fixer`, `mixed-line-ending`, `check-yaml`, `check-json`, `check-merge-conflict`, `detect-private-key` | Basic hygiene and LF |
-| `gitleaks` (+ `AGE-SECRET-KEY` and `*.ts.net` rules) | No secrets and no tailnet name in the repo |
+| `gitleaks` (+ our rules in `.gitleaks.toml`), on every versioned file | No secrets, tailnet name, MAC or home network address, email or DuckDNS name in the repo |
 | `sops-encrypted` | Every `*.sops.yaml` is encrypted (only `apiVersion`/`kind`/`metadata`/`type` may stay in plain text, via `unencrypted_regex`); the CI's public test key is not used outside the demo |
 | `no-local-inventory`, `no-kubeconfig` | Hostname/user and kubeconfigs are not committed |
 | `no-lockout` | No task changes Tailscale, SSH, the firewall or the host network, except the control node's Tailscale and SSH roles (ADR 016) and `host_network` (ADR 017) |
