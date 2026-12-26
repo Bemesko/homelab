@@ -382,6 +382,26 @@ sudo rm -f "${rc_stop_unit}"
 user_systemctl daemon-reload
 rm -rf "${rc_tmp}"
 
+echo "==> Claude Code: the kernel holds the CPU, memory and disk limits of the user slice (docs/adr/026)"
+claude_cgroup="/sys/fs/cgroup$(systemctl show "user-${claude_uid}.slice" --property=ControlGroup --value)"
+for limit in cpu.max memory.max memory.high; do
+  read -r value _ <"${claude_cgroup}/${limit}"
+  [[ "${value}" =~ ^[0-9]+$ ]] || {
+    echo "ERROR: ${limit} of the claude slice is not limited: '${value}'" >&2
+    exit 1
+  }
+done
+# <major>:<minor> rbps=N wbps=N riops=N wiops=N, or an empty file when systemd did not find the disk.
+grep -Eq 'rbps=[0-9]+ wbps=[0-9]+ riops=[0-9]+ wiops=[0-9]+' "${claude_cgroup}/io.max" || {
+  echo "ERROR: the disk of the claude slice is not limited: '$(cat "${claude_cgroup}/io.max")'" >&2
+  exit 1
+}
+oom_score="$(in_claude_slice /opt/docker/current/docker run --rm busybox:stable cat /proc/self/oom_score_adj)"
+[[ "${oom_score}" == "1000" ]] || {
+  echo "ERROR: a container of claude is not the first to die without memory: oom_score_adj is '${oom_score}'" >&2
+  exit 1
+}
+
 echo "==> Claude Code: docker run works as the claude user (rootless)"
 in_claude_slice /opt/docker/current/docker run --rm busybox:stable true
 in_claude_slice /opt/docker/current/docker compose version >/dev/null

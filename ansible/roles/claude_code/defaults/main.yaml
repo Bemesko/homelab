@@ -32,6 +32,14 @@ claude_code_memory_high: 5G
 claude_code_memory_max: 6G
 claude_code_memory_swap_max: 2G
 claude_code_cpu_weight: 50
+# 100% is one thread. The laptop has 4: the other two always stay for the cluster.
+claude_code_cpu_quota: 200%
+# The laptop's SATA disk stalled k3s with only 3-8 MB/s of small writes (docs/adr/010), so the operations
+# per second matter more than the bytes.
+claude_code_io_read_bandwidth: 60M
+claude_code_io_write_bandwidth: 20M
+claude_code_io_read_iops: 1500
+claude_code_io_write_iops: 200
 # The user slice is default-deny (IPAddressDeny=any). It may reach the loopback, the public internet
 # (not a list: systemd filters by address, and GitHub, Anthropic, npm and the registries sit behind
 # changing CDN addresses) and what is listed here on purpose, for instance the tailnet apps. Address

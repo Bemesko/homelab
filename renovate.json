@@ -2,6 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["local>Bemesko/homelab//renovate/default"],
   "automerge": true,
+  "prConcurrentLimit": 0,
   "pre-commit": {
     "enabled": true
   },
@@ -317,6 +318,23 @@
         "commands": ["scripts/update-checksums.sh {{{depName}}}"],
         "fileFilters": ["ansible/group_vars/all/main.yaml"]
       }
+    },
+    {
+      "description": "A new Postgres major needs pg_upgrade and extensions built for it (vchord): planned work, never a version bump",
+      "matchDepNames": ["ghcr.io/cloudnative-pg/postgresql", "postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "The Immich chart 0.14 ships Immich 4: it moves with that major upgrade, which is planned by hand. Remove together with it",
+      "matchDepNames": ["immich"],
+      "allowedVersions": "<0.14.0"
+    },
+    {
+      "description": "Keep this rule last, it reads what the rules above decided. Pull requests that wait for a person are capped, so the queue stays short, and are rebased only on conflict, so a merge to main does not run CI again for each of them. Automerged updates have no cap",
+      "matchJsonata": ["automerge = false"],
+      "prConcurrentLimit": 5,
+      "rebaseWhen": "conflicted"
     }
   ]
 }
