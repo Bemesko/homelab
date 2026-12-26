@@ -5,10 +5,13 @@ cannot change the storage of an existing claim, so the move is done once, by han
 let ArgoCD create it again on the new disk. Merging the change does nothing by itself: the cluster refuses it, and the
 program goes on with the old volume.
 
-The steps were rehearsed on 2026-12-26 with the version of k3s and the Loki of this repository, and a few hundred log
-lines. ArgoCD was not part of the rehearsal.
+The steps were rehearsed on 2026-12-26 with the version of k3s and the Loki and Tempo of this repository, and a few hundred
+log lines and traces. ArgoCD was not part of the rehearsal.
 
-The commands are for Loki. For another program, change `APP`.
+The commands are for Loki. For Tempo, use `APP=tempo`.
+
+Between the merge and the move, the cluster refuses **every** change to the StatefulSet, such as a new version or another
+memory limit, and not only the storage.
 
 ## Before you start
 
