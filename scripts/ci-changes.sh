@@ -31,6 +31,8 @@ profile_for() {
     kubernetes/apps/values.yaml) values_profile ;;
     kubernetes/apps/catalog/*.yaml) catalog_profile "$1" ;;
     kubernetes/values/* | kubernetes/workloads/* | kubernetes/platform/*) echo full ;;
+    # Only the full profile runs these assertions.
+    scripts/e2e-assert-apps.sh) echo full ;;
     # Scripts and hooks that only lint/render use.
     scripts/check-alert-rules.py | scripts/check-sops-encrypted.sh) echo none ;;
     scripts/kustomize-build.sh | scripts/render-manifests.sh | scripts/validate-manifests.sh) echo none ;;

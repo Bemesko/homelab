@@ -65,6 +65,7 @@
 - name: Check whether the home image exists
   ansible.builtin.stat:
     path: "{{ claude_code_image }}"
+    get_checksum: false # the default reads the whole image, holes included
   register: claude_code_image_stat
 
 # The module never formats a device that already has a filesystem (no `force`).
