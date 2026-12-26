@@ -15,7 +15,11 @@ ops = importlib.util.module_from_spec(importlib.util.spec_from_loader("homelab_o
 loader.exec_module(ops)
 
 DEFAULTS = yaml.safe_load((ROLE / "defaults/main.yaml").read_text())
-CONFIG = {key: DEFAULTS[f"homelab_ops_{key}"] for key in ("host", "actions", "services", "disk_areas", "volumes_path")}
+CONFIG = {key: DEFAULTS[f"homelab_ops_{key}"] for key in ("host", "actions", "services", "disk_areas", "volumes_path", "journal_keep")}
+CONFIG["remotes"] = {"pi": "pi.example"}
+PI_VARS = yaml.safe_load((ROLE.parents[1] / "group_vars/control_node.yaml").read_text())
+PI = CONFIG | {key: PI_VARS[f"homelab_ops_{key}"] for key in ("host", "actions", "services", "disk_areas", "journal_keep", "remotes")}
+UNITS = "".join(f"{name}.service loaded active running A service\n" for name in ("ssh", "getty@tty1"))
 HOST = CONFIG["host"]
 WAY_IN = ("tailscale", "ssh", "network", "netplan", "resolve")
 
@@ -49,7 +53,46 @@ class HomelabOpsTest(unittest.TestCase):
                 self.assertEqual(ops.dispatch(CONFIG, [HOST, *arguments]), 0)
                 self.assertEqual(self.commands, [command])
         # A new action needs its case, here or in a test of its own.
-        self.assertEqual({name for name, *_ in expected} | {"volume-usage", "clean-snaps"}, set(ops.ACTIONS))
+        self.assertEqual(
+            {name for name, *_ in expected} | {name for name, *_ in self.PI_COMMANDS} | {"volume-usage", "clean-snaps"}, set(ops.ACTIONS)
+        )
+
+    PI_COMMANDS = {
+        ("disk-free",): ["df", "--human-readable", "--local"],
+        ("units",): ["systemctl", "list-units", "--type=service", "--all", "--no-pager"],
+        ("journal",): ["journalctl", "--no-pager", "--lines=300"],
+        ("clean-journal",): ["journalctl", "--vacuum-size=16M"],
+        ("status", "ssh"): ["systemctl", "status", "--no-pager", "--lines=0", "--", "ssh.service"],
+        ("logs", "getty@tty1"): ["journalctl", "--no-pager", "--lines=300", "--unit=" + "getty@tty1" + ".service"],
+    }
+
+    def test_the_actions_of_the_pi(self):
+        with mock.patch.object(ops, "output", return_value=UNITS):
+            for arguments, command in self.PI_COMMANDS.items():
+                with self.subTest(arguments):
+                    self.commands.clear()
+                    self.assertEqual(ops.dispatch(PI, ["pi", *arguments]), 0)
+                    self.assertEqual(self.commands, [command])
+            self.commands.clear()
+            for value in ("sshd", "ssh.service", "*", "--all", "/etc/shadow"):
+                self.refuses("pi", "logs", value, config=PI)
+        self.refuses("pi", "restart", "ssh", config=PI)
+        self.refuses("notebook", "disk-free", config=PI)
+
+    def test_a_call_for_another_host_goes_over_ssh(self):
+        ops.dispatch(CONFIG, ["pi", "logs", "otelcol-contrib"])
+        command = self.commands.pop()
+        self.assertEqual(command[0], "systemd-run")
+        self.assertIn("--slice=system.slice", command)
+        self.assertIn("-oStrictHostKeyChecking=yes", command)
+        self.assertEqual(command[-5:], ["homelab-ops@pi.example", "--", "pi", "logs", "otelcol-contrib"])
+        for value in ("a b", "-x", "a;id", "$(id)", "a\nb", "'a'", ""):
+            self.refuses("pi", "logs", value)
+
+    def test_the_forced_command_goes_through_sudo(self):
+        with mock.patch.dict(ops.os.environ, {"SSH_ORIGINAL_COMMAND": "pi logs x; id"}), mock.patch.object(ops.os, "execve") as execve:
+            ops.from_ssh()
+        self.assertEqual(execve.call_args.args[1], ["sudo", "-n", ops.SELF, "--", "pi", "logs", "x;", "id"])
 
     def test_refuses_what_is_not_in_the_lists(self):
         self.refuses()
@@ -93,8 +136,8 @@ class HomelabOpsTest(unittest.TestCase):
         self.assertEqual(self.commands, [["snap", "remove", "core22", "--revision=1748"], ["snap", "remove", "lxd", "--revision=x3"]])
 
     def test_defaults(self):
-        self.assertLessEqual(set(CONFIG["actions"]), set(ops.ACTIONS))
-        for service in CONFIG["services"]:
+        self.assertLessEqual(set(CONFIG["actions"] + PI["actions"]), set(ops.ACTIONS))
+        for service in CONFIG["services"] + PI["services"]:
             self.assertFalse(any(word in service.lower() for word in WAY_IN), f"{service} is the way in to the host")
         self.assertIn("reboot", ops.usage(CONFIG))
 

@@ -5,6 +5,9 @@ Usage: homelab-ops <host> <action> [argument]
 
 It runs as root through sudo, so everything that comes from the caller is looked up in a list. Nothing from the
 caller becomes a command, an option or a path. The configuration (root-owned) says what this host allows.
+
+A call for another host goes over SSH with a key that only root reads. There, the key runs `homelab-ops --ssh` and
+nothing else, and that host checks the call again with its own lists.
 """
 
 import json
@@ -19,6 +22,10 @@ ENVIRONMENT = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:
 # Looking must not slow down the apps.
 IDLE = ["nice", "-n", "19", "ionice", "-c", "3"]
 CRICTL = ["k3s", "crictl"]
+SELF = "/usr/local/sbin/homelab-ops"
+SSH_DIRECTORY = "/etc/homelab-ops-ssh"
+# The far side splits the call on spaces: no space, quote or leading dash gets there.
+WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9@._:-]*")
 
 
 class Refused(Exception):
@@ -55,6 +62,25 @@ def restart(config: dict, argument: str) -> int:
     return run(["systemctl", "restart", "--", f"{chosen(argument, config['services'], 'service')}.service"])
 
 
+def unit(argument: str) -> str:
+    """Any service of this host, only to look at it."""
+    listing = output(["systemctl", "list-units", "--type=service", "--all", "--plain", "--no-legend", "--full"])
+    names = [line.split()[0].removesuffix(".service") for line in listing.splitlines() if line.strip()]
+    return f"{chosen(argument, names, 'unit')}.service"
+
+
+def status(_config: dict, argument: str) -> int:
+    return run(["systemctl", "status", "--no-pager", "--lines=0", "--", unit(argument)])
+
+
+def logs(_config: dict, argument: str) -> int:
+    return run(["journalctl", "--no-pager", "--lines=300", f"--unit={unit(argument)}"])
+
+
+def clean_journal(config: dict, _argument: str) -> int:
+    return run(["journalctl", f"--vacuum-size={config['journal_keep']}"])
+
+
 def disabled_snaps(listing: str) -> list[tuple[str, str]]:
     """The revisions snapd keeps after an update: `snap list --all` marks them as disabled."""
     rows = [line.split() for line in listing.splitlines()[1:]]
@@ -78,9 +104,14 @@ def simple(*command: str):
 ACTIONS = {
     "disk-usage": (disk_usage, "area", "size of each directory of an area"),
     "volume-usage": (volume_usage, "volume", "size of the directories of a volume of the cluster"),
+    "disk-free": (simple("df", "--human-readable", "--local"), None, "free space of each file system"),
+    "units": (simple("systemctl", "list-units", "--type=service", "--all", "--no-pager"), None, "services and their state"),
+    "status": (status, "unit", "state of a service"),
+    "logs": (logs, "unit", "last 300 lines of the journal of a service"),
+    "journal": (simple("journalctl", "--no-pager", "--lines=300"), None, "last 300 lines of the journal"),
     "images": (simple(*CRICTL, "images"), None, "images in containerd"),
     "clean-images": (simple(*CRICTL, "rmi", "--prune"), None, "remove the images no container uses"),
-    "clean-journal": (simple("journalctl", "--vacuum-size=200M"), None, "keep the last 200 MB of the journal"),
+    "clean-journal": (clean_journal, None, "remove the oldest entries of the journal"),
     "clean-apt": (simple("apt-get", "clean"), None, "empty the cache of apt"),
     "clean-snaps": (clean_snaps, None, "remove the old revisions of the snaps"),
     "trim": (simple("fstrim", "--all", "--verbose"), None, "tell the disks which blocks are free"),
@@ -96,21 +127,57 @@ def usage(config: dict) -> str:
         lines.append(f"  {f'{name} <{argument}>' if argument else name:<24} {text}")
     lines.append(f"  areas: {', '.join(sorted(config['disk_areas']))}")
     lines.append(f"  services: {', '.join(sorted(config['services']))}")
+    if config["remotes"]:
+        lines.append(f"  other hosts: {', '.join(sorted(config['remotes']))} (`homelab-ops <host> help` lists their actions)")
     return "\n".join(lines)
+
+
+def forward(address: str, arguments: list[str]) -> int:
+    for argument in arguments:
+        if not WORD.fullmatch(argument):
+            raise Refused(f"unexpected characters in {argument!r}")
+    options = {
+        "BatchMode": "yes",
+        "ConnectTimeout": "10",
+        "GlobalKnownHostsFile": "/dev/null",
+        "IdentitiesOnly": "yes",
+        "StrictHostKeyChecking": "yes",
+        "UserKnownHostsFile": f"{SSH_DIRECTORY}/known_hosts",
+    }
+    # In the system slice: the network filter of the caller's slice blocks the other hosts, and must keep doing so.
+    return run(
+        ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--slice=system.slice", "--"]
+        + ["ssh", "-T", "-F", "/dev/null", "-i", f"{SSH_DIRECTORY}/id_ed25519"]
+        + [f"-o{name}={value}" for name, value in options.items()]
+        + [f"homelab-ops@{address}", "--", *arguments]
+    )
 
 
 def dispatch(config: dict, arguments: list[str]) -> int:
     if len(arguments) not in (2, 3):
         raise Refused("expected <host> <action> [argument]")
     host, action, argument = arguments[0], arguments[1], arguments[2] if len(arguments) == 3 else None
-    chosen(host, [config["host"]], "host")
+    if chosen(host, [config["host"], *config["remotes"]], "host") != config["host"]:
+        return forward(config["remotes"][host], arguments)
+    if action == "help":
+        print(usage(config))
+        return 0
     function, wanted, _ = ACTIONS[chosen(action, config["actions"], "action")]
     if (argument is None) != (wanted is None):
         raise Refused(f"{action} takes {'a ' + wanted if wanted else 'no argument'}")
     return function(config, argument)
 
 
+def from_ssh() -> None:
+    """The forced command of the SSH key, without root yet: the same call, through sudo and its checks."""
+    os.execve("/usr/bin/sudo", ["sudo", "-n", SELF, "--", *os.environ.get("SSH_ORIGINAL_COMMAND", "").split()], ENVIRONMENT)
+
+
 def main(arguments: list[str]) -> int:
+    if arguments == ["--ssh"]:
+        from_ssh()
+    if arguments[:1] == ["--"]:
+        arguments = arguments[1:]
     with open(CONFIG, encoding="utf-8") as file:
         config = json.load(file)
     if not arguments or arguments == ["--help"]:

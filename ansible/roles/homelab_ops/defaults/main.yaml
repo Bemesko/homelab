@@ -25,4 +25,16 @@ homelab_ops_disk_areas:
   k3s: /var/lib/rancher/k3s
   containerd: /var/lib/rancher/k3s/agent/containerd
   volumes: /var/lib/rancher/k3s/storage
+# What `clean-journal` keeps.
+homelab_ops_journal_keep: 200M
+# Other hosts this one may send a call to, by name in the commands: their address.
+homelab_ops_remotes: >-
+  {{ {'pi': hostvars[groups['control_node'][0]]['ansible_host']} if groups['control_node'] | default([]) | length > 0 else {} }}
+# Public half of the key for those calls, saved on the controller: `make control-node` runs on its own, later.
+homelab_ops_public_key_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/homelab/homelab-ops.pub"
+# This host takes calls from another one: creates the restricted user `homelab_ops_user` with that key.
+homelab_ops_remote: false
+homelab_ops_remote_home: /var/lib/homelab-ops
+# Files that user must not be able to read; the role fails if it can.
+homelab_ops_remote_forbidden: []
 homelab_ops_volumes_path: /var/lib/rancher/k3s/storage

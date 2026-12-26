@@ -162,6 +162,13 @@ ops restart e2e-restart
   exit 1
 }
 sudo systemctl stop e2e-restart
+must_fail "the claude user can read the key of homelab-ops" claude_as test -r /etc/homelab-ops-ssh/id_ed25519
+# Nothing takes the call here: the answer of ssh proves that it left, and which key it used is in the unit tests.
+ops_output="$(in_claude_slice sudo -n homelab-ops pi journal 2>&1 || true)"
+grep -qE "Permission denied|Host key verification failed|Connection refused" <<<"${ops_output}" || {
+  echo "ERROR: homelab-ops did not send the call to the other host: ${ops_output}" >&2
+  exit 1
+}
 must_fail "homelab-ops restarts a service outside the list" ops restart ssh
 must_fail "homelab-ops takes a path" ops disk-usage /root
 must_fail "homelab-ops runs an unknown action" ops shell
