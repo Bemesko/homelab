@@ -1,0 +1,7 @@
+# Hard limits of the logs of a host (docs/adr/039). Loki has the history of the laptop, but only the local journal
+# shows what happened while the cluster was down.
+log_limits_journal_max_use: 500M
+# The journal in /run, in RAM: before the disk is mounted, or always on a host with volatile storage (the NAS).
+log_limits_journal_runtime_max_use: 64M
+# Every file that logrotate handles, also the ones of the packages of the system (rsyslog has no limit of its own).
+log_limits_file_max_size: 50M

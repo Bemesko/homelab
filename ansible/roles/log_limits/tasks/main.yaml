@@ -1,0 +1,36 @@
+- name: Create the journald drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# 99: the last file wins, and the system brings its own (90-openmediavault.conf on the NAS).
+- name: Limit the size of the journal
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/99-homelab-limit.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by Ansible (homelab), role log_limits. See ADR 039.
+      [Journal]
+      SystemMaxUse={{ log_limits_journal_max_use }}
+      RuntimeMaxUse={{ log_limits_journal_runtime_max_use }}
+  notify: Restart systemd-journald
+
+- name: Install logrotate
+  ansible.builtin.apt:
+    name: logrotate
+    state: present
+
+# A global option only reaches the files that are included after it.
+- name: Limit the size of the log files
+  ansible.builtin.lineinfile:
+    path: /etc/logrotate.conf
+    regexp: '^maxsize\s'
+    insertbefore: '^include\s'
+    firstmatch: true
+    line: "maxsize {{ log_limits_file_max_size }}"
+    validate: logrotate --debug %s

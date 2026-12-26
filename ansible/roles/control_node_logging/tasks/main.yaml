@@ -10,9 +10,10 @@
     group: root
     mode: "0755"
 
+# 99: the last file wins, and Raspberry Pi OS brings 40-rpi-volatile-storage.conf.
 - name: Keep the journal on disk, capped for the SD card and log2ram
   ansible.builtin.copy:
-    dest: /etc/systemd/journald.conf.d/10-control-node.conf
+    dest: /etc/systemd/journald.conf.d/99-control-node.conf
     owner: root
     group: root
     mode: "0644"
@@ -20,6 +21,12 @@
       [Journal]
       Storage=persistent
       SystemMaxUse={{ control_node_logging_journal_max_use }}
+  notify: Restart systemd-journald
+
+- name: Remove the drop-in that the one of the system overrode
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d/10-control-node.conf
+    state: absent
   notify: Restart systemd-journald
 
 - name: Ensure the journal directory exists
@@ -60,6 +67,7 @@
     content: |
       {{ control_node_logging_ansible_log_path }} {
           weekly
+          maxsize 10M
           rotate 4
           compress
           missingok

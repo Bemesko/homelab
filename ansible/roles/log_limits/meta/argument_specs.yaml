@@ -1,0 +1,19 @@
+argument_specs:
+  main:
+    short_description: Hard size limits of the systemd journal and of the log files (docs/adr/039)
+    options:
+      log_limits_journal_max_use:
+        type: str
+        required: false
+        default: 500M
+        description: Largest size of the journal on disk, in the format of journald.conf (K, M or G).
+      log_limits_journal_runtime_max_use:
+        type: str
+        required: false
+        default: 64M
+        description: Largest size of the journal in RAM, in the same format.
+      log_limits_file_max_size:
+        type: str
+        required: false
+        default: 50M
+        description: Size from which logrotate rotates a log on its daily run, without waiting for its interval (k, M or G).
