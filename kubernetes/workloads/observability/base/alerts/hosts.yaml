@@ -99,6 +99,37 @@ groups:
               conditions:
                 - evaluator: {type: lt, params: [0]}
 
+      # Own. The volumes with a fixed size (role fixed_disks, docs/adr/039): when one is full its program stops writing.
+      - uid: host-fixed-disk-filling
+        title: Fixed disk above 85%
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: info}
+        annotations:
+          summary: >-
+            {{ $labels.host_name }}: {{ $labels.mountpoint }} at {{ humanizePercentage $values.A.Value }}; the program
+            that uses it stops writing when it is full
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                sum by (host_name, mountpoint) (system_filesystem_usage_bytes{mountpoint=~"/var/lib/homelab/disks/.+", state="used"})
+                / sum by (host_name, mountpoint) (system_filesystem_usage_bytes{mountpoint=~"/var/lib/homelab/disks/.+"})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0.85]}
+
       # Source: awesome-prometheus-alerts (CC BY 4.0), HostOutOfInodes
       - uid: host-inodes-low
         title: Inodes below 10%
