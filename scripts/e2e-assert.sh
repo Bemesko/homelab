@@ -21,6 +21,16 @@ echo "==> profile: ${profile}"
 echo "==> node Ready"
 kubectl wait --for=condition=Ready node --all --timeout=300s
 
+echo "==> containerd merges our drop-in into the configuration of k3s"
+containerd_config="$(sudo /var/lib/rancher/k3s/data/current/bin/containerd \
+  --config /var/lib/rancher/k3s/agent/etc/containerd/config.toml config dump)"
+for setting in "discard_unpacked_layers = true" "config_path = '/var/lib/rancher/k3s/agent/etc/containerd/certs.d'"; do
+  grep -qF "${setting}" <<<"${containerd_config}" || {
+    echo "ERROR: the containerd configuration lacks: ${setting}" >&2
+    exit 1
+  }
+done
+
 apps=(root argocd hello-world)
 if [[ "${profile}" == "full" ]]; then
   # The off-site backup is opt-in (offsiteBackup.enabled in kubernetes/apps/values.yaml, ADR 019): the

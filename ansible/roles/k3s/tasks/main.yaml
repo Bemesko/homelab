@@ -132,6 +132,30 @@
   when: not (k3s_ghcr_auth_enabled | bool) and k3s_registry_mirrors | length == 0
   notify: Restart k3s
 
+# containerd keeps the compressed layers of an image after unpacking them: 5.7 GB on the laptop. k3s has no option for
+# it, but its config.toml imports this directory and merges the keys. It applies to the next pulls; the layers of an
+# image that is already there go away when a new version replaces it.
+- name: Create the containerd drop-in directory
+  ansible.builtin.file:
+    path: "{{ k3s_containerd_dropins }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Keep no compressed layers of the unpacked images
+  ansible.builtin.copy:
+    dest: "{{ k3s_containerd_dropins }}/homelab.toml"
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by Ansible (homelab)
+      version = 3
+      [plugins.'io.containerd.cri.v1.images']
+        discard_unpacked_layers = true
+  notify: Restart k3s
+
 - name: Download the k3s installer (pinned version and checksum)
   ansible.builtin.get_url:
     url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh"
