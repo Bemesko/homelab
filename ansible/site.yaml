@@ -78,9 +78,9 @@
       when: otel_host_agent_enabled | bool
       tags: [otel]
 
-# What Ansible manages on the NAS: Syncthing (ADR 011), power (ADR 012) and the log limits (ADR 039). It never writes what
+# What Ansible manages on the NAS: Syncthing (ADR 011), power (ADR 012), the log limits (ADR 039) and homelab-ops (ADR 040). It never writes what
 # openmediavault owns (ADR 038). Without a `nas` group (CI), it does not run.
-- name: NAS Syncthing, power and log limits
+- name: NAS Syncthing, power, log limits and homelab-ops
   hosts: nas
   become: false
   gather_facts: true
@@ -93,3 +93,7 @@
     - role: nas_syncthing
       when: nas_syncthing_enabled | bool
       tags: [nas, syncthing]
+    # What the Claude session of the laptop may do here (docs/adr/040). The first play of this file makes its key.
+    - role: homelab_ops
+      when: homelab_ops_public_key_file is file
+      tags: [nas, homelab_ops]
