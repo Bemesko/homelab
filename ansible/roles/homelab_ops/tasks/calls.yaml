@@ -1,0 +1,62 @@
+# The side that calls: a key only root reads, so the user cannot use it for anything but homelab-ops.
+- name: Create the directory of the key
+  ansible.builtin.file:
+    path: /etc/homelab-ops-ssh
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Generate the key
+  ansible.builtin.command: ssh-keygen -q -t ed25519 -N "" -C homelab-ops -f /etc/homelab-ops-ssh/id_ed25519
+  args:
+    creates: /etc/homelab-ops-ssh/id_ed25519
+
+- name: Read the public key
+  ansible.builtin.slurp:
+    src: /etc/homelab-ops-ssh/id_ed25519.pub
+  register: homelab_ops_public_key
+  when: not ansible_check_mode
+
+- name: Create the directory for the public key on the controller
+  ansible.builtin.file:
+    path: "{{ homelab_ops_public_key_file | dirname }}"
+    state: directory
+    mode: "0700"
+  delegate_to: localhost
+  connection: local
+  become: false
+
+- name: Save the public key on the controller
+  ansible.builtin.copy:
+    dest: "{{ homelab_ops_public_key_file }}"
+    content: "{{ homelab_ops_public_key.content | b64decode }}"
+    mode: "0644"
+  delegate_to: localhost
+  connection: local
+  become: false
+  when: not ansible_check_mode
+
+# Same trust as in control_node_keys: the names are on the tailnet, which is already authenticated.
+# A host that is off must not stop the run: its calls fail until the next one.
+- name: Collect the host keys over the tailnet
+  ansible.builtin.command: ssh-keyscan -T 10 -t ed25519 {{ item.value }}
+  loop: "{{ homelab_ops_remotes | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: homelab_ops_host_keys
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Trust the collected host keys
+  ansible.builtin.known_hosts:
+    path: /etc/homelab-ops-ssh/known_hosts
+    name: "{{ item.item.value | lower }}"
+    key: "{{ item.stdout_lines | select('search', 'ssh-ed25519') | first }}"
+  loop: "{{ homelab_ops_host_keys.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when:
+    - not ansible_check_mode
+    - "'ssh-ed25519' in item.stdout"

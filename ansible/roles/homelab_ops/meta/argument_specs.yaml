@@ -21,6 +21,29 @@ argument_specs:
       homelab_ops_disk_areas:
         type: dict
         description: Directories that the action disk-usage accepts, by name.
+      homelab_ops_journal_keep:
+        type: str
+        default: 200M
+        description: Size of the journal that the action clean-journal keeps.
+      homelab_ops_remotes:
+        type: dict
+        description: Other hosts this one may send a call to (name in the commands and address).
+      homelab_ops_public_key_file:
+        type: str
+        description: File on the controller with the public key for the calls between hosts.
+      homelab_ops_remote:
+        type: bool
+        default: false
+        description: Take calls from another host, as the restricted user homelab_ops_user.
+      homelab_ops_remote_home:
+        type: str
+        default: /var/lib/homelab-ops
+        description: Home of that user, owned by root.
+      homelab_ops_remote_forbidden:
+        type: list
+        elements: str
+        default: []
+        description: Files that user must not be able to read.
       homelab_ops_volumes_path:
         type: str
         default: /var/lib/rancher/k3s/storage

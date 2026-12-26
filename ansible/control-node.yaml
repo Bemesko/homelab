@@ -26,6 +26,10 @@
       tags: [logging]
     - role: control_node_restore_drill
       tags: [restore_drill]
+    # What the Claude session of the laptop may do here (docs/adr/040). Its key exists after a `make apply`.
+    - role: homelab_ops
+      when: homelab_ops_public_key_file is file
+      tags: [homelab_ops]
     - role: wol_sender
       when: wol_sender_enabled | bool
       tags: [wol]
