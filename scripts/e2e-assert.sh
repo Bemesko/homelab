@@ -143,7 +143,7 @@ for denied in "get secrets -A" "create pods --subresource=exec -n hello-world" "
   "create pods -n hello-world" "delete deployments -n hello-world" "patch applications.argoproj.io -n argocd --subresource=status" \
   "get pods --subresource=proxy -A" "get services/grafana:80 --subresource=proxy -n observability" \
   "get services/loki:9095 --subresource=proxy -n observability" "create services/loki:3100 --subresource=proxy -n observability" \
-  "get services/loki:3100 --subresource=proxy -n argocd"; do
+  "get services/loki:3100 --subresource=proxy -n argocd" "patch pods -n hello-world" "update pods -n hello-world"; do
   # shellcheck disable=SC2086 # the words are the arguments of can-i
   answer="$(can_i ${denied} || true)"
   [[ "${answer}" == "no" ]] || {
@@ -158,7 +158,8 @@ for denied in "get secrets -A" "create pods --subresource=exec -n hello-world" "
 done
 for allowed in "get pods -A" "get nodes" "get applications.argoproj.io -n argocd" "delete pods -n hello-world" \
   "patch applications.argoproj.io -n argocd" "get services/prometheus-server:80 --subresource=proxy -n observability" \
-  "get services/loki:3100 --subresource=proxy -n observability" "get services/tempo:3200 --subresource=proxy -n observability"; do
+  "get services/loki:3100 --subresource=proxy -n observability" "get services/tempo:3200 --subresource=proxy -n observability" \
+  "patch pods --subresource=resize -n hello-world"; do
   # shellcheck disable=SC2086
   answer="$(can_i ${allowed} || true)"
   [[ "${answer}" == "yes" ]] || {
@@ -167,7 +168,32 @@ for allowed in "get pods -A" "get nodes" "get applications.argoproj.io -n argocd
   }
 done
 
-echo "==> Claude Code: the admission policy lets through only a refresh or a plain sync (dry-run on the server)"
+echo "==> Claude Code: changes the memory of a running pod, and nothing else in it (docs/adr/040)"
+hello_pod="$(kubectl -n hello-world get pod -o jsonpath='{.items[0].metadata.name}')"
+hello_field() { kubectl -n hello-world get pod "${hello_pod}" -o jsonpath="$1"; }
+hello_image="$(hello_field '{.spec.containers[0].image}')"
+claude_kubectl -n hello-world patch pod "${hello_pod}" --subresource resize --patch \
+  '{"spec":{"containers":[{"name":"whoami","image":"example.invalid/other","resources":{"limits":{"memory":"96Mi"}}}]}}' >/dev/null
+for _ in $(seq 1 30); do
+  [[ "$(hello_field '{.status.containerStatuses[0].resources.limits.memory}')" == "96Mi" ]] && break
+  sleep 2
+done
+if [[ "$(hello_field '{.status.containerStatuses[0].resources.limits.memory} {.status.containerStatuses[0].restartCount}')" != "96Mi 0" ]]; then
+  echo "ERROR: the running pod did not get the new memory limit without a restart" >&2
+  kubectl -n hello-world get pod "${hello_pod}" -o yaml >&2
+  exit 1
+fi
+[[ "$(hello_field '{.spec.containers[0].image}')" == "${hello_image}" ]] || {
+  echo "ERROR: a resize changed the image of the pod" >&2
+  exit 1
+}
+
+echo "==> Claude Code: the managed settings ask before a merge, and the user cannot change them (docs/adr/040)"
+claude_as jq -e '.permissions.ask | index("Bash(gh pr merge *)")' /etc/claude-code/managed-settings.json >/dev/null
+must_fail "the claude user can write the managed settings" claude_as test -w /etc/claude-code/managed-settings.json
+must_fail "the claude user can replace the managed settings" claude_as test -w /etc/claude-code
+
+echo "==> Claude Code: the admission policy lets through only a refresh, a plain sync or a pause (dry-run on the server)"
 patch_app() { claude_kubectl -n argocd patch application root --dry-run=server --type merge -p "$1"; }
 claude_kubectl -n argocd annotate application root argocd.argoproj.io/refresh=normal --overwrite --dry-run=server >/dev/null
 patch_app '{"operation":{"sync":{}}}' >/dev/null
@@ -179,6 +205,17 @@ must_fail "a sync with options was admitted" patch_app '{"operation":{"sync":{"s
 must_fail "another annotation was admitted" patch_app '{"metadata":{"annotations":{"claude":"x"}}}'
 must_fail "a finalizer was admitted" patch_app '{"metadata":{"finalizers":["x"]}}'
 must_fail "a label was admitted" patch_app '{"metadata":{"labels":{"claude":"x"}}}'
+skip=argocd.argoproj.io/skip-reconcile
+annotate_app() { claude_kubectl -n argocd annotate application "$@" --overwrite --dry-run=server; }
+annotate_app hello-world "${skip}=true" homelab/pause-reason="testing the pause" >/dev/null
+must_fail "a pause without a reason was admitted" annotate_app hello-world "${skip}=true"
+must_fail "a pause with a reason of a few letters was admitted" annotate_app hello-world "${skip}=true" homelab/pause-reason=x
+must_fail "a reason without a pause was admitted" annotate_app hello-world homelab/pause-reason="testing the pause"
+must_fail "a pause of root was admitted" annotate_app root "${skip}=true" homelab/pause-reason="testing the pause"
+kubectl -n argocd annotate application hello-world "${skip}=true" >/dev/null
+must_fail "the claude user ended the pause of someone else" annotate_app hello-world "${skip}-"
+must_fail "the claude user took over the pause of someone else" annotate_app hello-world homelab/pause-reason="testing the pause"
+kubectl -n argocd annotate application hello-world "${skip}-" >/dev/null
 
 echo "==> Claude Code: the user services (rootless Docker up, Remote Control waiting for the login)"
 user_systemctl() { sudo env "XDG_RUNTIME_DIR=/run/user/${claude_uid}" systemctl --user --machine=claude@.host "$@"; }
@@ -796,6 +833,12 @@ claude_finds 'prometheus-server:80/proxy/api/v1/query?query=count(kube_pod_info)
 claude_finds 'loki:3100/proxy/loki/api/v1/query_range?query=%7Bk8s_namespace_name%3D%22argocd%22%7D&since=1h&limit=1' '"result":[{'
 claude_finds 'tempo:3200/proxy/api/search?tags=service.name%3De2e-telemetrygen' '"traceID"'
 must_fail "the claude user reaches Grafana through the API server" claude_kubectl get --raw "${telemetry}/grafana:80/proxy/api/health"
+
+echo "==> Claude Code: a pause reaches Prometheus, for the alert of a forgotten one (docs/adr/040)"
+claude_kubectl -n argocd annotate application hello-world "${skip}=true" homelab/pause-reason="testing the pause" >/dev/null
+retry "homelab_argocd_app_paused of hello-world" prom_has 'homelab_argocd_app_paused%7Bname%3D%22hello-world%22%7D==1'
+claude_kubectl -n argocd annotate application hello-world "${skip}-" homelab/pause-reason- >/dev/null
+retry "homelab_argocd_app_paused back to 0" prom_has 'homelab_argocd_app_paused%7Bname%3D%22hello-world%22%7D==0'
 
 echo "==> Observability: the Grafana sidecar loaded every dashboard and alert rule"
 # The expected files come from the repo itself (community + own dashboards, and the

@@ -14,7 +14,12 @@
 - Never call `/flush` or a `shutdown` or `downscale` path of Loki or Tempo: some of them act on a GET.
 - Journal of this laptop: `journalctl`, all units, without sudo.
 - Restart a workload by deleting its pods; `kubectl rollout restart` is denied.
-- ArgoCD: only a refresh or a plain sync.
+- CPU and memory of a running pod: `kubectl patch pod <pod> --subresource resize --patch '{"spec":{"containers":[{"name":"<container>","resources":{"limits":{"memory":"1Gi"}}}]}}'`.
+- A resize is lost when the pod is recreated: open a pull request with the same value to keep it.
+- ArgoCD: a refresh, a plain sync, or a pause of one app (never `root`), always with a reason.
+- Pause: `kubectl -n argocd annotate application <app> argocd.argoproj.io/skip-reconcile=true homelab/pause-reason="<why, and until when>"`.
+- End your pause as soon as the work is done: the same command with `argocd.argoproj.io/skip-reconcile- homelab/pause-reason-`.
+- A pause without a reason is somebody else's: leave it.
 - Change the cluster through Git and a pull request; merge only with the owner's approval of that pull request.
 - Network blocked: pods, services, the home network, the control node and the NAS.
 - Network open: the internet and the allowed tailnet apps.

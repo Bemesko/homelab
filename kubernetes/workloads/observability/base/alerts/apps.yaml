@@ -38,6 +38,37 @@ groups:
               conditions:
                 - evaluator: {type: gt, params: [0]}
 
+      # Paused 24 h ago and never resumed since: nobody remembers it, and Git no longer describes the app.
+      - uid: argocd-app-paused
+        title: ArgoCD Application paused for a day
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: info}
+        annotations:
+          summary: >-
+            Application {{ $labels.name }} has been paused for more than 24 h: Git changes do not reach it.
+            The reason, if any, is in its annotation homelab/pause-reason
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                min by (name) (min_over_time(homelab_argocd_app_paused[24h])
+                and (homelab_argocd_app_paused offset 24h == 1))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+
       # Source: cloudnative-pg/charts, cluster-offline rule (cluster-v0.9.0)
       - uid: cnpg-instance-down
         title: Postgres (CNPG) instance down
