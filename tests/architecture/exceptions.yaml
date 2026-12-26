@@ -6,6 +6,8 @@
 H8:
   - subject: AGENTS.md
     reason: instructions the coding agents load on every session
+  - subject: PRODUCT.md
+    reason: what the homelab is for and its objectives, one page at the root (approved by the owner on 2026-12-26)
   - subject: README.md
     reason: entry point of the repository
   - subject: kubernetes/apps/catalog/README.md
