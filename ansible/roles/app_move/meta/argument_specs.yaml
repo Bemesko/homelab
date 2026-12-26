@@ -1,0 +1,22 @@
+argument_specs:
+  main:
+    short_description: Move an app with a CloudNativePG database from `apps` to the catalog
+    options:
+      app_move_mode:
+        type: str
+        choices: [start, finish, undo]
+      app_move_app:
+        type: str
+        required: true
+      app_move_pr:
+        type: str
+      app_move_old_cluster:
+        type: str
+      app_move_shrinking_tables:
+        type: str
+      app_move_timeout:
+        type: int
+      app_move_kubeconfig:
+        type: path
+      app_move_github_api:
+        type: str
