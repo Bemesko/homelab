@@ -32,6 +32,7 @@ Almost every app that will come is a Nuxt PWA with Postgres, so the cluster can 
 |---|---|
 | a `database` key | the `Cluster` `<app>-postgres` (CNPG, `local-path`), its `ObjectStore` on RustFS (`s3://cnpg/<namespace>/`, 14-day window) and a daily `ScheduledBackup`. **There is no way to ask for a database without the backup** |
 | `sso` (default `true`) | an oauth2-proxy `<app>-sso` with the Tailscale sign-in ([ADR 031](031-sso-tsidp.md)); `sso: false` needs an `ssoReason` |
+| `secrets` (a list of names) | nothing by itself: it declares that `kubernetes/workloads/apps/<app>/<name>.sops.yaml` holds the Secret `<app>-<name>`, a credential of the app itself (added for the Home Assistant token of `grocery-ops`). The render fails when the file is missing. The app reads it with an optional `envFrom` |
 | always | the Ingress on the tailnet (to the proxy when it is on, to the Service of the app when not) and the ConfigMap `<app>-otel` |
 
 The base backup time comes from the name of the app: a slot of 5 minutes between 02:00 and 04:59 UTC (`adler32sum` of the name), so nobody picks one and two apps rarely share it; `database.backupSchedule` overrides it. This replaces the fixed schedule of [ADR 014](014-postgres-backups-barman-rustfs.md) for new apps. The window stays well before the NAS replica (06:00 UTC); Immich (02:00) and Home Assistant (02:20) keep their times and may share a slot with an app by chance, which only means two backups at once.
@@ -86,11 +87,14 @@ Decisions inside it:
 
 Each of them has a `Cluster` `<app>-db` in its own repo, with a backup in `s3://cnpg/<namespace>/` under the server name `<app>-db`. The new cluster is `<app>-postgres`, a different object, so the old one stays until the new one is proven:
 
-1. A release of the app marks the old `Cluster`, `ObjectStore`, `ScheduledBackup` and secrets with `argocd.argoproj.io/sync-options: Prune=false`.
-2. On the control node: the old database goes read-only, `pg_switch_wal()` closes the WAL and its archive is checked.
-3. A pull request adds the catalog file with `database.restoreFrom: <app>-db`: the new cluster starts from that backup (`bootstrap.recovery`, through the same `ObjectStore`), which is also a real test of the restore. Counts are compared.
-4. A release of the app removes its overlay and the cluster components; a pull request points the app at `deploy/base`. The Ingress changes owner in that step (a short window).
-5. A week later the old `Cluster` and its volume are deleted by hand.
+1. A release of the app marks the old `Cluster`, `ObjectStore` and S3 Secret with `argocd.argoproj.io/sync-options: Prune=false,Delete=false`. Both are needed: `Prune=false` only holds during a sync, and an app that leaves `apps:` has its Application deleted with the resources finalizer, a cascade that only `Delete=false` stops. (The first version of this list had only `Prune=false`.)
+2. A release of the app with only `deploy/base`. It is not deployed yet: it cannot run from `apps:`.
+3. The app stops, `pg_switch_wal()` closes the WAL and its archive is checked. The backup is restored next to the original (`make restore`) and compared table by table. The app stops instead of the database going read-only, because an offline-first app keeps its queue while the server is down but discards changes that keep failing.
+4. The old Application is deleted without its resources, so that it does not meet the one of the same name that the ApplicationSet creates.
+5. One pull request takes the app out of `apps:` and adds its catalog file with `database.restoreFrom: <app>-db`: the new cluster starts from that backup (`bootstrap.recovery`, through the same `ObjectStore`). It has to be one step, because a name cannot be in both places and the platform only creates the database of an app in the catalog.
+6. The old `Cluster` leaves the backups and hibernates; a week later it and its volume are deleted by hand.
+
+The commands, the checks and the way back are in [the runbook](../runbooks/move-app-to-catalog.md).
 
 ## Consequences
 

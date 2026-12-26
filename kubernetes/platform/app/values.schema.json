@@ -53,6 +53,23 @@
           "type": "string",
           "minLength": 10
         },
+        "secrets": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/dnsLabel"
+              },
+              {
+                "not": {
+                  "pattern": "^(sso|backup-s3|secret-generator|kustomization|postgres(-.*)?)$"
+                }
+              }
+            ]
+          }
+        },
         "database": {
           "type": "object",
           "additionalProperties": false,

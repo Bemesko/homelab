@@ -18,6 +18,9 @@ backupEnabled: true
 #                                          cannot be turned off. Optional: size (default 1Gi), backupSchedule (six-field
 #                                          cron; default derived from the name, 02:00-04:59 UTC) and restoreFrom (the
 #                                          serverName of a backup in s3://cnpg/<namespace>/ to start the cluster from)
+#   secrets                                secrets of the app itself, by name: `[alexa]` is the Secret <app>-alexa, in
+#                                          kubernetes/workloads/apps/<app>/alexa.sops.yaml. The chart renders nothing for
+#                                          them (KSOPS does); the names of the platform (sso, backup-s3, postgres*) are refused
 app: {}
 
 postgres:

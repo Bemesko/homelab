@@ -627,6 +627,7 @@ repoURL: https://github.com/<owner>/<repo>   # bernats-homelab/* or Bemesko/*, p
 targetRevision: v0.1.0                        # always a vX.Y.Z tag
 imageDigest: sha256:...                       # the digest of the image built from that tag
 database: {}                                  # present = Postgres + backup; optional: size, backupSchedule, restoreFrom
+secrets: [<secret>]                           # optional, in one line: the app's own secrets, Secret <name>-<secret>
 sso: true                                     # default; false needs `ssoReason`
 host: <name>                                  # optional, the name on the tailnet
 ```
