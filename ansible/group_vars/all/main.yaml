@@ -10,7 +10,7 @@ tailscale_enabled: true
 nas_storage_enabled: false
 
 # true only in CI: ArgoCD syncs the app template itself (bernats-homelab/repotpl-k8s-app)
-# as an external app (smokeApp in kubernetes/apps/values.yaml), testing the homelab-apps AppProject.
+# as an external app (smokeApp in kubernetes/apps/values.yaml), testing the AppProject of an app.
 external_apps_smoke_enabled: false
 
 # true only in the CI lite e2e: the root Application renders just argocd, hello-world and the

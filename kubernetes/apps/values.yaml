@@ -28,7 +28,7 @@ offsiteBackup:
 
 # Apps from other repos (the bernats-homelab org or the personal Bemesko account, public only),
 # created from bernats-homelab/repotpl-k8s-app. Each entry becomes an Application
-# in the homelab-apps AppProject that syncs the repo's deploy/ at the tag pinned here. Adding an app is
+# in an AppProject of its own that syncs the repo's deploy/ at the tag pinned here. Adding an app is
 # a PR; for a new version, Renovate opens and automerges the PR changing targetRevision after the
 # release (docs/adr/021).
 #   <name>:                  # name of the Application and, by default, of the namespace

@@ -35,11 +35,11 @@ tests:
           value: ["missingkey=error"]
         documentIndex: 1
 
-  - it: the app comes from its repo at its tag, restricted to the homelab-apps project, with the image from the catalog
+  - it: the app comes from its repo at its tag, restricted to its own AppProject, with the image from the catalog
     asserts:
       - equal:
           path: spec.template.spec.project
-          value: homelab-apps
+          value: '{{ trimSuffix ".yaml" .path.filename }}'
         documentIndex: 0
       - equal:
           path: spec.template.spec.source.path
