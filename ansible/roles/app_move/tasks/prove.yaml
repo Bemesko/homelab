@@ -1,0 +1,62 @@
+# With the app stopped, the backup has to give back exactly what the live database holds.
+- name: Mark the end of the old database
+  ansible.builtin.include_tasks: sql.yaml
+  vars:
+    app_move_sql_cluster: "{{ app_move_old_cluster }}"
+    app_move_sql: "drop table if exists {{ app_move_marker }}; create table {{ app_move_marker }} as select now() as at"
+    app_move_sql_writes: true
+
+- name: Close the WAL segment that holds the mark
+  ansible.builtin.include_tasks: sql.yaml
+  vars:
+    app_move_sql_cluster: "{{ app_move_old_cluster }}"
+    app_move_sql: select pg_walfile_name(pg_switch_wal())
+    app_move_sql_writes: true
+
+- name: Remember the segment
+  ansible.builtin.set_fact:
+    app_move_segment: "{{ postgres_restore_psql.stdout | trim }}"
+
+# The names of the segments sort like the time, and Postgres archives them in order.
+- name: Wait for it to be archived
+  kubernetes.core.k8s_exec:
+    namespace: "{{ app_move_app }}"
+    pod: "{{ app_move_old.status.currentPrimary }}"
+    container: postgres
+    command: psql -U postgres -X -q -At -c 'select last_archived_wal from pg_stat_archiver'
+  register: app_move_archived
+  changed_when: false
+  until: app_move_archived.stdout | trim is match('^[0-9A-F]{24}') and (app_move_archived.stdout | trim)[:24] >= app_move_segment
+  retries: 60
+  delay: 5
+
+- name: Restore the backup next to the live database
+  ansible.builtin.include_role:
+    name: postgres_restore
+  vars:
+    postgres_restore_mode: restore
+    postgres_restore_app: "{{ app_move_app }}"
+    postgres_restore_cluster: "{{ app_move_old_cluster }}"
+    postgres_restore_kubeconfig: "{{ app_move_kubeconfig }}"
+
+# `make restore` only shows the difference; here it decides.
+- name: Check every table is identical
+  ansible.builtin.include_role:
+    name: postgres_restore
+    tasks_from: criteria.yaml
+  vars:
+    postgres_restore_app: "{{ app_move_app }}"
+
+- name: Check the mark came back too
+  ansible.builtin.assert:
+    that: app_move_marker in postgres_restore_actual
+    fail_msg: "{{ app_move_marker }} is not in the restored database: the end of the WAL is missing."
+    quiet: true
+
+- name: Remove the restored copy
+  ansible.builtin.include_role:
+    name: postgres_restore
+  vars:
+    postgres_restore_mode: clean
+    postgres_restore_app: "{{ app_move_app }}"
+    postgres_restore_kubeconfig: "{{ app_move_kubeconfig }}"

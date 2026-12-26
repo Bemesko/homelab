@@ -1,0 +1,16 @@
+# start (up to the merge), finish (after the merge) or undo (instead of the merge).
+app_move_mode: start
+# Name of the app, which is its Application and its namespace.
+app_move_app: ""
+# Number of the pull request that moves the app; only `start` reads it.
+app_move_pr: ""
+# The database it leaves. The one it gets is `<app>-postgres`, the name in kubernetes/platform/app.
+app_move_old_cluster: "{{ app_move_app }}-db"
+# Tables the app may legitimately have fewer rows of once it runs again (sessions, queues), as
+# `public.<table>`, separated by commas.
+app_move_shrinking_tables: ""
+# Seconds to wait for a backup, a restored database or the app to be ready.
+app_move_timeout: 1800
+app_move_kubeconfig: "{{ kubeconfig_local_path }}"
+# Public repository: no token.
+app_move_github_api: "https://api.github.com/repos/{{ git_repo_url | regex_replace('^https://github.com/', '') }}"

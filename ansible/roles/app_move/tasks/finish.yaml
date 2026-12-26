@@ -1,0 +1,50 @@
+- name: Check the merge happened, after `make move-app`
+  ansible.builtin.assert:
+    that:
+      - app_move_merged
+      - >-
+        app_move_application | length == 0 or
+        app_move_application.metadata.ownerReferences | default([]) | map(attribute='kind') | list == ['ApplicationSet']
+    fail_msg: >-
+      {{ app_move_catalog_file }} is not on main yet, or the old Application {{ app_move_app }} is still there (it goes away in
+      `make move-app`). Nothing was changed.
+    quiet: true
+
+- name: Give root its sync back
+  ansible.builtin.import_tasks: root.yaml
+
+- name: Wait for the new database and the app
+  ansible.builtin.import_tasks: wait.yaml
+
+# A hibernated old database means an earlier run got to the end.
+- name: Hand over to the new database
+  when: (app_move_old.metadata.annotations | default({})).get('cnpg.io/hibernation') != 'on'
+  block:
+    - name: Compare the two databases
+      ansible.builtin.import_tasks: compare.yaml
+
+    - name: Back up the new database
+      ansible.builtin.import_tasks: backup.yaml
+      vars:
+        app_move_backup_cluster: "{{ app_move_new_cluster }}"
+
+    - name: Put the old database to sleep
+      ansible.builtin.import_tasks: sleep.yaml
+
+- name: Drop the mark
+  ansible.builtin.include_tasks: sql.yaml
+  vars:
+    app_move_sql_cluster: "{{ app_move_new_cluster }}"
+    app_move_sql: "drop table if exists {{ app_move_marker }}"
+    app_move_sql_writes: true
+
+- name: Look at the app from the tailnet
+  ansible.builtin.import_tasks: address.yaml
+
+- name: Say what is left
+  ansible.builtin.debug:
+    msg:
+      - "{{ app_move_app }} runs on {{ app_move_new_cluster }}. {{ app_move_old_cluster }} sleeps, with its volume."
+      - "{{ app_move_address }}"
+      - "By hand: sign in and look at the data; take the probe {{ app_move_app }} out of ansible/inventory/local.yaml and run `make control-node`."
+      - "In a week: the section 'A week later' of docs/runbooks/move-app-to-catalog.md."

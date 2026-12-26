@@ -1,0 +1,10 @@
+# postgres_restore_fingerprint_sql lives in the vars of the other role.
+- name: Load the query
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/../postgres_restore/vars/main.yaml"
+
+- name: Run it
+  ansible.builtin.include_tasks: sql.yaml
+  vars:
+    app_move_sql_cluster: "{{ app_move_fingerprint_cluster }}"
+    app_move_sql: "{{ postgres_restore_fingerprint_sql }}"
