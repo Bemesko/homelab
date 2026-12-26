@@ -4,7 +4,14 @@
 MemoryHigh={{ claude_code_memory_high }}
 MemoryMax={{ claude_code_memory_max }}
 MemorySwapMax={{ claude_code_memory_swap_max }}
+# A weight only counts among the slices of the users: against the pods (kubepods.slice) it does nothing, the quota does.
 CPUWeight={{ claude_code_cpu_weight }}
+CPUQuota={{ claude_code_cpu_quota }}
+# The disk that holds the home image (systemd finds the device from the path), shared with k3s and the databases.
+IOReadBandwidthMax={{ claude_code_image | dirname }} {{ claude_code_io_read_bandwidth }}
+IOWriteBandwidthMax={{ claude_code_image | dirname }} {{ claude_code_io_write_bandwidth }}
+IOReadIOPSMax={{ claude_code_image | dirname }} {{ claude_code_io_read_iops }}
+IOWriteIOPSMax={{ claude_code_image | dirname }} {{ claude_code_io_write_iops }}
 # Default deny, scoped to this slice only (the operator's own access, SSH over the tailnet, is not in it).
 # Allowed: loopback, the public internet, the range of the user's own containers, claude_code_allowed_addresses; minus the carve-outs
 # (pods, services, link-local, the control node and the NAS), which always win. Anything else, such

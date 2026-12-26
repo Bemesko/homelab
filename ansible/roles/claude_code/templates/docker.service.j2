@@ -30,6 +30,8 @@ LimitCORE=0
 Delegate=yes
 KillMode=mixed
 IOSchedulingClass=idle
+# When the laptop runs out of memory, the kernel kills these processes before the pods. Containers inherit it.
+OOMScoreAdjust=1000
 
 [Install]
 WantedBy=default.target
