@@ -605,9 +605,11 @@ echo "==> Nextcloud registers the sign-in with Tailscale once the client is set 
 nc_exec env NC_OIDC_CLIENT_ID=e2e-client NC_OIDC_CLIENT_SECRET=e2e-secret \
   NC_OIDC_DISCOVERY_URI=https://idp.e2e.test/.well-known/openid-configuration \
   /docker-entrypoint-hooks.d/before-starting/before-starting.sh
-nc_occ user_oidc:provider | grep -q Tailscale || {
+# Read whole before the search: `| grep -q` stops at the first match, and with pipefail the writer it cuts off is a failure.
+providers="$(nc_occ user_oidc:provider)"
+grep -q Tailscale <<<"${providers}" || {
   echo "ERROR: the start hook did not register the Tailscale provider in user_oidc:" >&2
-  nc_occ user_oidc:provider >&2 || true
+  echo "${providers}" >&2
   exit 1
 }
 nc_occ user_oidc:provider:delete Tailscale --force
