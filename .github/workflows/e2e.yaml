@@ -12,7 +12,7 @@ on:
         type: string
         default: lite
       complete:
-        description: "The apps job also runs the idempotency check and the reset with every Application installed (off the PR path: minutes)"
+        description: "Also the checks that are off the PR path: check mode after the role is applied, idempotency and reset with every Application"
         type: boolean
         default: false
 
@@ -97,7 +97,9 @@ jobs:
           ../scripts/assert-idempotent.sh site.yaml -i inventory/ci.yaml ${PLAY_ARGS} ${JOB_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml"
 
       # What every later `make plan` is: a check run with the role already applied. It must not fail nor report changes.
+      # Off the PR path, to keep the PR short (docs/adr/015).
       - name: Check mode after the role is applied (no changes)
+        if: inputs.complete
         working-directory: ansible
         run: |
           # shellcheck disable=SC2086

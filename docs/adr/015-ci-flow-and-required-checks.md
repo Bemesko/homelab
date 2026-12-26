@@ -44,7 +44,7 @@ Three tiers.
 > - `host` (both profiles): the whole sequence of the playbook with `apps_minimal`, the assertions of the host and of the `claude` user (`e2e-assert.sh lite`) and the reset.
 > - `apps` (`full` only): one bootstrap with everything on and the assertions of the apps (`e2e-assert.sh apps`).
 >
-> Every assertion still runs on the PR. Two checks run only in `e2e-full` (input `complete`): the idempotency and the reset **with every Application installed**; a PR has both on the minimal cluster. The playbook also stopped computing the checksum of its sparse disk images (`get_checksum: false`), which read 31 GB of zeros on each run, on the laptop too.
+> Every assertion of `e2e-assert.sh` still runs on the PR. Three checks run only in `e2e-full` (input `complete`): the idempotency and the reset **with every Application installed** (a PR has both on the minimal cluster), and the check mode after the `claude_code` role is applied. So a `make plan` that fails or reports false changes on a configured host shows up the next day, not on the PR. The playbook also stopped computing the checksum of its sparse disk images (`get_checksum: false`), which read 31 GB of zeros on each run, on the laptop too.
 >
 > Measured on PR #341 (the speed of the runners varies by about a third):
 >
@@ -54,7 +54,9 @@ Three tiers.
 > | `lite` on a PR (`host`) | 488-673 s | 404-532 s |
 > | `e2e-full` (with `complete`) | about 700-900 s | 654 s |
 >
-> The `lite` target below (5 minutes) is still not met: the five runs of the playbook take most of it.
+> Measured before the last check mode (54-71 s in `host`) left the PR.
+>
+> The `lite` target below (5 minutes) is still not met: the runs of the playbook take most of it.
 
 Supporting changes:
 
