@@ -109,3 +109,23 @@ jobs:
             --env RENOVATE_REQUIRE_CONFIG --env RENOVATE_PLATFORM_COMMIT --env RENOVATE_DRY_RUN \
             --env RENOVATE_HOST_RULES --env RENOVATE_ALLOWED_COMMANDS --env LOG_LEVEL \
             "${RENOVATE_IMAGE}"
+
+  # A pull request that waits for a person must not be forgotten (docs/adr/021): the failed run is the notice.
+  stale-updates:
+    if: github.repository == 'Bemesko/homelab' && github.event.schedule == '17 11 * * 1'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Fail on an update pull request older than 30 days
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          limit="$(date -u -d '30 days ago' +%Y-%m-%dT%H:%M:%SZ)"
+          stale="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
+            --jq ".[] | select((.head.ref | startswith(\"renovate/\")) and .created_at < \"${limit}\") | .html_url")"
+          if [[ -n "${stale}" ]]; then
+            printf '::error::Update pull request older than 30 days: %s\n' ${stale}
+            exit 1
+          fi
