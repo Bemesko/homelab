@@ -1,0 +1,19 @@
+- name: Create the report directory
+  ansible.builtin.file:
+    path: "{{ postgres_restore_report_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Name the report
+  ansible.builtin.set_fact:
+    postgres_restore_report: "{{ postgres_restore_report_dir }}/{{ postgres_restore_app }}-{{ now(utc=true).strftime('%Y%m%dT%H%M%SZ') }}.md"
+
+- name: Save the report
+  ansible.builtin.template:
+    src: report.md.j2
+    dest: "{{ postgres_restore_report }}"
+    mode: "0600"
+
+- name: Show the report
+  ansible.builtin.debug:
+    msg: "{{ lookup('ansible.builtin.file', postgres_restore_report).split('\n') + ['Saved in ' ~ postgres_restore_report] }}"

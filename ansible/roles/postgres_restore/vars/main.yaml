@@ -1,0 +1,13 @@
+# Only namespaces with this label are ever written to or deleted by the role.
+postgres_restore_label: restore.homelab/scratch
+postgres_restore_plugin: barman-cloud.cloudnative-pg.io
+# Rows and an order-independent hash of the content of every table, as one JSON object. The hash is a sum, so it
+# needs no sort and stays cheap on big tables.
+postgres_restore_fingerprint_sql: >-
+  select coalesce(json_object_agg(schemaname || '.' || tablename, json_build_object(
+  'rows', (xpath('/row/r/text()', doc))[1]::text::bigint,
+  'hash', (xpath('/row/h/text()', doc))[1]::text)), '{}')
+  from (select schemaname, tablename, query_to_xml(format(
+  'select count(*) as r, coalesce(sum(hashtextextended(restore_row::text, 0)::numeric), 0) as h from %I.%I as restore_row',
+  schemaname, tablename), false, true, '') as doc
+  from pg_tables where schemaname not in ('pg_catalog', 'information_schema', 'restore_drill')) as tables

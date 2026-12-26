@@ -1,0 +1,19 @@
+# Example values for lint: what the role builds for grocery-ops.
+name: grocery-ops-db
+source:
+  serverName: grocery-ops-db
+  targetTime: "2026-12-21T10:00:00Z"
+  configuration:
+    destinationPath: s3://cnpg/grocery-ops/
+    endpointURL: http://rustfs-svc.rustfs.svc:9000
+    s3Credentials:
+      accessKeyId: {name: grocery-ops-db-s3, key: ACCESS_KEY_ID}
+      secretAccessKey: {name: grocery-ops-db-s3, key: ACCESS_SECRET_KEY}
+database: app
+owner: app
+cluster:
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.1-minimal-trixie
+  storage: {size: 1Gi}
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}

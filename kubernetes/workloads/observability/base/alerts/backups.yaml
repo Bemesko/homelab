@@ -44,7 +44,7 @@ groups:
 
       # Own. Base backups run daily from 02:00 to 03:00 UTC, one cluster every 20 min (ScheduledBackup).
       # The metric comes from the plugin (cnpg_collector_last_available_backup_timestamp stays 0 with plugin backups). Only clusters that already
-      # had one: a cluster without backups reports 0 (the archiving alert covers setup errors).
+      # had one: a cluster without backups reports 0 and is the next rule's.
       - uid: postgres-base-backup-stale
         title: Postgres base backup older than 26h
         condition: B
@@ -66,6 +66,42 @@ groups:
               expr: >-
                 max by (namespace) (time() - barman_cloud_cloudnative_pg_io_last_available_backup_timestamp
                 and barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [93600]}
+
+      # Own. WAL can archive correctly while no base backup has ever worked, and WAL alone restores nothing.
+      # `unless` catches both the metric at 0 and the metric missing. The age is the volume's (CNPG names it after
+      # the pod), so a new database has 26h for its first daily backup. Same condition as the data-protection SLO,
+      # which sends the email. A copy left by `make restore` never has backups: `make restore-clean` removes it.
+      - uid: postgres-base-backup-missing
+        title: Postgres without a base backup
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: info}
+        annotations:
+          summary: >-
+            {{ $labels.namespace }}: {{ $labels.pod }} was created {{ humanizeDuration $values.A.Value }} ago
+            and reports no base backup; without one the archived WAL cannot restore anything
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                max by (namespace, pod) (
+                (time() - label_join(kube_persistentvolumeclaim_created, "pod", "", "persistentvolumeclaim"))
+                and on (namespace, pod) (cnpg_collector_up unless on (namespace, pod)
+                (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0)))
           - refId: B
             datasourceUid: __expr__
             model:

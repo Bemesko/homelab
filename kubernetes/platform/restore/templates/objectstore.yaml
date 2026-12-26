@@ -1,0 +1,12 @@
+# Read side of the backups of the source database. No retentionPolicy: nothing here may delete a backup.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ .Values.name }}-source
+spec:
+  configuration:
+    {{- toYaml .Values.source.configuration | nindent 4 }}
+  {{- with .Values.source.instanceSidecarConfiguration }}
+  instanceSidecarConfiguration:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}

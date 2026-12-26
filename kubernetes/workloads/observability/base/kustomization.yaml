@@ -40,6 +40,9 @@ configMapGenerator:
   - name: grafana-alert-rules-backup
     files:
       - alerts/backup.yaml
+  - name: grafana-alert-rules-restore
+    files:
+      - alerts/restore.yaml
   - name: grafana-alert-rules-slo
     files:
       - alerts/slo.yaml

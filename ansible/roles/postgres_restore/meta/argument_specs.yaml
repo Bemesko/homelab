@@ -1,0 +1,28 @@
+argument_specs:
+  main:
+    short_description: Restore a CloudNativePG database from its backups into a scratch namespace
+    options:
+      postgres_restore_mode:
+        type: str
+        choices: [restore, drill, clean]
+      postgres_restore_app:
+        type: str
+        required: true
+      postgres_restore_cluster:
+        type: str
+      postgres_restore_target_time:
+        type: str
+      postgres_restore_namespace:
+        type: str
+      postgres_restore_keep:
+        type: bool
+      postgres_restore_timeout:
+        type: int
+      postgres_restore_archive_wait:
+        type: int
+      postgres_restore_report_dir:
+        type: path
+      postgres_restore_kubeconfig:
+        type: path
+      postgres_restore_chart:
+        type: path

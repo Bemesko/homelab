@@ -11,6 +11,11 @@ groups:
       (avg_over_time((
         clamp_max(
           (count(time() - (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0) > 93600) or vector(0))
+          + (count(
+              (cnpg_collector_up unless on (namespace, pod) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0))
+              and on (namespace, pod)
+              (time() - label_join(kube_persistentvolumeclaim_created, "pod", "", "persistentvolumeclaim") > 93600)
+            ) or vector(0))
           + (count(cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time > 0) or vector(0))
           + (count(time() - kube_cronjob_status_last_successful_time{namespace="backup"} > 93600) or vector(0)),
           1
@@ -29,6 +34,11 @@ groups:
       (avg_over_time((
         clamp_max(
           (count(time() - (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0) > 93600) or vector(0))
+          + (count(
+              (cnpg_collector_up unless on (namespace, pod) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0))
+              and on (namespace, pod)
+              (time() - label_join(kube_persistentvolumeclaim_created, "pod", "", "persistentvolumeclaim") > 93600)
+            ) or vector(0))
           + (count(cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time > 0) or vector(0))
           + (count(time() - kube_cronjob_status_last_successful_time{namespace="backup"} > 93600) or vector(0)),
           1
@@ -47,6 +57,11 @@ groups:
       (avg_over_time((
         clamp_max(
           (count(time() - (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0) > 93600) or vector(0))
+          + (count(
+              (cnpg_collector_up unless on (namespace, pod) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0))
+              and on (namespace, pod)
+              (time() - label_join(kube_persistentvolumeclaim_created, "pod", "", "persistentvolumeclaim") > 93600)
+            ) or vector(0))
           + (count(cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time > 0) or vector(0))
           + (count(time() - kube_cronjob_status_last_successful_time{namespace="backup"} > 93600) or vector(0)),
           1
@@ -65,6 +80,11 @@ groups:
       (avg_over_time((
         clamp_max(
           (count(time() - (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0) > 93600) or vector(0))
+          + (count(
+              (cnpg_collector_up unless on (namespace, pod) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0))
+              and on (namespace, pod)
+              (time() - label_join(kube_persistentvolumeclaim_created, "pod", "", "persistentvolumeclaim") > 93600)
+            ) or vector(0))
           + (count(cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time > 0) or vector(0))
           + (count(time() - kube_cronjob_status_last_successful_time{namespace="backup"} > 93600) or vector(0)),
           1
@@ -83,6 +103,11 @@ groups:
       (avg_over_time((
         clamp_max(
           (count(time() - (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0) > 93600) or vector(0))
+          + (count(
+              (cnpg_collector_up unless on (namespace, pod) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0))
+              and on (namespace, pod)
+              (time() - label_join(kube_persistentvolumeclaim_created, "pod", "", "persistentvolumeclaim") > 93600)
+            ) or vector(0))
           + (count(cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time > 0) or vector(0))
           + (count(time() - kube_cronjob_status_last_successful_time{namespace="backup"} > 93600) or vector(0)),
           1
@@ -101,6 +126,11 @@ groups:
       (avg_over_time((
         clamp_max(
           (count(time() - (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0) > 93600) or vector(0))
+          + (count(
+              (cnpg_collector_up unless on (namespace, pod) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0))
+              and on (namespace, pod)
+              (time() - label_join(kube_persistentvolumeclaim_created, "pod", "", "persistentvolumeclaim") > 93600)
+            ) or vector(0))
           + (count(cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time > 0) or vector(0))
           + (count(time() - kube_cronjob_status_last_successful_time{namespace="backup"} > 93600) or vector(0)),
           1
@@ -119,6 +149,11 @@ groups:
       (avg_over_time((
         clamp_max(
           (count(time() - (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0) > 93600) or vector(0))
+          + (count(
+              (cnpg_collector_up unless on (namespace, pod) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0))
+              and on (namespace, pod)
+              (time() - label_join(kube_persistentvolumeclaim_created, "pod", "", "persistentvolumeclaim") > 93600)
+            ) or vector(0))
           + (count(cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time > 0) or vector(0))
           + (count(time() - kube_cronjob_status_last_successful_time{namespace="backup"} > 93600) or vector(0)),
           1
@@ -137,6 +172,11 @@ groups:
       (avg_over_time((
         clamp_max(
           (count(time() - (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0) > 93600) or vector(0))
+          + (count(
+              (cnpg_collector_up unless on (namespace, pod) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 0))
+              and on (namespace, pod)
+              (time() - label_join(kube_persistentvolumeclaim_created, "pod", "", "persistentvolumeclaim") > 93600)
+            ) or vector(0))
           + (count(cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time > 0) or vector(0))
           + (count(time() - kube_cronjob_status_last_successful_time{namespace="backup"} > 93600) or vector(0)),
           1

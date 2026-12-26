@@ -1,6 +1,6 @@
 # 018 — Wake-on-LAN from the control node after a power cut
 
-- **Status:** accepted. Tested on the hardware on 2026-11-23: a cold start of each host, and a full power cut with the NAS battery removed
+- **Status:** accepted. Tested on the hardware on 2026-11-23: a cold start of each host, and a full power cut with the NAS battery removed; and on 2026-12-25 with the NAS running when its mains was pulled
 - **Date:** 2026-11-23
 - **Updates:** [012](012-power-management.md) (the RTC cannot power the hosts on, so this replaces the manual recovery), [016](016-control-node-raspberry-pi.md) (the Pi gains a second role: the Wake-on-LAN sender)
 - **Issue:** #23
@@ -42,10 +42,10 @@ The control node (Raspberry Pi 3B, [ADR 016](016-control-node-raspberry-pi.md)) 
 ## Consequences
 
 - **The Pi restarts for other reasons, and it wakes the hosts.** Any reboot of the Pi (a kernel update, a power blip that does not cut the hosts) starts the 15-minute window. A host that was turned off on purpose is powered on in that window. The unattended upgrades on the Pi do not reboot it (no `Automatic-Reboot`), so a reboot is always someone's action. **Accepted.** If it bothers, the next step is a file that the operator creates before a planned shutdown, which the script respects.
-- **Battery-less cut (the G3 case from the issue) works on the NAS.** With its battery removed and the mains cut for about 3 minutes, the BIOS re-armed Wake-on-LAN by itself and the NAS came back. The fear that it would only re-arm on the next boot did not hold.
+- **A NAS that loses power abruptly does not wake.** In real power cuts while its battery was disconnected, the NAS turned off at once and Wake-on-LAN could not start it again (reported by the owner; the dates and logs were not recorded). Someone has to press the power button. The test of 2026-11-23 did not cover this: the NAS was shut down with `poweroff` before the battery was removed and the mains cut, and in that case the card was still armed about 3 minutes later. **Keep the battery connected**, so that the guard can shut the NAS down through the operating system.
 - **Switch the hosts off through the operating system.** The driver arms the network card at shutdown. A host switched off from the BIOS setup screen, or by holding the power button, stays unarmed and the packet does not wake it: the first attempt on the Acer failed this way. The power guard shuts down through systemd, so it arms the card.
 - **The Pi has no clock battery.** It boots with the time it was switched off, a few minutes behind, until NTP syncs. The first log lines of a boot carry a stale time, and the timestamps then jump. The `answered after N s` figure uses a monotonic clock and is not affected.
-- **The NAS shutdown can be slow.** It took more than 5 minutes the first time and about 3.5 minutes the second, with the SSH and the OMV UI closed long before the network stopped. The cause was not investigated. At 10% its battery lasts under a minute ([ADR 012](012-power-management.md)), so a low-battery shutdown of the NAS can still be cut short. The wake path does not depend on it: a NAS that died abruptly is the same no-power case that was tested.
+- **The NAS shutdown can be slow.** It took more than 5 minutes the first time and about 3.5 minutes the second (about 12 minutes on 2026-12-25, on battery), with the SSH and the OMV UI closed long before the network stopped. The cause was not investigated. Its battery is worn and its reading does not predict the time left ([ADR 012](012-power-management.md)), so a low-battery shutdown of the NAS can still be cut short. The wake path depends on it: a NAS whose battery runs out before the shutdown ends is expected not to wake.
 - **A fixed address can collide.** Nothing stops the router from handing the same address to another device if it lies inside the DHCP range, and nothing at the router knows the hosts use it. Check the range when you pick the addresses. If the router is ever replaced, the fixed addresses must be checked against its new range.
 - **The laptop depends on its fixed address being right.** A wrong gateway cuts the wired route, which the rollback of the `host_network` role detects and undoes. The tailnet keeps working through Wi-Fi, so SSH to the laptop does not depend on this address.
 - **Wi-Fi does not wake.** The laptop needs its cable, and the Pi sends the packet through its own wired port.
@@ -67,5 +67,11 @@ Tested on 2026-11-23, with someone at home. Times come from the sender's log or 
   - `host_network` copied the current wired profile to `previous.yaml` on every run, so the first run after a change reported `changed`. The snapshot is now taken only when the profile is about to change.
 
   The confirmation on the hosts (`make control-node` and `make idempotency` from `main`, with `changed=0`) is recorded in issue #23.
-- **Not tested:** a power cut with the hosts running (the NAS dying abruptly, the Acer lasting about 3 hours on battery until the guard shuts it down). The guard's shutdown path was validated for real on 2026-11-20 (100% to 10%, a clean shutdown at 15:16).
+- **NAS running when the mains is pulled (2026-12-25):** only the NAS was unplugged, with its battery in, at 5% charge. The Pi and the laptop stayed up.
+  - At 12:37:58 the guard logged `external power lost: 5%` and powered the NAS off through systemd (read from Loki: the local journal did not keep that boot).
+  - The lights went out about 12 min 30 s after the cable was pulled (stopwatch), and the cable went back at 14 min.
+  - The Pi had not rebooted, so `/usr/local/sbin/homelab-wol` was run by hand at 12:53:45. It skipped the laptop, which answered, and sent the NAS two packets; the NAS booted after the first one (12:54:12) and answered a ping 124 s after the script started. SSH over the tailnet came later, by 13:00.
+  - Afterwards NFS, Samba and the power guard were active, both data disks passed `fsck` as clean with no journal replay, and no pod was unhealthy. The two `quotaon` units showed as failed with `File exists` (quotas already on).
+- **Abrupt power loss on the NAS:** it failed in real power cuts (see the consequences).
+- **Not tested:** the Acer lasting about 3 hours on battery until the guard shuts it down. The guard's shutdown path was validated for real on 2026-11-20 (100% to 10%, a clean shutdown at 15:16).
 - **Cable:** the laptop's wired link dropped five times in 38 seconds on 2026-11-23 at 19:58, before any change in this work, and came back after the cable was reconnected. The port still negotiates 100 Mbps, which is the follow-up already open in [ADR 017](017-notebook-wired-network.md).

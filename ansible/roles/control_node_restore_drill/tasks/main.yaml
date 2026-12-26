@@ -1,0 +1,39 @@
+- name: Check the apps and the schedule
+  ansible.builtin.assert:
+    that:
+      - control_node_restore_drill_apps | length > 0
+      - control_node_restore_drill_apps | reject('match', '^[a-z0-9-]+$') | list | length == 0
+    fail_msg: "control_node_restore_drill_apps must be a non-empty list of namespace names."
+
+- name: Check systemd understands the schedule
+  ansible.builtin.command:
+    argv: [systemd-analyze, calendar, "{{ control_node_restore_drill_on_calendar }}"]
+  changed_when: false
+  check_mode: false
+
+- name: Look up the home of the user
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ control_node_restore_drill_user }}"
+
+- name: Install the units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [homelab-restore-drill.service, homelab-restore-drill.timer]
+  notify:
+    - Reload systemd for the restore drill
+    - Restart the restore drill timer
+
+- name: Run the handlers before touching the timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Turn the schedule on or off
+  ansible.builtin.systemd_service:
+    name: homelab-restore-drill.timer
+    enabled: "{{ control_node_restore_drill_enabled | bool }}"
+    state: "{{ control_node_restore_drill_enabled | bool | ternary('started', 'stopped') }}"
+  when: not ansible_check_mode

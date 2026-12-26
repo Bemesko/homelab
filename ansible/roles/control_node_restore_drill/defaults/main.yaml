@@ -1,0 +1,12 @@
+# The weekly restore drill (docs/adr/035). Off until a drill run by hand has passed:
+# see "Scheduled drill" in docs/runbooks/restore-postgres.md.
+control_node_restore_drill_enabled: false
+# Namespaces of the databases to drill, one after the other. Each one needs its own alert in alerts/restore.yaml.
+control_node_restore_drill_apps: [grocery-ops]
+# After the base backups (01:40-05:00 UTC), the laptop's unattended-upgrades (05:15) and the NAS replica (06:00).
+control_node_restore_drill_on_calendar: "Sun *-*-* 07:30:00 UTC"
+# How long all the drills of one run may take.
+control_node_restore_drill_timeout: 2h
+# Owner of the checkout the drill runs from (control_node_toolchain).
+control_node_restore_drill_user: "{{ ansible_user | default(lookup('ansible.builtin.env', 'USER')) }}"
+control_node_restore_drill_repo_dir: "{{ control_node_toolchain_repo_dir | default('homelab') }}"

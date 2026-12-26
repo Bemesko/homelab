@@ -16,7 +16,7 @@ repos:
       - id: check-yaml
         args: [--allow-multiple-documents]
         # The Home Assistant configuration.yaml uses its own tags (!include, !env_var); yamllint still validates it.
-        exclude: ^kubernetes/(apps|platform/app)/templates/|\.j2$|^kubernetes/workloads/home-assistant/base/configuration\.yaml$
+        exclude: ^kubernetes/(apps|platform/app|platform/restore)/templates/|\.j2$|^kubernetes/workloads/home-assistant/base/configuration\.yaml$
       - id: check-json
       - id: detect-private-key
 
@@ -138,16 +138,19 @@ repos:
         files: ^(infra/|scripts/tofu-validate\.sh)
 
       - id: helm-lint
-        name: helm lint --strict (charts app-of-apps and platform)
+        name: helm lint --strict (charts app-of-apps, platform and restore)
         language: system
-        entry: bash -c 'helm lint --strict kubernetes/apps && helm lint --strict kubernetes/platform/app -f kubernetes/platform/app/ci/example.yaml'
+        entry: >-
+          bash -c 'helm lint --strict kubernetes/apps &&
+          helm lint --strict kubernetes/platform/app -f kubernetes/platform/app/ci/example.yaml &&
+          helm lint --strict kubernetes/platform/restore -f kubernetes/platform/restore/ci/example.yaml'
         pass_filenames: false
         files: ^kubernetes/(apps|platform)/
 
       - id: helm-unittest
-        name: helm unittest (charts app-of-apps and platform)
+        name: helm unittest (charts app-of-apps, platform and restore)
         language: system
-        entry: helm unittest kubernetes/apps kubernetes/platform/app
+        entry: helm unittest kubernetes/apps kubernetes/platform/app kubernetes/platform/restore
         pass_filenames: false
         files: ^kubernetes/(apps|platform)/
 

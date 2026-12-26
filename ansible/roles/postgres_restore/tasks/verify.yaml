@@ -1,0 +1,88 @@
+# The restored database is a scratch copy: pg_amcheck may create its extension there.
+- name: Check the integrity of the restored tables and indexes
+  kubernetes.core.k8s_exec:
+    namespace: "{{ postgres_restore_namespace }}"
+    pod: "{{ postgres_restore_restored.resources[0].status.currentPrimary }}"
+    container: postgres
+    command: "pg_amcheck -U postgres --install-missing -d {{ postgres_restore_database }}"
+  register: postgres_restore_amcheck
+  changed_when: false
+  failed_when: false
+
+- name: Take the fingerprint of the restored database
+  ansible.builtin.include_tasks: psql.yaml
+  vars:
+    postgres_restore_psql_namespace: "{{ postgres_restore_namespace }}"
+    postgres_restore_psql_pod: "{{ postgres_restore_restored.resources[0].status.currentPrimary }}"
+    postgres_restore_sql: "{{ postgres_restore_fingerprint_sql }}"
+
+- name: Keep the fingerprint
+  ansible.builtin.set_fact:
+    postgres_restore_actual: "{{ postgres_restore_psql.stdout | from_json }}"
+
+- name: Read the markers that came back
+  when: postgres_restore_mode == 'drill'
+  ansible.builtin.include_tasks: psql.yaml
+  vars:
+    postgres_restore_psql_namespace: "{{ postgres_restore_namespace }}"
+    postgres_restore_psql_pod: "{{ postgres_restore_restored.resources[0].status.currentPrimary }}"
+    postgres_restore_sql: "select coalesce(string_agg(label, ',' order by label), '') from restore_drill.marker where run = '{{ postgres_restore_run }}'"
+
+- name: Keep the markers
+  when: postgres_restore_mode == 'drill'
+  ansible.builtin.set_fact:
+    postgres_restore_markers: "{{ postgres_restore_psql.stdout | trim }}"
+
+# A real restore has nothing to match: show the live counts next to the restored ones, when the source still answers.
+- name: Compare with the live database
+  when: postgres_restore_mode == 'restore'
+  block:
+    - name: Take the fingerprint of the live database
+      ansible.builtin.include_tasks: psql.yaml
+      vars:
+        postgres_restore_psql_namespace: "{{ postgres_restore_app }}"
+        postgres_restore_psql_pod: "{{ postgres_restore_source.status.currentPrimary }}"
+        postgres_restore_sql: "{{ postgres_restore_fingerprint_sql }}"
+
+    - name: Keep the live fingerprint
+      ansible.builtin.set_fact:
+        postgres_restore_expected: "{{ postgres_restore_psql.stdout | from_json }}"
+  rescue:
+    - name: Go on without the live database
+      ansible.builtin.debug:
+        msg: The live database does not answer, so there are no live counts to compare with.
+
+- name: Judge the restore
+  block:
+    - name: Check the integrity result
+      ansible.builtin.assert:
+        that: postgres_restore_amcheck.rc == 0
+        fail_msg: "pg_amcheck: {{ postgres_restore_amcheck.stdout }} {{ postgres_restore_amcheck.stderr }}"
+
+    - name: Check the point in time
+      when: postgres_restore_mode == 'drill'
+      ansible.builtin.assert:
+        that: postgres_restore_markers == 'before'
+        fail_msg: "Expected only the marker 'before', found '{{ postgres_restore_markers }}'."
+
+    - name: Check the data is complete
+      when: postgres_restore_mode == 'drill'
+      ansible.builtin.import_tasks: criteria.yaml
+
+    - name: Record that it passed
+      ansible.builtin.set_fact:
+        postgres_restore_result: passed
+  rescue:
+    - name: Record why it failed
+      ansible.builtin.set_fact:
+        postgres_restore_result: "failed: {{ ansible_failed_result.msg }}"
+
+- name: Write the report
+  ansible.builtin.import_tasks: report.yaml
+
+- name: Stop on a failed restore
+  ansible.builtin.assert:
+    that: postgres_restore_result == 'passed'
+    fail_msg: >-
+      {{ postgres_restore_result }} The namespace {{ postgres_restore_namespace }} was kept for inspection
+      (make restore-clean APP={{ postgres_restore_app }} removes it).

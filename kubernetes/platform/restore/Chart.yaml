@@ -1,0 +1,5 @@
+apiVersion: v2
+name: restore
+description: A database recovered from the backups of a CloudNativePG cluster, next to the original (docs/runbooks/restore-postgres.md)
+type: application
+version: 0.1.0

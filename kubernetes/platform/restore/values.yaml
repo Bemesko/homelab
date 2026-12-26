@@ -1,0 +1,27 @@
+# Filled by the Ansible role postgres_restore from the live objects of the source database: nothing here is written by
+# hand for a real restore. ci/example.yaml shows a complete set.
+
+# Name of the restored Cluster.
+name: ""
+
+source:
+  # Folder of the source database in the object store (the Cluster name, unless its plugin sets another serverName).
+  serverName: ""
+  # Point in time to stop at (UTC, RFC 3339). Empty replays all the archived WAL.
+  targetTime: ""
+  # `.spec.configuration` of the ObjectStore of the source.
+  configuration: {}
+  # `.spec.instanceSidecarConfiguration` of the ObjectStore of the source.
+  instanceSidecarConfiguration: {}
+
+database: app
+owner: app
+
+# Fields copied from `.spec` of the source Cluster: the restored one needs the same Postgres image, extensions and settings.
+cluster:
+  imageName: ""
+  imageCatalogRef: {}
+  postgresql: {}
+  storage: {}
+  walStorage: {}
+  resources: {}
