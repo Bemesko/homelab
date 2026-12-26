@@ -38,6 +38,8 @@ profile_for() {
     scripts/check-chart-images.py | scripts/update-checksums.sh) echo none ;;
     scripts/generate-slos.sh | scripts/test-slos.sh | scripts/catalog-update.sh | scripts/test-catalog-update.sh) echo none ;;
     .github/workflows/catalog-update.yaml) echo none ;;
+    # Architecture tests: a hook in lint (docs/adr/037).
+    tests/architecture/*) echo none ;;
     # Run by hand on the control node (secrets), never by the bootstrap.
     scripts/app-secrets.sh | scripts/sso-clients.sh | scripts/lib/*) echo none ;;
     # Everything else (ansible/, kubernetes/apps/, kubernetes/bootstrap/, tests/, the e2e scripts, the
