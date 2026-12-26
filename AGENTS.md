@@ -22,12 +22,11 @@
 - **When an architecture test fails, fix the change, not the test.** NEVER add an exception, raise a limit, or loosen, skip or delete a rule in `tests/architecture/` unless the owner approved that specific exception in the conversation. If the rule looks wrong or cannot be met, stop and ask, with the reason. A green CI is never the reason
 - Cloud worker nodes (ADR 029) are k3s agents. They carry the `node.homelab/location=cloud` taint, so a workload lands there only by toleration, and nothing there may need the NAS, the LAN or `local-path`. Their first boot (Tailscale, the Ansible user, the iptables rule on Oracle) is cloud-init, never Ansible. Keep every size inside the free tier (the OpenTofu validations enforce it)
 - Never version the hostname or the user (gitleaks and hooks catch other personal data); the real inventory is `ansible/inventory/local.yaml` (gitignored)
-- Every new version comes with a sha256 (binaries) or digest (images). A pinned download carries a `# renovate: datasource=... depName=...` comment above its version; after editing a version by hand run `scripts/update-checksums.sh <depName>` (the CI checks it; ADR 021)
+- After editing a version by hand run `scripts/update-checksums.sh <depName>` (ADR 021)
 - Variables registered/defined in roles carry the role prefix (ansible-lint `production`)
 - Every `command`/`shell` has `changed_when`/`creates`; the e2e requires changed=0 on the second run
 - Chart version changes: only in `kubernetes/apps/values.yaml`
-- An image pinned in `kubernetes/values/` needs a `# renovate: image=<repository>` comment right above its `tag:` (digest with the `sha256:` prefix), or Renovate never updates it (ADR 021)
-- Version updates come from self-hosted Renovate (`renovate.json`, shared preset `renovate/default.json`, ADR 021) and automerge on a green `ci-ok`: a new kind of version pin needs a Renovate manager, and a pin that CI cannot test needs an `automerge: false` rule. A new version of our own apps (`apps.<name>.targetRevision`, or the `targetRevision` and `imageDigest` of a catalog file, which `catalog-update.yaml` opens from the app's release, ADR 033) is automerged without an e2e.
+- Version updates come from self-hosted Renovate (`renovate.json`, shared preset `renovate/default.json`, ADR 021) and automerge on a green `ci-ok`: a new kind of version pin needs a Renovate manager. A new version of our own apps (`apps.<name>.targetRevision`, or the `targetRevision` and `imageDigest` of a catalog file, which `catalog-update.yaml` opens from the app's release, ADR 033) is automerged without an e2e.
 - SLOs and probes of a catalog app are derived from its file (`scripts/generate-slos.sh`, `otel_host_agent_catalog_probes`): never write a spec or a probe by hand for one
 - Grafana dashboards: only through `scripts/vendor-dashboards.sh` (version + sha256 in `dashboards.lock`, tweaks in `patches/*.jq`); never paste dashboard JSON by hand (our own dashboards live in `dashboards/<folder>/`, outside the lock). Alert rules: `base/alerts/*.yaml`, with `severity` critical, warning or info
 - External apps always by `vX.Y.Z` tag (never a branch) and in the `homelab-apps` AppProject; the GitHub App and GHCR credentials only in `ansible/secrets/` (optional)
@@ -37,7 +36,7 @@
 - The hostname, paths and Syncthing IDs of the NAS live in `local.yaml`
 - GitHub branch rules (rulesets) only through `infra/github/` (OpenTofu, `make github-plan`/`github-apply`, ADR 020); never in the UI or with `gh api`. `main` takes PRs with `ci-ok` green only: work on a branch, never push to `main`. The token and the state passphrase live only in `infra/github/secrets.sops.yaml`
 - `claude_code` (ADR 026): the `claude` user has NO sudo, no `docker` group and no Secrets access in the cluster; Docker is rootless and static; "restart" is deleting pods; the admission policy exists before the permissions. The kubectl and network limits are guards against accidents, not a security barrier (the owner's token can merge to `main`): never widen them to make a test pass
-- Immich/Postgres images by digest; the Immich version lives in `kubernetes/values/immich.yaml` (the chart does not follow the releases)
+- The Immich version lives in `kubernetes/values/immich.yaml` (the chart does not follow the releases)
 - Everything in the repo is written in English (docs, comments, task names, alerts, log messages)
 
 # Tests

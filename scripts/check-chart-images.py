@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Checks that the images pinned for a chart match the chart version (docs/adr/021). Needs network.
 
-cert-manager and the Barman Cloud plugin ship CRDs and RBAC in the chart that belong to one image
-version. Their images are pinned in kubernetes/values, apart from the chart version, and Renovate may
+These charts ship CRDs, RBAC or settings that belong to one image version. Their images are pinned in kubernetes/values, apart from the chart version, and Renovate may
 see one release before the other: this is what keeps half an update from merging.
 """
 import pathlib
@@ -16,8 +15,11 @@ KUBERNETES = pathlib.Path(__file__).resolve().parent.parent / "kubernetes"
 COUPLED = {
     "certManager": (
         "cert-manager.yaml",
-        [("image",), ("webhook", "image"), ("cainjector", "image"), ("startupapicheck", "image")],
+        [("image",), ("webhook", "image"), ("cainjector", "image"), ("startupapicheck", "image"), ("acmesolver", "image")],
     ),
+    "argocd": ("argocd.yaml", [("global", "image")]),
+    "tailscaleOperator": ("tailscale-operator.yaml", [("operatorConfig", "image"), ("proxyConfig", "image")]),
+    "cloudnativePg": ("cloudnative-pg.yaml", [("image",)]),
     "barmanCloudPlugin": ("barman-cloud-plugin.yaml", [("image",), ("sidecarImage",)]),
 }
 

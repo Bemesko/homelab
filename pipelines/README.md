@@ -18,7 +18,6 @@ The pipelines are versioned apart from everything else in this repository, and a
 - `v1.Y.Z` is an immutable tag; `v1` is a tag that moves to the latest `v1.Y.Z`. Callers use `@v1`, so a fix reaches them at their next run, and a breaking change needs a new major (`v2`) that they move to on purpose.
 - Cut one with *Actions → pipelines-release → Run workflow* from `main` (it refuses a version that exists). It also makes a GitHub Release whose notes list the pull requests since the previous one.
 - A major on its way out is listed in [deprecations.yaml](deprecations.yaml); the reusable workflows warn in the run of a caller that is on it.
-- Until the first tag exists (`v1.0.0`), callers that already use a piece (`dispatch-homelab-update`) reference `@main`, and the reusable workflows need `pipelines-ref: main` (their default is `v1`); move them to `@v1` after the first release.
 
 ## Layout of this folder
 
@@ -91,7 +90,7 @@ Last step of an app's release job (`lib-app-release` does it for an app of the c
 
 ```yaml
 - name: Update the homelab
-  uses: Bemesko/homelab/pipelines/actions/dispatch-homelab-update@main
+  uses: Bemesko/homelab/pipelines/actions/dispatch-homelab-update@v1
   with:
     client-id: ${{ vars.HOMELAB_DISPATCH_CLIENT_ID }}
     private-key: ${{ secrets.HOMELAB_DISPATCH_PRIVATE_KEY }}

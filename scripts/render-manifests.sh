@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Renders manifests for validation (stdout, multi-document).
 #   render-manifests.sh local     -> app-of-apps chart (Tailscale/NAS on/off) + workload kustomize (offline, KSOPS through the stub)
-#   render-manifests.sh upstream  -> upstream charts (argo-cd, tailscale-operator, cloudnative-pg, immich, nextcloud, prometheus, loki, tempo, grafana, otel-agent/otel-gateway, opencost) with our values (needs network)
+#   render-manifests.sh upstream  -> upstream charts (argo-cd, tailscale-operator, cloudnative-pg, immich, nextcloud, reloader, prometheus, loki, tempo, grafana, otel-agent/otel-gateway, opencost) with our values (needs network)
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -117,6 +117,7 @@ render_upstream() {
     cloudnativePg:cloudnative-pg:cnpg-system
     barmanCloudPlugin:barman-cloud-plugin:cnpg-system
     certManager:cert-manager:cert-manager
+    reloader:reloader:reloader
     rustfs:rustfs:rustfs
     immich:immich:immich
     nextcloud:nextcloud:nextcloud
