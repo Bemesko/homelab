@@ -81,6 +81,19 @@ def clean_journal(config: dict, _argument: str) -> int:
     return run(["journalctl", f"--vacuum-size={config['journal_keep']}"])
 
 
+def disks(listing: str) -> list[str]:
+    """`smartctl --scan`: `/dev/sda -d scsi # ...`. It says scsi for a SATA disk too, so smartctl finds the type itself later."""
+    return re.findall(r"^(/dev/[a-z0-9]+) -d ", listing, re.MULTILINE)
+
+
+def smart(_config: dict, _argument: str) -> int:
+    # A disk that sleeps stays asleep. The exit code is a set of flags, some of them about the past: the text explains it.
+    for device in disks(output(["smartctl", "--scan"])):
+        print(f"== {device}", flush=True)
+        run(["smartctl", "--nocheck=standby", "--health", "--attributes", "--log=error", device])
+    return 0
+
+
 def disabled_snaps(listing: str) -> list[tuple[str, str]]:
     """The revisions snapd keeps after an update: `snap list --all` marks them as disabled."""
     rows = [line.split() for line in listing.splitlines()[1:]]
@@ -109,6 +122,7 @@ ACTIONS = {
     "status": (status, "unit", "state of a service"),
     "logs": (logs, "unit", "last 300 lines of the journal of a service"),
     "journal": (simple("journalctl", "--no-pager", "--lines=300"), None, "last 300 lines of the journal"),
+    "smart": (smart, None, "health of the disks"),
     "images": (simple(*CRICTL, "images"), None, "images in containerd"),
     "clean-images": (simple(*CRICTL, "rmi", "--prune"), None, "remove the images no container uses"),
     "clean-journal": (clean_journal, None, "remove the oldest entries of the journal"),

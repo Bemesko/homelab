@@ -5,6 +5,7 @@
     system: true
     home: "{{ homelab_ops_remote_home }}"
     create_home: false
+    groups: "{{ homelab_ops_remote_groups }}"
     shell: /bin/sh
     password: "*"
 
