@@ -18,7 +18,7 @@ CHECK_PATH = re.compile(
     r"\.pre-commit-config\.yaml|\.github/workflows/[^/]+\.yaml|scripts/.+|(.+/)?tests/.+|.+/values\.schema\.json|infra/.+\.tf"
 )
 # Lower a limit when text leaves the file; never raise it to fit new prose. The README gets one after issue #234.
-MAX_WORDS = {"AGENTS.md": 1142}
+MAX_WORDS = {"AGENTS.md": 1140}
 
 
 def is_date(text: str) -> bool:
