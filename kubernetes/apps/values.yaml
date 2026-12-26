@@ -90,7 +90,7 @@ charts:
     # OCI only: the immich-charts HTTP repo was discontinued.
     repoURL: oci://ghcr.io/immich-app/immich-charts
     chart: immich
-    version: 0.13.4
+    version: 0.14.0
   # Restarts a Deployment when a Secret it uses changes (docs/adr/032).
   reloader:
     repoURL: https://stakater.github.io/stakater-charts
