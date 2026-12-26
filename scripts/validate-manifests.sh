@@ -13,7 +13,7 @@ readonly REPO_ROOT
 readonly KUBERNETES_VERSION="1.37.3"
 readonly CACHE_DIR="${REPO_ROOT}/.cache/kubeconform"
 readonly CRD_SCHEMAS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
-readonly REQUEST_REFUSED='returned status (429|5[0-9]{2})|429 Too Many Requests|: 5[0-9]{2} [A-Z]'
+readonly REQUEST_REFUSED='status (code )?(429|5[0-9]{2})|429 Too Many Requests|: 5[0-9]{2} [A-Z]'
 readonly DOWNLOAD_FAILED='failed downloading schema at|error while downloading schema at'
 
 mkdir -p "${CACHE_DIR}"
