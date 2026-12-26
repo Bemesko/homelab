@@ -89,6 +89,8 @@ F2:
     reason: a playbook stopped halfway, maybe with nobody watching
   - subject: wol-host-no-answer
     reason: a host stayed off after a power cut and has to be turned on by hand
+  - subject: backups-quota
+    reason: at the quota every Postgres backup stops, and there is still time to act
   - subject: backup-offsite-failed
     reason: the only copy outside the house is getting old
   - subject: restore-drill-missing-grocery-ops

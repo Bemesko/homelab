@@ -32,6 +32,8 @@
     - role: otel_host_agent
       when: otel_host_agent_enabled | bool
       tags: [otel]
+    - role: fixed_disks
+      tags: [disks]
     - role: nas_storage
       when: nas_storage_enabled | bool
       tags: [nas]

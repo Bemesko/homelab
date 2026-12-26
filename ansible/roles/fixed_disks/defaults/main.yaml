@@ -1,0 +1,13 @@
+fixed_disks_kubeconfig: /etc/rancher/k3s/k3s.yaml
+fixed_disks_images: /var/lib/homelab/images
+fixed_disks_mounts: /var/lib/homelab/disks
+fixed_disks_storage_class: fixed-disk
+# Volumes with a size that cannot be exceeded (docs/adr/039): each one is a filesystem in a file, because local-path
+# does not enforce the size of a claim. The program gets "no space left" and the rest of the laptop goes on.
+# Changing the size of one that exists does nothing: the image has to be resized by hand.
+fixed_disks_volumes:
+  - name: loki
+    size: 6G
+    capacity: 6Gi
+    namespace: observability
+    claim: storage-loki-0
