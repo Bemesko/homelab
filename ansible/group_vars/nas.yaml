@@ -1,0 +1,3 @@
+# The system of the NAS is on a USB stick, with /var/log in RAM (docs/adr/039).
+log_limits_journal_max_use: 100M
+log_limits_file_max_size: 10M

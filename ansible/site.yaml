@@ -13,6 +13,8 @@
       tags: [preflight, always]
     - role: base
       tags: [base]
+    - role: log_limits
+      tags: [logs]
     - role: os_updates
       tags: [os_updates]
     - role: power
@@ -59,6 +61,8 @@
       tags: [preflight, always]
     - role: base
       tags: [base]
+    - role: log_limits
+      tags: [logs]
     - role: os_updates
       tags: [os_updates]
     - role: tailscale_check
@@ -70,13 +74,15 @@
       when: otel_host_agent_enabled | bool
       tags: [otel]
 
-# What Ansible manages on the NAS: Syncthing (ADR 011) and power (ADR 012). It never writes what
+# What Ansible manages on the NAS: Syncthing (ADR 011), power (ADR 012) and the log limits (ADR 039). It never writes what
 # openmediavault owns (ADR 038). Without a `nas` group (CI), it does not run.
-- name: NAS Syncthing and power
+- name: NAS Syncthing, power and log limits
   hosts: nas
   become: false
   gather_facts: true
   roles:
+    - role: log_limits
+      tags: [nas, logs]
     - role: power
       when: nas_power_enabled | bool
       tags: [nas, power]
