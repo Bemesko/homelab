@@ -110,11 +110,25 @@ must_fail "the claude user lists the home of the connection user" claude_as ls "
   exit 1
 }
 
+echo "==> Claude Code: reads the journal of the system, also from the running user manager (docs/adr/040)"
+[[ -n "$(claude_as journalctl --unit=k3s --lines=1 --output=cat --quiet)" ]] || {
+  echo "ERROR: the claude user cannot read the journal of k3s" >&2
+  exit 1
+}
+claude_manager="$(systemctl show "user@${claude_uid}.service" --property=MainPID --value)"
+grep '^Groups:' "/proc/${claude_manager}/status" | grep -qw "$(getent group systemd-journal | cut -d: -f3)" || {
+  echo "ERROR: the user manager of claude runs without the systemd-journal group" >&2
+  exit 1
+}
+
 echo "==> Claude Code: cluster permissions"
 can_i() { claude_kubectl auth can-i "$@" 2>&1 | tail -n 1; }
 # A subresource goes in --subresource: "nodes/proxy" would mean the node named proxy.
 for denied in "get secrets -A" "create pods --subresource=exec -n hello-world" "get nodes --subresource=proxy" "patch deployments -n hello-world" \
-  "create pods -n hello-world" "delete deployments -n hello-world" "patch applications.argoproj.io -n argocd --subresource=status"; do
+  "create pods -n hello-world" "delete deployments -n hello-world" "patch applications.argoproj.io -n argocd --subresource=status" \
+  "get pods --subresource=proxy -A" "get services/grafana:80 --subresource=proxy -n observability" \
+  "get services/loki:9095 --subresource=proxy -n observability" "create services/loki:3100 --subresource=proxy -n observability" \
+  "get services/loki:3100 --subresource=proxy -n argocd"; do
   # shellcheck disable=SC2086 # the words are the arguments of can-i
   answer="$(can_i ${denied} || true)"
   [[ "${answer}" == "no" ]] || {
@@ -128,7 +142,8 @@ for denied in "get secrets -A" "create pods --subresource=exec -n hello-world" "
   }
 done
 for allowed in "get pods -A" "get nodes" "get applications.argoproj.io -n argocd" "delete pods -n hello-world" \
-  "patch applications.argoproj.io -n argocd"; do
+  "patch applications.argoproj.io -n argocd" "get services/prometheus-server:80 --subresource=proxy -n observability" \
+  "get services/loki:3100 --subresource=proxy -n observability" "get services/tempo:3200 --subresource=proxy -n observability"; do
   # shellcheck disable=SC2086
   answer="$(can_i ${allowed} || true)"
   [[ "${answer}" == "yes" ]] || {
@@ -750,6 +765,22 @@ tempo_has_trace() {
     grep -q '"traceID"'
 }
 retry "trace do e2e-telemetrygen no Tempo" tempo_has_trace
+
+echo "==> Claude Code: queries metrics, logs and traces through the API server, and nothing else (docs/adr/040)"
+telemetry=/api/v1/namespaces/observability/services
+# claude_finds <path> <text>: the answer the claude user gets contains the text.
+claude_finds() {
+  local answer
+  answer="$(claude_kubectl get --raw "${telemetry}/$1" || true)"
+  if ! grep -qF "$2" <<<"${answer}"; then
+    echo "ERROR: the claude user did not get '$2' from $1: ${answer:0:300}" >&2
+    exit 1
+  fi
+}
+claude_finds 'prometheus-server:80/proxy/api/v1/query?query=count(kube_pod_info)' '"result":[{'
+claude_finds 'loki:3100/proxy/loki/api/v1/query_range?query=%7Bk8s_namespace_name%3D%22argocd%22%7D&since=1h&limit=1' '"result":[{'
+claude_finds 'tempo:3200/proxy/api/search?tags=service.name%3De2e-telemetrygen' '"traceID"'
+must_fail "the claude user reaches Grafana through the API server" claude_kubectl get --raw "${telemetry}/grafana:80/proxy/api/health"
 
 echo "==> Observability: the Grafana sidecar loaded every dashboard and alert rule"
 # The expected files come from the repo itself (community + own dashboards, and the

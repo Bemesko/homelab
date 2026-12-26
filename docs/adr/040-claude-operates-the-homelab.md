@@ -1,0 +1,66 @@
+# 040 — The Claude session on the laptop investigates and adjusts the homelab
+
+- **Status:** accepted; delivered in steps, see "Steps"
+- **Date:** 2026-12-26
+- **Issue:** #321 (answers part of #166)
+- **Enforced by:** `scripts/e2e-assert.sh`
+- **Updates:** [026](026-claude-code-remote-control.md) (what the `claude` user can see and do)
+
+## Context
+
+The session on the laptop ([026](026-claude-code-remote-control.md)) could read Kubernetes objects and delete pods, and little else. When a disk filled up, the work was done by a session on the Raspberry Pi, which runs as the owner, with the admin kubeconfig, SSH with sudo and the age key. The owner wants the daily work done from the laptop, without that power.
+
+## Decision
+
+**More capability, without the secrets.** The age key and the Secrets of the cluster stay out of reach, even when that stops the session from solving a problem. The session on the Pi stays as the reserve, for emergencies and for what needs the secrets.
+
+| | What | What holds it |
+|---|---|---|
+| **Alone** | Look at everything that is not a secret; restart pods and a fixed list of services; clean caches, old logs and unused images; change the CPU and memory of a pod; pause ArgoCD for one app, with a reason | Kubernetes RBAC and admission, and a fixed list of commands |
+| **After asking** | Reboot a machine, restart k3s, merge a pull request | `ask` rules of Claude Code: a guard, see "Accepted risks" |
+| **Never** | Read Secrets, `exec`, create pods, edit workloads, delete data, `make plan`, `make apply`, a root shell | The permission or the command does not exist |
+
+For what it cannot do, the session investigates and hands over the exact command.
+
+### Telemetry
+
+The session queries Prometheus, Loki and Tempo through the proxy of the Kubernetes API server, with the credential it already has. A Role in `observability` allows `get` on `services/proxy` for `prometheus-server:80`, `loki:3100` and `tempo:3200` only. There is no new token, and the network filter stays closed: the traffic goes to the API on the loopback.
+
+A Grafana service account (#169) would reach the same data, with a token to create, deliver and rotate. The dashboards and the alert rules are in this repository, and the state of the alerts is in Prometheus (`GRAFANA_ALERTS`).
+
+### Journal
+
+The user is in the group `systemd-journal`, which reads the journal and nothing else. `adm` is not used: it also reads the files in `/var/log`.
+
+### Steps
+
+Each one is a pull request, and extends this record:
+
+1. Telemetry, the journal and the new instructions of the session. **Done here.**
+2. In the cluster: `pods/resize` for CPU and memory, a pause of ArgoCD with a reason, an alert when a pause is forgotten, and the `ask` rule for merges.
+3. `homelab-ops` on the laptop: one root-owned script with a fixed list of actions and validated arguments, allowed in sudoers.
+4. The same script on the Raspberry Pi, over SSH, with a restricted user and a key the session cannot read.
+5. The same on the NAS.
+6. The cloud nodes, only if it is missed.
+
+## Accepted risks
+
+1. **The limit on the secrets holds against accidents, not against a hostile session.** It uses the owner's GitHub token, which can merge to `main`, and ArgoCD applies what is merged: a manifest can read a Secret. A separate GitHub account without write access would close this path. The owner chose to keep the token.
+2. **The session reads text that others write** (logs, web pages, issues), and it can carry instructions. The direct damage is mostly something offline, since no command deletes data. Together with risk 1, it could lead to a bad merge.
+3. **Logs can contain secrets.** The session already read the logs of the pods. Now it also reads their history and the journal of the hosts.
+4. **An error in `homelab-ops` is an error as root.** Hence the short list, with a test for each action.
+5. **The claude.ai login is the owner's.** The session may be able to message the owner's other sessions. Not verified.
+6. **A GET is not always a read.** Loki answers `GET /flush` and `GET /ingester/shutdown`: the second one stops Loki until its pod restarts, which the session can already cause by deleting the pod. Deleting logs needs a POST, which is denied.
+
+An `ask` rule matches the text of a command, so the same program called in another way escapes it. That is why deleting data is not behind a question: there is no command for it.
+
+## Rejected alternatives
+
+- **The same power as the session on the Pi:** it includes every secret.
+- **`nodes/proxy`, or `services/proxy` without names:** the first reaches the kubelet, which can run commands in any pod; the second reaches every app, behind its login.
+- **Opening the pod and service networks to the user:** the filter works by address, so it would open every port of every pod.
+
+## Consequences
+
+- The first apply restarts the user manager of `claude`, because a running one keeps its old groups. This drops the active sessions once.
+- A new port or name of one of the three Services needs a change in `claude_code_telemetry_services`. The full e2e queries the three as the `claude` user.
