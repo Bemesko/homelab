@@ -94,11 +94,16 @@ def rendered() -> list[tuple[str, dict]]:
 
 
 @functools.cache
-def applications(*settings: str) -> list[dict]:
-    """The Applications that the app-of-apps creates with these settings; without any, what the cluster runs."""
+def helm_apps(*settings: str) -> list[dict]:
+    """The app-of-apps rendered with these settings; without any, what the cluster runs."""
     command = ["helm", "template", "apps", "kubernetes/apps", *(part for setting in settings for part in ("--set", setting))]
     output = subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True).stdout
-    return [manifest for manifest in yaml.safe_load_all(output) if manifest and manifest["kind"] == "Application"]
+    return [manifest for manifest in yaml.safe_load_all(output) if manifest]
+
+
+def applications(*settings: str) -> list[dict]:
+    """The Applications among them."""
+    return [manifest for manifest in helm_apps(*settings) if manifest["kind"] == "Application"]
 
 
 def sources(application: dict) -> list[dict]:

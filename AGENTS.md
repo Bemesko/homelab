@@ -29,7 +29,7 @@
 - Version updates come from self-hosted Renovate (`renovate.json`, shared preset `renovate/default.json`, ADR 021) and automerge on a green `ci-ok`: a new kind of version pin needs a Renovate manager. A new version of our own apps (`apps.<name>.targetRevision`, or the `targetRevision` and `imageDigest` of a catalog file, which `catalog-update.yaml` opens from the app's release, ADR 033) is automerged without an e2e.
 - SLOs and probes of a catalog app are derived from its file (`scripts/generate-slos.sh`, `otel_host_agent_catalog_probes`): never write a spec or a probe by hand for one
 - Grafana dashboards: only through `scripts/vendor-dashboards.sh` (version + sha256 in `dashboards.lock`, tweaks in `patches/*.jq`); never paste dashboard JSON by hand (our own dashboards live in `dashboards/<folder>/`, outside the lock). Alert rules: `base/alerts/*.yaml`, with `severity` critical, warning or info
-- External apps always by `vX.Y.Z` tag (never a branch) and in the `homelab-apps` AppProject; the GitHub App and GHCR credentials only in `ansible/secrets/` (optional)
+- The GitHub App and GHCR credentials of the external apps live only in `ansible/secrets/` (optional)
 - SLOs (ADR 024): edit only `observability/base/slos/specs/`, then `scripts/generate-slos.sh`.
 - App secrets: `*.sops.yaml` next to the app; encrypt at the final path (`.sops.yaml` picks the recipients)
 - Edit secrets on the Pi; no other machine holds an age key (issue #32)

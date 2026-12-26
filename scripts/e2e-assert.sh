@@ -638,10 +638,10 @@ else
   echo "==> Backup: skipped (offsiteBackup.enabled is false in kubernetes/apps/values.yaml)"
 fi
 
-echo "==> External app (repotpl-k8s-app) in the homelab-apps AppProject answers /healthz"
+echo "==> External app (repotpl-k8s-app) in its own AppProject answers /healthz"
 project="$(kubectl -n argocd get application/app-template -o jsonpath='{.spec.project}')"
-if [[ "${project}" != "homelab-apps" ]]; then
-  echo "ERROR: app-template is in project '${project}', expected homelab-apps" >&2
+if [[ "${project}" != "app-template" ]]; then
+  echo "ERROR: app-template is in project '${project}', expected app-template" >&2
   exit 1
 fi
 kubectl -n app-template rollout status deployment/app-template --timeout=300s
@@ -770,5 +770,42 @@ reloader_restarted() {
 }
 retry "Reloader restarting the Deployment of a changed Secret" reloader_restarted
 kubectl -n reloader delete deployment/e2e-reload secret/e2e-reload
+
+echo "==> The AppProject of an app refuses the namespace of the platform (docs/adr/007)"
+kubectl apply -f - <<'EOF'
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: e2e-outside
+  namespace: argocd
+spec:
+  project: app-template
+  source:
+    repoURL: https://github.com/bernats-homelab/repotpl-k8s-app
+    targetRevision: HEAD
+    path: deploy/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: observability
+EOF
+outside_refused() {
+  kubectl -n argocd get application/e2e-outside -o jsonpath='{.status.conditions[*].type}' | grep -q InvalidSpecError
+}
+retry "the refusal of an Application outside its namespace" outside_refused
+kubectl -n argocd delete application/e2e-outside
+
+# Last, because it takes the smoke app away: the Application still needs its AppProject to delete its resources.
+echo "==> An app that leaves takes its Application and its AppProject, and leaves its database"
+kubectl -n argocd patch application/root --type=merge \
+  -p '{"spec":{"source":{"helm":{"valuesObject":{"smokeApp":{"enabled":false}}}}}}'
+smoke_app_gone() {
+  [[ -z "$(kubectl -n argocd get application/app-template appproject/app-template --ignore-not-found -o name)" ]]
+}
+retry "the removal of the smoke app and its AppProject" smoke_app_gone
+if kubectl -n app-template get deployment/app-template >/dev/null 2>&1; then
+  echo "ERROR: the Deployment of the removed app is still there" >&2
+  exit 1
+fi
+kubectl -n app-template get cluster.postgresql.cnpg.io/app-template-postgres
 
 echo "OK: e2e passed."

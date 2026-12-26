@@ -16,8 +16,8 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  # Restricted to org/personal repos and namespaced resources (templates/appproject-homelab-apps.yaml).
-  project: homelab-apps
+  # Restricted to its own repo and namespace (appprojects.yaml).
+  project: {{ $name }}
   source:
     repoURL: {{ $app.repoURL }}
     targetRevision: {{ $app.targetRevision }}

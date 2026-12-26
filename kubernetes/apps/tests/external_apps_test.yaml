@@ -1,7 +1,8 @@
 suite: external-apps
 templates:
   - templates/external-apps.yaml
-  - templates/appproject-homelab-apps.yaml
+  - templates/appprojects.yaml
+  - templates/app-sets.yaml
 tests:
   # `set` merges with values.yaml: `<app>: null` removes the real apps in isolated tests.
   - it: no apps and no smoke produce no Application
@@ -31,9 +32,9 @@ tests:
           value: bernats-finances
       - equal:
           path: spec.project
-          value: homelab-apps
+          value: bernats-finances
 
-  - it: each apps entry becomes an Application in the homelab-apps AppProject, pinned to the tag
+  - it: each apps entry becomes an Application in its own AppProject, pinned to the tag
     template: templates/external-apps.yaml
     set:
       apps:
@@ -47,7 +48,7 @@ tests:
           of: Application
       - equal:
           path: spec.project
-          value: homelab-apps
+          value: bernats-finances
       - equal:
           path: metadata.namespace
           value: argocd
@@ -119,8 +120,13 @@ tests:
       - hasDocuments:
           count: 0
 
-  - it: the AppProject only accepts repos from the org and the Bemesko account, nothing cluster-scoped besides Namespace
-    template: templates/appproject-homelab-apps.yaml
+  - it: the AppProject of an app only accepts its own repo and its own namespace (D4 of docs/adr/037)
+    template: templates/appprojects.yaml
+    set:
+      apps.bernats-finances.namespace: money
+    documentSelector:
+      path: metadata.name
+      value: bernats-finances
     asserts:
       - isKind:
           of: AppProject
@@ -128,57 +134,52 @@ tests:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "-1"
       - equal:
+          path: metadata.finalizers
+          value: [resources-finalizer.argocd.argoproj.io]
+      - equal:
           path: spec.sourceRepos
-          value: [https://github.com/bernats-homelab/*, https://github.com/Bemesko/*]
+          value: [https://github.com/bernats-homelab/bernats-finances-v4]
+      - equal:
+          path: spec.destinations
+          value:
+            - server: https://kubernetes.default.svc
+              namespace: money
       - equal:
           path: spec.clusterResourceWhitelist
           value:
             - group: ""
               kind: Namespace
-      - contains:
-          path: spec.destinations
-          content:
-            server: https://kubernetes.default.svc
-            namespace: "!argocd"
-      - contains:
-          path: spec.destinations
-          content:
-            server: https://kubernetes.default.svc
-            namespace: "!kube-system"
-      - contains:
-          path: spec.destinations
-          content:
-            server: https://kubernetes.default.svc
-            namespace: "!immich"
-      # tsidp holds the tailnet auth key of the SSO provider (docs/adr/031): no external app may deploy there.
-      - contains:
-          path: spec.destinations
-          content:
-            server: https://kubernetes.default.svc
-            namespace: "!tsidp"
-      # RustFS holds every app's Postgres backups (docs/adr/014): no external app may deploy there.
-      - contains:
-          path: spec.destinations
-          content:
-            server: https://kubernetes.default.svc
-            namespace: "!rustfs"
-      # The second Obsidian instance (docs/adr/022) is ours too: no external app may deploy there.
-      - contains:
-          path: spec.destinations
-          content:
-            server: https://kubernetes.default.svc
-            namespace: "!natsidian"
-      # The home network proxy holds the DuckDNS token (docs/adr/027).
-      - contains:
-          path: spec.destinations
-          content:
-            server: https://kubernetes.default.svc
-            namespace: "!lan-proxy"
-      - contains:
-          path: spec.destinations
-          content:
-            server: https://kubernetes.default.svc
-            namespace: "!cert-manager"
+              name: money
+
+  - it: an app of the catalog has its AppProject too
+    template: templates/appprojects.yaml
+    documentSelector:
+      path: metadata.name
+      value: grocery-ops
+    asserts:
+      - equal:
+          path: spec.destinations[0].namespace
+          value: grocery-ops
+
+  - it: so does the smoke app (CI)
+    template: templates/appprojects.yaml
+    set:
+      smokeApp.enabled: true
+    documentSelector:
+      path: metadata.name
+      value: app-template
+    asserts:
+      - equal:
+          path: spec.sourceRepos
+          value: [https://github.com/bernats-homelab/repotpl-k8s-app]
+
+  - it: an app cannot take a namespace of the platform (D5 of docs/adr/037)
+    template: templates/app-sets.yaml
+    set:
+      apps.bernats-finances.namespace: nextcloud
+    asserts:
+      - failedTemplate:
+          errorPattern: the name "nextcloud" belongs to the platform
 
   - it: a new app is refused under `apps`, it goes in the catalog (D1 of docs/adr/037)
     template: templates/external-apps.yaml

@@ -2,7 +2,7 @@
 {{- /*
 Apps from other repos, one file each in kubernetes/apps/catalog/ (docs/adr/033). Two ApplicationSets read the same
 files (the git files generator, at the revision of this chart) and create two Applications per app:
-  <name>           the app's own repo (`deploy/base` at the tag of the file), in the homelab-apps AppProject
+  <name>           the app's own repo (`deploy/base` at the tag of the file), in the AppProject of the app
   <name>-platform  what the platform gives it (kubernetes/platform/app: Postgres with backup, Ingress, sign-in,
                    telemetry settings) and its secrets (kubernetes/workloads/apps/<name>)
 In CI (`smokeApp.enabled`) a list generator adds the template of the apps as one more app of the catalog, so the e2e
@@ -33,8 +33,8 @@ spec:
       finalizers:
         - resources-finalizer.argocd.argoproj.io
     spec:
-      # Restricted to org/personal repos and namespaced resources (templates/appproject-homelab-apps.yaml).
-      project: homelab-apps
+      # Restricted to its own repo and namespace (appprojects.yaml).
+      project: {{`'{{ trimSuffix ".yaml" .path.filename }}'`}}
       source:
         repoURL: {{`'{{ .repoURL }}'`}}
         targetRevision: {{`'{{ .targetRevision }}'`}}

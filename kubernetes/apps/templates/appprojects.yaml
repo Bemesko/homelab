@@ -1,0 +1,33 @@
+{{- if not .Values.minimal }}
+{{- /*
+One AppProject per app from another repo (docs/adr/007): the app comes only from its own repo and creates resources only
+in its own namespace, so it reaches neither the platform nor another app.
+*/}}
+{{- range $name, $app := (include "apps.external" . | fromJson) }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: {{ $name }}
+  namespace: argocd
+  annotations:
+    # Before the Applications that use it (external-apps.yaml, app-sets.yaml).
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    # An app that leaves takes its AppProject along. ArgoCD keeps it until no Application uses it: without the project,
+    # the Application could not delete its resources.
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: The app {{ $name }}, from its own repo to its own namespace
+  sourceRepos:
+    - {{ $app.repoURL }}
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: {{ $app.namespace }}
+  # Nothing cluster-scoped (ClusterRole, CRD, webhook...), only its own Namespace (CreateNamespace).
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+      name: {{ $app.namespace }}
+{{- end }}
+{{- end }}

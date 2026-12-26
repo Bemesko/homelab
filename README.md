@@ -14,7 +14,7 @@ Pi (control)   ──ssh over Tailscale──▶  laptop (Ubuntu 26.04)
                                                ├─ immich                → https://fotos.<your-tailnet>
                                                │    └─ NFS (tailnet) ──▶ openmediavault NAS (photos ro, immich-data rw)
                                                ├─ home-assistant        → https://casa.<your-tailnet> (/config on the NAS, recorder on CNPG)
-                                               └─ apps: (other repos from the org/Bemesko, AppProject homelab-apps)
+                                               └─ apps: (other repos from the org/Bemesko, one AppProject each)
                                                     └─ <owner>/<app> @ vX.Y.Z → deploy/ → https://<app>.<your-tailnet>
 ```
 
@@ -614,7 +614,7 @@ Own apps live in separate repos, generated from the template [bernats-homelab/re
 
 | The app repo (`deploy/base`, no namespace) | This repo, from its catalog file |
 |---|---|
-| A Deployment and a Service `<name>` with the port `http` (80 to 8080) | The namespace and the Application of the app, in the `homelab-apps` AppProject |
+| A Deployment and a Service `<name>` with the port `http` (80 to 8080) | The namespace and the Application of the app, in an AppProject of its own |
 | `/healthz` (liveness) and `/readyz` (readiness, 200 or 503, no body) | The Postgres cluster `<name>-postgres` (CloudNativePG) **with a backup that cannot be turned off**, and its S3 user in RustFS |
 | `DATABASE_URL` from the Secret `<name>-postgres-app`, key `uri` | The tailnet Ingress and the sign-in proxy (on unless the file says `sso: false` with a reason) |
 | Optional `envFrom` of the ConfigMap `<name>-otel` | The OpenTelemetry settings, the probe on `/readyz`, and an availability SLO |
@@ -658,7 +658,7 @@ apps:
 
 The Application syncs `deploy/overlays/tailscale`, which ends up at `https://<name>.<your-tailnet>`. A new version is a Renovate pull request (the release asks for it), and `values.schema.json` only accepts `bernats-homelab/*` or `Bemesko/*` repos and `vX.Y.Z` tags. Do not add new apps here: an app is in the catalog or under `apps:`, never both (the chart fails).
 
-All of these Applications run in the `homelab-apps` AppProject. It does not allow cluster-scoped resources (other than `Namespace`) nor the system and platform namespaces.
+Each of these Applications has an AppProject of its own ([ADR 007](docs/adr/007-external-apps.md)): it accepts only the repo of the app, and only its namespace. The names of the platform ([`reserved-names.yaml`](kubernetes/apps/reserved-names.yaml)) are refused.
 
 ### Private repos and images (once)
 
@@ -733,7 +733,7 @@ Design, measurements and the reasoning: [ADR 015](docs/adr/015-ci-flow-and-requi
   3. runs the playbook again and requires **changed=0**;
   4. checks the node, that `argocd`, `root` and hello-world are Synced/Healthy, and that the demo Secret was decrypted by KSOPS;
   5. runs `reset.yaml`.
-- **e2e-full** ([e2e-full.yaml](.github/workflows/e2e-full.yaml)): the same, but step 4 also checks every Application, that Postgres (CNPG + VectorChord) is ready, that Immich answers `/api/server/ping`, that the external smoke app (the `repotpl-k8s-app` template, in the `homelab-apps` AppProject) answers `/healthz`, and that the Kubernetes metrics and the OpenCost node cost reach Prometheus (in CI, Immich uses `local-path` instead of the NAS). It runs nightly, on demand and on a PR labeled `e2e-full`; those runs are a canary, not a merge gate.
+- **e2e-full** ([e2e-full.yaml](.github/workflows/e2e-full.yaml)): the same, but step 4 also checks every Application, that Postgres (CNPG + VectorChord) is ready, that Immich answers `/api/server/ping`, that the external smoke app (the `repotpl-k8s-app` template, in its own AppProject) answers `/healthz`, and that the Kubernetes metrics and the OpenCost node cost reach Prometheus (in CI, Immich uses `local-path` instead of the NAS). It runs nightly, on demand and on a PR labeled `e2e-full`; those runs are a canary, not a merge gate.
 - **ci-ok**: the aggregate of the jobs above (a skipped `e2e` counts as passed).
 
 Before pushing, `make test-changed` runs the hooks only on what the branch changed.

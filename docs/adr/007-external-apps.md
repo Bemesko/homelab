@@ -17,7 +17,7 @@ Until now every workload lived in this repo (`kubernetes/workloads/`). For our o
   - CI with the same checks as here (kubeconform, kube-linter, sops, gitleaks) and an e2e on k3s.
 - **Only the Application lives here.** Each entry under `apps:` in `kubernetes/apps/values.yaml` becomes an Application (`templates/external-apps.yaml`) that syncs the app repo's `deploy/`.
   - `values.schema.json` requires a `bernats-homelab/*` or `Bemesko/*` repo and a semver tag: promoting a version is a PR here, reviewable like a chart version bump.
-- **The `homelab-apps` AppProject.** It only accepts repos from the org and the personal `Bemesko` account, no cluster-scoped resource other than `Namespace`, and denies the system and platform namespaces.
+- **One AppProject per app** (amended on 2026-12-26, [#285](https://github.com/Bemesko/homelab/issues/285)). It accepts only the repo of the app, only its own namespace, and no cluster-scoped resource other than that `Namespace`. The first version was a single `homelab-apps` project with a list of denied namespaces. The list fell behind, and one app could write in the namespace of another. The chart refuses the names of the platform (`kubernetes/apps/reserved-names.yaml`), which would open its namespaces to an app.
   - *Addendum (2026-11-07):* the personal account was added for `grocery-ops`. Its repos must be public, because the credential (GitHub App) only covers the org.
   - A misbehaving app repo cannot touch ArgoCD, Tailscale, CNPG or the Immich data.
 - **Credentials (optional), created by Ansible from `ansible/secrets/` (the ADR 002 path):**
