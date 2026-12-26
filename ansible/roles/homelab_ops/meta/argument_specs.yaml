@@ -1,0 +1,27 @@
+argument_specs:
+  main:
+    short_description: A fixed list of root operations for a user without root (docs/adr/040)
+    options:
+      homelab_ops_user:
+        type: str
+        default: claude
+        description: User that may run homelab-ops through sudo.
+      homelab_ops_host:
+        type: str
+        default: notebook
+        description: Name of this host in the commands.
+      homelab_ops_actions:
+        type: list
+        elements: str
+        description: Actions this host allows.
+      homelab_ops_services:
+        type: list
+        elements: str
+        description: Units that the action restart accepts, without .service.
+      homelab_ops_disk_areas:
+        type: dict
+        description: Directories that the action disk-usage accepts, by name.
+      homelab_ops_volumes_path:
+        type: str
+        default: /var/lib/rancher/k3s/storage
+        description: Directory with the volumes that the action volume-usage accepts.

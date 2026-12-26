@@ -93,8 +93,9 @@ must_fail() {
   fi
 }
 
-echo "==> Claude Code: no sudo, no privileged groups, no access to k3s.yaml nor to the operator's home"
-must_fail "the claude user can run sudo" claude_as sudo -n true
+echo "==> Claude Code: sudo only for homelab-ops, no privileged groups, no access to k3s.yaml nor to the operator's home"
+must_fail "the claude user can run any command with sudo" claude_as sudo -n true
+must_fail "the claude user can run homelab-ops as another user" claude_as sudo -n -u "$(id -un)" /usr/local/sbin/homelab-ops --help
 if id -nG claude | tr ' ' '\n' | grep -Exq 'docker|adm|lxd|sudo|root'; then
   echo "ERROR: claude is in a privileged group: $(id -nG claude)" >&2
   exit 1
@@ -118,6 +119,38 @@ echo "==> Claude Code: reads the journal of the system, also from the running us
 claude_manager="$(systemctl show "user@${claude_uid}.service" --property=MainPID --value)"
 grep '^Groups:' "/proc/${claude_manager}/status" | grep -qw "$(getent group systemd-journal | cut -d: -f3)" || {
   echo "ERROR: the user manager of claude runs without the systemd-journal group" >&2
+  exit 1
+}
+
+echo "==> Claude Code: homelab-ops does the fixed operations as root, and refuses the rest (docs/adr/040)"
+# From the user slice, where the sessions run.
+ops() { in_claude_slice sudo -n homelab-ops notebook "$@"; }
+ops disk-usage k3s | grep -q '/var/lib/rancher/k3s/agent' || {
+  echo "ERROR: homelab-ops did not measure a directory only root can read" >&2
+  exit 1
+}
+ops images | grep -q argocd || {
+  echo "ERROR: homelab-ops did not list the images of containerd" >&2
+  exit 1
+}
+ops clean-apt
+ops trim
+sudo systemd-run --quiet --unit=e2e-restart sleep infinity
+restart_pid="$(systemctl show e2e-restart --property=MainPID --value)"
+ops restart e2e-restart
+[[ "$(systemctl show e2e-restart --property=MainPID --value)" != "${restart_pid}" ]] || {
+  echo "ERROR: homelab-ops did not restart the service" >&2
+  exit 1
+}
+sudo systemctl stop e2e-restart
+must_fail "homelab-ops restarts a service outside the list" ops restart ssh
+must_fail "homelab-ops takes a path" ops disk-usage /root
+must_fail "homelab-ops runs an unknown action" ops shell
+for path in /usr/local/sbin/homelab-ops /etc/homelab-ops.json /etc/sudoers.d/homelab-ops; do
+  must_fail "the claude user can write ${path}" claude_as test -w "${path}"
+done
+sudo journalctl --identifier=homelab-ops --output=cat --quiet | grep -q "refused claude: \['notebook', 'restart', 'ssh'\]" || {
+  echo "ERROR: the refused call is not in the journal" >&2
   exit 1
 }
 

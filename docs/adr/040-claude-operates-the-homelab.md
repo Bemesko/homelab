@@ -3,7 +3,7 @@
 - **Status:** accepted; delivered in steps, see "Steps"
 - **Date:** 2026-12-26
 - **Issue:** #321 (answers part of #166)
-- **Enforced by:** `scripts/e2e-assert.sh`
+- **Enforced by:** `scripts/e2e-assert.sh`, `tests/homelab_ops/test_homelab_ops.py`
 - **Updates:** [026](026-claude-code-remote-control.md) (what the `claude` user can see and do)
 
 ## Context
@@ -40,9 +40,20 @@ The user is in the group `systemd-journal`, which reads the journal and nothing 
 
 `argocd.argoproj.io/skip-reconcile=true` stops ArgoCD for one Application. The admission policy accepts it from the session only together with `homelab/pause-reason`, never on `root`, and refuses to touch a pause without a reason, which someone else made. kube-state-metrics exports `homelab_argocd_app_paused`, and the alert `argocd-app-paused` fires after 24 hours, whoever paused. It has severity `info`: it shows in Grafana and sends no email ([024](024-slo-based-alerting.md)).
 
+### Work as root: `homelab-ops`
+
+`sudo homelab-ops notebook <action> [argument]` is the only thing sudo runs for the user. It is one Python script, owned by root, with a fixed list of actions: size of directories and volumes, images, cleaning (unused images, journal, apt cache, old snap revisions), `fstrim`, restart of a listed service, and reboot.
+
+- **What the caller sends is looked up in a list.** It never becomes a command, an option or a path. The lists are in `/etc/homelab-ops.json`, from the role `homelab_ops`.
+- **It prints sizes and names of directories,** never the content of a file.
+- **The list of services leaves out the way in to the host:** Tailscale, SSH and the network.
+- **Each call is in the journal** (`journalctl -t homelab-ops`), which Loki keeps.
+
+The first argument is the machine, by a name that is not the real one, so that the same command can serve the others later.
+
 ### Questions to the owner
 
-`/etc/claude-code/managed-settings.json` belongs to root and has the `ask` rules, which Claude Code applies even in the `auto` mode.
+`/etc/claude-code/managed-settings.json` belongs to root and has the `ask` rules, which Claude Code applies even in the `auto` mode: merge, restart of k3s and reboot.
 
 ### Steps
 
@@ -50,7 +61,7 @@ Each one is a pull request, and extends this record:
 
 1. **Done:** telemetry, the journal and the new instructions of the session.
 2. **Done:** in the cluster, CPU and memory, the pause with its alert, and the `ask` rules for merges.
-3. `homelab-ops` on the laptop: one root-owned script with a fixed list of actions and validated arguments, allowed in sudoers.
+3. **Done:** `homelab-ops` on the laptop.
 4. The same script on the Raspberry Pi, over SSH, with a restricted user and a key the session cannot read.
 5. The same on the NAS.
 6. The cloud nodes, only if it is missed.
@@ -68,6 +79,7 @@ An `ask` rule matches the text of a command, so the same program called in anoth
 
 ## Rejected alternatives
 
+- **Commands listed one by one in sudoers:** a pattern for the arguments matches more than it seems, and options such as `du --files0-from` read files.
 - **The same power as the session on the Pi:** it includes every secret.
 - **`nodes/proxy`, or `services/proxy` without names:** the first reaches the kubelet, which can run commands in any pod; the second reaches every app, behind its login.
 - **Opening the pod and service networks to the user:** the filter works by address, so it would open every port of every pod.

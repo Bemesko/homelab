@@ -76,6 +76,8 @@ argument_specs:
           - Bash(gh api */merge*)
           - Bash(gh api *mergePullRequest*)
           - Bash(gh api *enablePullRequestAutoMerge*)
+          - Bash(*homelab-ops*restart*k3s*)
+          - Bash(*homelab-ops*reboot*)
       claude_code_memory_high:
         type: str
         default: 5G

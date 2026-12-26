@@ -1,0 +1,139 @@
+#!/usr/bin/python3 -I
+"""Fixed operations on this host for a user without root (docs/adr/040). Installed by Ansible (role homelab_ops).
+
+Usage: homelab-ops <host> <action> [argument]
+
+It runs as root through sudo, so everything that comes from the caller is looked up in a list. Nothing from the
+caller becomes a command, an option or a path. The configuration (root-owned) says what this host allows.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import syslog
+
+CONFIG = "/etc/homelab-ops.json"
+ENVIRONMENT = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin", "LC_ALL": "C.UTF-8"}
+# Looking must not slow down the apps.
+IDLE = ["nice", "-n", "19", "ionice", "-c", "3"]
+CRICTL = ["k3s", "crictl"]
+
+
+class Refused(Exception):
+    pass
+
+
+def run(command: list[str]) -> int:
+    return subprocess.run(command, env=ENVIRONMENT, stdin=subprocess.DEVNULL, check=False).returncode
+
+
+def output(command: list[str]) -> str:
+    return subprocess.run(command, env=ENVIRONMENT, stdin=subprocess.DEVNULL, check=True, capture_output=True, text=True).stdout
+
+
+def chosen(argument: str, allowed, what: str) -> str:
+    if argument not in allowed:
+        raise Refused(f"unknown {what} '{argument}'; one of: {', '.join(sorted(allowed)) or 'none'}")
+    return argument
+
+
+def disk_usage(config: dict, argument: str) -> int:
+    path = config["disk_areas"][chosen(argument, config["disk_areas"], "area")]
+    return run([*IDLE, "du", "--one-file-system", "--human-readable", "--max-depth=1", "--", path])
+
+
+def volume_usage(config: dict, argument: str) -> int:
+    root = config["volumes_path"]
+    volumes = [entry.name for entry in os.scandir(root) if entry.is_dir(follow_symlinks=False)] if os.path.isdir(root) else []
+    path = os.path.join(root, chosen(argument, volumes, "volume"))
+    return run([*IDLE, "du", "--one-file-system", "--human-readable", "--max-depth=2", "--", path])
+
+
+def restart(config: dict, argument: str) -> int:
+    return run(["systemctl", "restart", "--", f"{chosen(argument, config['services'], 'service')}.service"])
+
+
+def disabled_snaps(listing: str) -> list[tuple[str, str]]:
+    """The revisions snapd keeps after an update: `snap list --all` marks them as disabled."""
+    rows = [line.split() for line in listing.splitlines()[1:]]
+    return [
+        (row[0], row[2])
+        for row in rows
+        if len(row) >= 6 and "disabled" in row[-1].split(",") and re.fullmatch(r"[a-z0-9][a-z0-9-]*", row[0]) and re.fullmatch(r"x?\d+", row[2])
+    ]
+
+
+def clean_snaps(_config: dict, _argument: str) -> int:
+    results = [run(["snap", "remove", name, f"--revision={revision}"]) for name, revision in disabled_snaps(output(["snap", "list", "--all"]))]
+    return max(results, default=0)
+
+
+def simple(*command: str):
+    return lambda _config, _argument: run(list(command))
+
+
+# name: (function, what the argument is or None, help)
+ACTIONS = {
+    "disk-usage": (disk_usage, "area", "size of each directory of an area"),
+    "volume-usage": (volume_usage, "volume", "size of the directories of a volume of the cluster"),
+    "images": (simple(*CRICTL, "images"), None, "images in containerd"),
+    "clean-images": (simple(*CRICTL, "rmi", "--prune"), None, "remove the images no container uses"),
+    "clean-journal": (simple("journalctl", "--vacuum-size=200M"), None, "keep the last 200 MB of the journal"),
+    "clean-apt": (simple("apt-get", "clean"), None, "empty the cache of apt"),
+    "clean-snaps": (clean_snaps, None, "remove the old revisions of the snaps"),
+    "trim": (simple("fstrim", "--all", "--verbose"), None, "tell the disks which blocks are free"),
+    "restart": (restart, "service", "restart a service"),
+    "reboot": (simple("systemctl", "reboot"), None, "reboot this host"),
+}
+
+
+def usage(config: dict) -> str:
+    lines = [f"Usage: homelab-ops {config['host']} <action> [argument]"]
+    for name in config["actions"]:
+        _, argument, text = ACTIONS[name]
+        lines.append(f"  {f'{name} <{argument}>' if argument else name:<24} {text}")
+    lines.append(f"  areas: {', '.join(sorted(config['disk_areas']))}")
+    lines.append(f"  services: {', '.join(sorted(config['services']))}")
+    return "\n".join(lines)
+
+
+def dispatch(config: dict, arguments: list[str]) -> int:
+    if len(arguments) not in (2, 3):
+        raise Refused("expected <host> <action> [argument]")
+    host, action, argument = arguments[0], arguments[1], arguments[2] if len(arguments) == 3 else None
+    chosen(host, [config["host"]], "host")
+    function, wanted, _ = ACTIONS[chosen(action, config["actions"], "action")]
+    if (argument is None) != (wanted is None):
+        raise Refused(f"{action} takes {'a ' + wanted if wanted else 'no argument'}")
+    return function(config, argument)
+
+
+def main(arguments: list[str]) -> int:
+    with open(CONFIG, encoding="utf-8") as file:
+        config = json.load(file)
+    if not arguments or arguments == ["--help"]:
+        print(usage(config))
+        return 0
+    syslog.openlog("homelab-ops")
+    # repr: a line break in an argument must not forge a second entry.
+    who = f"{os.environ.get('SUDO_USER', 'root')}: {arguments!r:.300}"
+    # Before it runs, too: nothing would record a reboot afterwards.
+    syslog.syslog(syslog.LOG_INFO, f"start {who}")
+    try:
+        code = dispatch(config, arguments)
+    except Refused as refusal:
+        syslog.syslog(syslog.LOG_WARNING, f"refused {who}")
+        print(f"homelab-ops: {refusal}", file=sys.stderr)
+        return 2
+    except (OSError, subprocess.CalledProcessError) as error:
+        syslog.syslog(syslog.LOG_ERR, f"failed {who}: {error}")
+        print(f"homelab-ops: {error}", file=sys.stderr)
+        return 1
+    syslog.syslog(syslog.LOG_INFO, f"exit {code} {who}")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
