@@ -5,7 +5,7 @@ useDefault = true
 
 [[rules]]
 id = "age-private-key"
-description = "Chave privada age (nunca deve sair de ~/.config/sops/age/keys.txt)"
+description = "age private key (must never leave ~/.config/sops/age/keys.txt)"
 regex = '''AGE-SECRET-KEY-1[0-9A-Z]{58}'''
 keywords = ["age-secret-key"]
 
