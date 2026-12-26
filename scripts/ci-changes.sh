@@ -32,7 +32,7 @@ profile_for() {
     kubernetes/apps/catalog/*.yaml) catalog_profile "$1" ;;
     kubernetes/values/* | kubernetes/workloads/* | kubernetes/platform/*) echo full ;;
     # Scripts and hooks that only lint/render use.
-    scripts/check-alert-rules.py | scripts/check-no-lockout.sh | scripts/check-sops-encrypted.sh) echo none ;;
+    scripts/check-alert-rules.py | scripts/check-sops-encrypted.sh) echo none ;;
     scripts/kustomize-build.sh | scripts/render-manifests.sh | scripts/validate-manifests.sh) echo none ;;
     scripts/vendor-dashboards.sh | scripts/ksops-stub.py | .pre-commit-config.yaml | Makefile) echo none ;;
     scripts/check-chart-images.py | scripts/update-checksums.sh) echo none ;;

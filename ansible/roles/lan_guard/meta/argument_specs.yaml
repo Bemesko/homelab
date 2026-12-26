@@ -1,0 +1,24 @@
+argument_specs:
+  main:
+    short_description: Fails unless this machine can log in to the host over the home network, without the tailnet (ADR 038)
+    options:
+      lan_guard_address:
+        type: str
+        required: false
+        description: Address of the host in the home network; the default is the one of its default route.
+      lan_guard_known_name:
+        type: str
+        required: false
+        description: Name under which known_hosts has the key of the host.
+      lan_guard_user:
+        type: str
+        required: false
+        description: User of the test login.
+      lan_guard_port:
+        type: int
+        required: false
+        description: Port of the SSH server.
+      lan_guard_timeout:
+        type: int
+        required: false
+        description: Seconds to wait for the connection.

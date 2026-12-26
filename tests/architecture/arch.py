@@ -42,6 +42,26 @@ def tracked_files() -> list[str]:
     return [path for path in output.split("\0") if path and (ROOT / path).is_file()]
 
 
+def without_comments(text: str) -> str:
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+
+
+def ansible_files(*suffixes: str) -> dict[str, str]:
+    return {path: read(path) for path in tracked_files() if path.startswith("ansible/") and path.endswith(suffixes)}
+
+
+def tasks(node):
+    """Every mapping of an Ansible file that is a task, also inside plays and blocks."""
+    if isinstance(node, list):
+        for item in node:
+            yield from tasks(item)
+    elif isinstance(node, dict):
+        if any("." in str(key) or key in ("command", "shell", "service", "systemd") for key in node):
+            yield node
+        for key in ("tasks", "pre_tasks", "post_tasks", "handlers", "block", "rescue", "always"):
+            yield from tasks(node.get(key))
+
+
 def split_rendered(text: str) -> list[tuple[str, dict]]:
     """(source, manifest) of a multi-document render. The source is the template of a Helm chart, "" for kustomize."""
     manifests = []

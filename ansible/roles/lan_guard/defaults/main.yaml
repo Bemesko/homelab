@@ -1,0 +1,8 @@
+# Address of the host in the home network. The default is the one its default route uses now, so the inventory needs nothing.
+lan_guard_address: "{{ (ansible_facts['default_ipv4'] | default({})).get('address', '') }}"
+# Through hostvars: in a task delegated to localhost, ansible_host, ansible_user and ansible_port are those of localhost.
+# Name of the host in the known_hosts of this machine: the same host key proves that both paths reach the same host.
+lan_guard_known_name: "{{ hostvars[inventory_hostname]['ansible_host'] | default(inventory_hostname) }}"
+lan_guard_user: "{{ hostvars[inventory_hostname]['ansible_user'] | default(lookup('ansible.builtin.env', 'USER')) }}"
+lan_guard_port: "{{ hostvars[inventory_hostname]['ansible_port'] | default(22) }}"
+lan_guard_timeout: 10

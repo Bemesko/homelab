@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-14
+- **Amended by:** [038](038-second-way-in-and-nas.md)
 - **Updates:** [011](011-syncthing-nas-ansible.md), which gains a second exception to "Ansible does not touch the NAS"
 - **Issue:** #15
 

@@ -20,7 +20,7 @@ Pi (control)   ──ssh over Tailscale──▶  laptop (Ubuntu 26.04)
 
 ## Safety guarantees
 
-- **No lockout.** The playbook never touches Tailscale, SSH or the firewall. The one change to the host network is the `host_network` role (issue #24, [ADR 017](docs/adr/017-notebook-wired-network.md)), which only adds a DHCP profile for the wired port and a Wi-Fi setting, with a rollback. The `tailscale_check` role only reads the status, and the `no-lockout` hook blocks any task that tries to change those things.
+- **No lockout.** A role changes Tailscale, SSH, the firewall or the network of a host only after `lan_guard` logs in to it over the home network, without the tailnet, and with a timer that undoes the change. An architecture test checks both ([ADR 038](docs/adr/038-second-way-in-and-nas.md)). Today only `host_network` does it ([ADR 017](docs/adr/017-notebook-wired-network.md)).
 - **Nothing identifiable in the repo.** The real inventory lives in `ansible/inventory/local.yaml` (ignored by git and blocked by a hook). The tailnet name (`*.ts.net`) is discovered at runtime and blocked by gitleaks. Kubeconfigs live in `~/.kube/`.
 - **Secrets with SOPS + age.** The control node holds its own age key, and a separate recovery key lives only in the password manager (see [ADR 016](docs/adr/016-control-node-raspberry-pi.md)). Ansible decrypts on the controller and creates the bootstrap Secrets with `no_log` (see [ADR 002](docs/adr/002-sops-age-secrets.md)). App secrets are committed encrypted next to the app, and ArgoCD decrypts them with KSOPS using the cluster's own age key (see [ADR 004](docs/adr/004-ksops.md)).
 - **The laptops never suspend, and a power outage never takes anything down without warning.** The `power` role (cluster laptop and NAS; see [ADR 012](docs/adr/012-power-management.md)):
@@ -338,7 +338,7 @@ If a name does not resolve at home but `dig @1.1.1.1` answers, the router is blo
 
 ### Syncthing on the NAS
 
-The vault reaches the phone through the NAS's Syncthing. Together with power management (the `power` role, `nas_power_enabled`; see [ADR 012](docs/adr/012-power-management.md)), it is what Ansible changes on the NAS: OMV does not manage Syncthing through its UI. See [ADR 011](docs/adr/011-syncthing-nas-ansible.md).
+The vault reaches the phone through the NAS's Syncthing. Together with power management (the `power` role, `nas_power_enabled`; see [ADR 012](docs/adr/012-power-management.md)), it is what Ansible changes on the NAS today: OMV does not manage Syncthing through its UI. See [ADR 011](docs/adr/011-syncthing-nas-ansible.md). Ansible never writes what OMV owns ([ADR 038](docs/adr/038-second-way-in-and-nas.md)).
 
 - **Inventory:** fill in the `nas` group from `inventory.example.yaml`. It takes `ansible_user: root`, `nas_syncthing_home` (a directory on the data disk, off the system USB stick), `nas_syncthing_devices` and `nas_syncthing_folders`.
   - `nas_syncthing_devices` is the **complete** list: a device that is not in it is removed.
@@ -712,7 +712,6 @@ After the bootstrap, everything inside the cluster is **GitOps**: change `kubern
 | `gitleaks` (+ our rules in `.gitleaks.toml`), on every versioned file | No secrets, tailnet name, MAC or home network address, email or DuckDNS name in the repo |
 | `sops-encrypted` | Every `*.sops.yaml` is encrypted (only `apiVersion`/`kind`/`metadata`/`type` may stay in plain text, via `unencrypted_regex`); the CI's public test key is not used outside the demo |
 | `no-local-inventory`, `no-kubeconfig` | Hostname/user and kubeconfigs are not committed |
-| `no-lockout` | No task changes Tailscale, SSH, the firewall or the host network, except the control node's Tailscale and SSH roles (ADR 016) and `host_network` (ADR 017) |
 | `yamllint --strict`, `ansible-lint` (profile `production`) | YAML/Ansible quality, FQCN, `changed_when`, permissions |
 | `shellcheck`, `shfmt` | Scripts |
 | `architecture-tests` | The rules of the repository ([`tests/architecture/`](tests/architecture/), [ADR 037](docs/adr/037-architecture-tests.md)) |

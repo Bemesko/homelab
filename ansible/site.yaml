@@ -70,8 +70,8 @@
       when: otel_host_agent_enabled | bool
       tags: [otel]
 
-# The exceptions to "Ansible does not change the NAS": Syncthing (ADR 011), which
-# the openmediavault UI cannot manage, and power (ADR 012). Without a `nas` group (CI), it does not run.
+# What Ansible manages on the NAS: Syncthing (ADR 011) and power (ADR 012). It never writes what
+# openmediavault owns (ADR 038). Without a `nas` group (CI), it does not run.
 - name: NAS Syncthing and power
   hosts: nas
   become: false

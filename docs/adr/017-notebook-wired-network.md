@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-23
+- **Amended by:** [038](038-second-way-in-and-nas.md)
 - **Updates:** [003](003-remote-control-node.md), which gains a second exception to "Ansible does not touch the host network"
 - **Issue:** #24 (stays open until the failover test passes)
 
