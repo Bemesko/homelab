@@ -124,10 +124,10 @@ Once, by the repository owner. Both are created in GitHub → Settings → Devel
 
 ```bash
 gh variable set RENOVATE_APP_CLIENT_ID --repo Bemesko/homelab --body '<client id>'
-gh secret set RENOVATE_APP_PRIVATE_KEY --repo Bemesko/homelab < bemesko-homelab-renovate.<date>.private-key.pem
+gh secret set RENOVATE_APP_PRIVATE_KEY --repo Bemesko/homelab --env github-apps < bemesko-homelab-renovate.<date>.private-key.pem
 ```
 
-Then delete the downloaded `.pem`. Until the variable exists, the workflow is skipped. To check the setup without changing anything: `gh workflow run renovate.yaml -f dry_run=true`.
+The environment `github-apps` only accepts `main` ([ADR 020](020-github-rules-as-code.md)). Then delete the downloaded `.pem`. Until the variable exists, the workflow is skipped. To check the setup without changing anything: `gh workflow run renovate.yaml -f dry_run=true`.
 
 ### The dispatch App (`bemesko-homelab-dispatch`)
 
