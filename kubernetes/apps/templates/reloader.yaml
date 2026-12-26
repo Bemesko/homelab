@@ -23,8 +23,8 @@ spec:
           - $values/kubernetes/values/reloader.yaml
         valuesObject:
           reloader:
-            # Only where a Deployment asks for it: the apps that read the Secrets written by scripts/sso-clients.sh.
-            # tsidp, the Obsidian and KeePass proxies, Home Assistant and the app proxies (tailscale) exist only with the tailnet. The release namespace is always watched.
+            # Only where a workload asks for it: the ones that read a SOPS Secret when they start.
+            # tsidp, the Obsidian and KeePass proxies, Home Assistant, lan-proxy and the app proxies (tailscale) exist only with the tailnet. The release namespace is always watched.
             namespaces:
               - observability
               - nextcloud
@@ -35,9 +35,13 @@ spec:
               - natsidian
               - keepass
               - home-assistant
+              - lan-proxy
               {{- range (include "apps.catalogNames" . | fromJsonArray) }}
               - {{ . }}
               {{- end }}
+              {{- end }}
+              {{- if .Values.nasStorage.enabled }}
+              - rustfs
               {{- end }}
     - repoURL: {{ .Values.repoURL }}
       targetRevision: {{ .Values.targetRevision }}

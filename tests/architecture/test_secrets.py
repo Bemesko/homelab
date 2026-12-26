@@ -1,6 +1,7 @@
-"""Rules about secrets: A3 (SOPS recipients), A6 (personal data), A7 (OpenTofu state), A8 (Actions secrets), A10 (heartbeat)."""
+"""Rules about secrets: A3 (SOPS recipients), A6 (personal data), A7 (OpenTofu state), A8 (Actions secrets), A10 (heartbeat), E13 (KSOPS)."""
 
 import json
+import posixpath
 import re
 import tomllib
 import unittest
@@ -70,6 +71,17 @@ def heartbeat_missing(content: dict) -> list[Violation]:
     if not str(value or "").startswith("ENC["):
         return [Violation(HEARTBEAT, "HEARTBEAT_URL is empty or missing")]
     return []
+
+
+def not_generated(files: dict[str, dict]) -> list[Violation]:
+    """SOPS files that no KSOPS generator, itself listed in a kustomization, turns into a Secret."""
+
+    def beside(path: str, name: str) -> str:
+        return posixpath.normpath(posixpath.join(posixpath.dirname(path), name))
+
+    generators = {beside(path, name) for path, content in files.items() if path.endswith("/kustomization.yaml") for name in content.get("generators") or []}
+    generated = {beside(path, name) for path in generators if (files.get(path) or {}).get("kind") == "ksops" for name in files[path].get("files") or []}
+    return [Violation(path, "never becomes a Secret in the cluster") for path in files if path.endswith(".sops.yaml") and path not in generated]
 
 
 class SecretsTest(RuleTest):
@@ -151,6 +163,29 @@ class SecretsTest(RuleTest):
         self.assertEqual(heartbeat_missing({"stringData": {"HEARTBEAT_URL": "ENC[x]"}}), [])
         for content in ({}, {"stringData": {"HEARTBEAT_URL": ""}}, {"stringData": {"HEARTBEAT_URL": None}}):
             self.assertBreaks(heartbeat_missing(content), HEARTBEAT)
+
+
+class GeneratorTest(RuleTest):
+    def test_e13_every_secret_is_generated(self):
+        paths = [path for path in tracked_files() if path.startswith("kubernetes/workloads/") and re.search(r"(/kustomization|generator|\.sops)\.yaml$", path)]
+        files = {path: yaml.safe_load(read(path)) for path in paths}
+        self.check(
+            "E13",
+            [path for path in files if path.endswith(".sops.yaml")],
+            not_generated(files),
+            "list the file in a KSOPS generator, and the generator under `generators` of the kustomization next to it",
+        )
+
+    def test_e13_bad_cases(self):
+        files = {
+            "a/kustomization.yaml": {"generators": ["secret-generator.yaml"]},
+            "a/secret-generator.yaml": {"kind": "ksops", "files": ["./ok.sops.yaml"]},
+            "a/ok.sops.yaml": {},
+            "a/forgotten.sops.yaml": {},
+            "b/secret-generator.yaml": {"kind": "ksops", "files": ["./loose.sops.yaml"]},
+            "b/loose.sops.yaml": {},
+        }
+        self.assertBreaks(not_generated(files), "a/forgotten.sops.yaml", "b/loose.sops.yaml")
 
 
 class PersonalDataTest(unittest.TestCase):

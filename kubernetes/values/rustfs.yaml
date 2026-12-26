@@ -16,6 +16,8 @@ mode:
 # Of no use without the NAS: /health/ready, the chart's readiness probe, answers for the drive (docs/adr/025).
 podAnnotations:
   homelab/nas-dependency: required
+  # Reloader (docs/adr/032). On the pod, because the chart has no annotations for the Deployment.
+  secret.reloader.stakater.com/reload: rustfs-root
 
 image:
   rustfs:

@@ -1,21 +1,12 @@
 """Rules about storage and backups, on the rendered manifests: C8, D8, D9, D10, D18, E3 (the cluster side), E4 and E14."""
 
-import pathlib
-
-from arch import RuleTest, Violation, built, installed, rendered, tracked_files
+from arch import RuleTest, Violation, annotations, deployed, pod_template, rendered
 from test_storage import nas_volumes
 
 CLOUD_TAINT = {"key": "node.homelab/location", "value": "cloud", "effect": "NoSchedule"}
 NAS_DEPENDENCY = "homelab/nas-dependency"
 # HTTP readiness endpoints that answer for the disk, by container. RustFS counts its drives towards the read quorum.
 STORAGE_ENDPOINTS = {"rustfs": "/health/ready"}
-
-
-def pod_template(manifest: dict) -> dict | None:
-    spec = manifest.get("spec") or {}
-    if manifest["kind"] == "CronJob":
-        return spec["jobTemplate"]["spec"]["template"]
-    return spec.get("template") if manifest["kind"] in ("Deployment", "StatefulSet", "DaemonSet", "Job") else None
 
 
 def subject(manifest: dict) -> str:
@@ -93,9 +84,7 @@ def undeclared_nas(workloads: list[dict], nas: set[str]) -> list[Violation]:
             endpoint = ((container.get("readinessProbe") or {}).get("httpGet") or {}).get("path")
             ready |= reads("readinessProbe") or (endpoint is not None and endpoint == STORAGE_ENDPOINTS.get(container["name"]))
             killed |= reads("livenessProbe") or reads("startupProbe")
-        # Some charts only take annotations for the pod.
-        notes = {**((template.get("metadata") or {}).get("annotations") or {}), **(manifest["metadata"].get("annotations") or {})}
-        declared = notes.get(NAS_DEPENDENCY)
+        declared = annotations(manifest).get(NAS_DEPENDENCY)
         if declared not in ("required", "partial"):
             violations.append(Violation(name, f"uses the NAS and does not declare `{NAS_DEPENDENCY}: required` or `partial`"))
         elif ready != (declared == "required"):
@@ -147,18 +136,6 @@ def database_problems(manifests: list[dict]) -> dict[str, list[Violation]]:
     return problems
 
 
-def cluster_databases() -> list[dict]:
-    """What the cluster runs: the databases of this repository with the NAS on, and the ones of the catalog."""
-    _, paths = installed([])
-    catalog = {pathlib.Path(path).stem for path in tracked_files() if pathlib.PurePath(path).match("kubernetes/apps/catalog/*.yaml")}
-    platform = [
-        manifest
-        for source, manifest in rendered()
-        if source == "app/templates/database.yaml" and manifest["metadata"]["name"].split("-postgres")[0] in catalog
-    ]
-    return [manifest for path in sorted(paths) for manifest in built(path)] + platform
-
-
 def workloads() -> list[dict]:
     return [manifest for _, manifest in rendered() if pod_template(manifest)]
 
@@ -196,7 +173,7 @@ class StorageTest(RuleTest):
         self.assertBreaks(stuck_in_the_cloud(cases, {"photos"}), *(f"Deployment/{name}" for name in broken))
 
     def test_databases(self):
-        manifests = cluster_databases()
+        manifests = [item.manifest for item in deployed()]
         clusters = [manifest for manifest in manifests if manifest["kind"] == "Cluster"]
         problems = database_problems(manifests)
         fixes = {

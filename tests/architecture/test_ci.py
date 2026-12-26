@@ -1,13 +1,14 @@
-"""Rules of the CI: G2 (ci-ok waits for every job) and G3 (which changes run the e2e)."""
+"""Rules of the CI: D15 (names of the shared workflows), G2 (ci-ok waits for every job) and G3 (which changes run the e2e)."""
 
 import os
 import pathlib
+import re
 import subprocess
 import tempfile
 import unittest
 
 import yaml
-from arch import ROOT, RuleTest, Violation, read
+from arch import ROOT, RuleTest, Violation, read, tracked_files
 
 GATE = "ci-ok"
 
@@ -38,6 +39,41 @@ class GateTest(RuleTest):
     def test_g2_bad_cases(self):
         self.assertBreaks(jobs_outside_the_gate({"lint": {}, "new": {}, GATE: {"if": "always()", "needs": ["lint"]}}), "new")
         self.assertBreaks(jobs_outside_the_gate({"lint": {}, GATE: {"needs": ["lint"]}}), GATE)
+
+
+def misnamed_workflows(workflows: dict[str, str], others: dict[str, str]) -> list[Violation]:
+    """A reusable workflow is for the other repositories unless this one calls it."""
+    called = {name for text in workflows.values() for name in re.findall(r"uses: \./\.github/workflows/(\S+)", text)}
+    shared = {name for text in (workflows | others).values() for name in re.findall(r"Bemesko/homelab/\.github/workflows/([\w.-]+)@", text, re.IGNORECASE)}
+    violations = []
+    for name, text in workflows.items():
+        triggers = yaml.safe_load(text).get(True) or {}  # YAML reads the key `on` as a boolean
+        if "workflow_call" in triggers and not name.startswith("lib-") and (name in shared or name not in called):
+            violations.append(Violation(name, "is a workflow for other repositories without the prefix `lib-`"))
+    return violations
+
+
+class SharedWorkflowsTest(RuleTest):
+    def test_d15_names(self):
+        workflows = {pathlib.PurePath(path).name: read(path) for path in tracked_files() if path.startswith(".github/workflows/")}
+        documents = {path: read(path) for path in tracked_files() if path.startswith("pipelines/") and path.endswith((".md", ".yaml"))}
+        self.check(
+            "D15",
+            [name for name in workflows if name.startswith("lib-")],
+            misnamed_workflows(workflows, documents),
+            "rename it to .github/workflows/lib-<name>.yaml: the prefix tells which files the apps depend on (pipelines/README.md)",
+        )
+
+    def test_d15_bad_cases(self):
+        reusable = "on:\n  workflow_call:\n"
+        workflows = {
+            "lib-ok.yaml": reusable,
+            "internal.yaml": reusable,
+            "ci.yaml": "on: {push: {}}\njobs: {a: {\n uses: ./.github/workflows/internal.yaml\n}}\n",
+            "orphan.yaml": reusable,
+            "both.yaml": reusable + "# uses: ./.github/workflows/both.yaml\n",
+        }
+        self.assertBreaks(misnamed_workflows(workflows, {"doc": "uses: Bemesko/homelab/.github/workflows/both.yaml@v1"}), "orphan.yaml", "both.yaml")
 
 
 APPS_VALUES = "kubernetes/apps/values.yaml"
