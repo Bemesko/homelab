@@ -23,10 +23,11 @@ k3s_server_url: >-
      else '' }}
 k3s_node_labels: []
 k3s_node_taints: []
-# Kubelet image garbage collection (percent of the filesystem that holds containerd). The k3s defaults
-# (85/80) never fire on this 113G disk before the Renovate rollouts have piled up old image versions.
+# Kubelet image garbage collection (percent of the whole filesystem, not only of the images). Keep the k3s
+# defaults (ADR 010): with 70/60 the target cannot be met, because almost all images are in use, and the
+# kubelet retries every 5 minutes, also while a rollout already saturates the SSD.
 # GC starts above the high threshold and deletes unused images until usage is below the low one.
-k3s_image_gc_high_threshold: 70
-k3s_image_gc_low_threshold: 60
+k3s_image_gc_high_threshold: 85
+k3s_image_gc_low_threshold: 80
 # The version 3 is the one of the format of the containerd configuration.
 k3s_containerd_dropins: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d
