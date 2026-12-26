@@ -76,6 +76,26 @@ class SharedWorkflowsTest(RuleTest):
         self.assertBreaks(misnamed_workflows(workflows, {"doc": "uses: Bemesko/homelab/.github/workflows/both.yaml@v1"}), "orphan.yaml", "both.yaml")
 
 
+def unused_mirrors(mirrors: dict, image_registry: str) -> list[Violation]:
+    return [Violation(name, f"no image comes from it (the Redis of ArgoCD comes from {image_registry})") for name in mirrors if name != image_registry]
+
+
+class RegistryMirrorTest(RuleTest):
+    def test_the_mirror_of_the_e2e_matches_the_image(self):
+        inventory = yaml.safe_load(read("ansible/inventory/ci.yaml"))
+        mirrors = inventory["all"]["children"]["k3s_server"]["hosts"]["ci"]["k3s_registry_mirrors"]
+        redis = yaml.safe_load(read("kubernetes/values/argocd.yaml"))["redis"]["image"]["repository"]
+        self.check(
+            "ci-mirror",
+            mirrors,
+            unused_mirrors(mirrors, redis.split("/")[0]),
+            "containerd ignores a mirror under another name, and the runners get 429 from the registry: use the registry of the image",
+        )
+
+    def test_the_mirror_of_the_e2e_bad_cases(self):
+        self.assertBreaks(unused_mirrors({"old.example": {}}, "new.example"), "old.example")
+
+
 APPS_VALUES = "kubernetes/apps/values.yaml"
 CATALOG_APP = "kubernetes/apps/catalog/demo.yaml"
 BASE = {
