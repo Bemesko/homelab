@@ -62,7 +62,7 @@
     {
       "customType": "regex",
       "description": "Image passed as a command-line flag by the e2e assertions",
-      "managerFilePatterns": ["/^scripts/e2e-assert\\.sh$/"],
+      "managerFilePatterns": ["/^scripts/e2e-assert(-[a-z]+)?\\.sh$/"],
       "matchStrings": [
         "--image=(?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],

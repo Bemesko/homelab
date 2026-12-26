@@ -29,13 +29,13 @@ helm_version: v4.3.2
 helm_sha256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
 # Same image version as the cluster collectors (kubernetes/values/otel-*.yaml)
 # renovate: datasource=github-releases depName=open-telemetry/opentelemetry-collector-releases extractVersion=^v(?<version>.+)$
-otel_host_agent_version: 0.163.2
-otel_host_agent_deb_sha256_amd64: 5a175c93c5a560368c1bdbf0ec25fdc06e7b7d852f424bf7dbc36da6fd495db7
-otel_host_agent_deb_sha256_arm64: bd8dbff4f118dc5b6e414ba9fb2d74ca33dfb116b781c6b5024e0285e2478430
+otel_host_agent_version: 0.167.0
+otel_host_agent_deb_sha256_amd64: 2e4ef4cf8de3249834de36409ea2b58b0acc77910630a1bbc6a60f89ef92f943
+otel_host_agent_deb_sha256_arm64: ad0588e2234122f28447cf8c7c536e618f88b06140fbe7b815cefad452a7b598
 # NAS Syncthing (.deb from the GitHub release)
 # renovate: datasource=github-releases depName=syncthing/syncthing extractVersion=^v(?<version>.+)$
-nas_syncthing_version: 2.1.3
-nas_syncthing_deb_sha256: ed148130661a27cd3961fda58bd91c17b205fa3d7ab312a1d6cbf21e59731f30
+nas_syncthing_version: 2.2.0
+nas_syncthing_deb_sha256: f7e4ad217601edc9ca47153cf1525cd809fc2cc7ade84fb262d7fb58d27781ec
 
 # true only on the laptop (ansible/inventory/local.yaml, as a host var): installs the
 # OpenTelemetry Collector on the host. CI has no tailnet to reach the "otel" gateway.
@@ -70,8 +70,8 @@ claude_code_enabled: false
 # Claude Code: the npm dist-tag `stable`, a release at a time (auto-update is off). The binary is the
 # one published at downloads.claude.ai; its sha256 is the one in that release's manifest.json.
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-claude_code_version: 2.1.326
-claude_code_sha256: b6b3647d981130dc44fc670846ae97b6cde531ffb667cf9c4d17cfcafb38cb37
+claude_code_version: 2.1.352
+claude_code_sha256: 8bc94a846d365351c589c3e249b3c15de0f4fa7b17e32b903ad137d9cfdfa2fa
 # Rootless Docker (static builds) for that user: never the system dockerd.
 # renovate: datasource=github-releases depName=moby/moby extractVersion=^docker-v(?<version>.+)$
 claude_code_docker_version: 29.10.1
