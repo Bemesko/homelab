@@ -31,5 +31,5 @@ A limit in days is not a limit: it depends on how much is written, and on a clea
 - A busy day shortens the history of the local journal.
 - logrotate runs once a day, so a log file can pass its limit until the next run.
 - The drop-in files of journald are named `99-*`. The one of the Raspberry Pi was `10-*`, and Raspberry Pi OS overrode it: its journal was in RAM and lost on every reboot.
-- The containers already had a limit: the kubelet rotates their logs at 10 MB, with 5 files, and the Docker of the `claude` user lives in a disk image of a fixed size ([026](026-claude-code-on-the-laptop.md)).
+- The containers already had a limit: the kubelet rotates their logs at 10 MB, with 5 files, and the Docker of the `claude` user lives in a disk image of a fixed size ([026](026-claude-code-remote-control.md)).
 - The test reads the Ansible files. It does not see a program that writes a log of its own because of how it was built.

@@ -28,3 +28,5 @@ k3s_node_taints: []
 # GC starts above the high threshold and deletes unused images until usage is below the low one.
 k3s_image_gc_high_threshold: 70
 k3s_image_gc_low_threshold: 60
+# The version 3 is the one of the format of the containerd configuration.
+k3s_containerd_dropins: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d

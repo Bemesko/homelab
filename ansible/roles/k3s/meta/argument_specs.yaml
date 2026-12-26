@@ -56,3 +56,7 @@ argument_specs:
         description: Disk usage percent the image garbage collection tries to reach (must be below the high one)
         type: int
         default: 60
+      k3s_containerd_dropins:
+        description: Directory that the containerd configuration of k3s imports
+        type: str
+        default: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d
