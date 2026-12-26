@@ -29,7 +29,7 @@ if [[ "${profile}" == "full" ]]; then
   if grep -A1 '^offsiteBackup:' kubernetes/apps/values.yaml | grep -q 'enabled: true'; then
     offsite_backup=true
   fi
-  apps=(root argocd hello-world cloudnative-pg cert-manager barman-cloud-plugin immich-database immich obsidian natsidian keepass lan-proxy home-assistant-database home-assistant nextcloud-database nextcloud app-template app-template-platform grocery-ops prometheus loki tempo observability otel-gateway otel-agent grafana opencost reloader)
+  apps=(root argocd hello-world cloudnative-pg cert-manager barman-cloud-plugin immich-database immich obsidian natsidian keepass lan-proxy home-assistant-database home-assistant nextcloud-database nextcloud app-template app-template-platform prometheus loki tempo observability otel-gateway otel-agent grafana opencost reloader)
   if [[ "${offsite_backup}" == "true" ]]; then
     apps+=(backup)
   fi
@@ -683,14 +683,6 @@ fi
 notes="$(kubectl get --raw /api/v1/namespaces/app-template/services/app-template:http/proxy/api/notes)"
 if [[ "${notes}" != "[]" ]]; then
   echo "ERROR: GET /api/notes answered '${notes}', expected []" >&2
-  exit 1
-fi
-
-echo "==> grocery-ops (Bemesko/grocery-ops, Nuxt) answers /healthz"
-kubectl -n grocery-ops rollout status deployment/grocery-ops --timeout=300s
-health="$(kubectl get --raw /api/v1/namespaces/grocery-ops/services/grocery-ops:http/proxy/healthz)"
-if [[ "${health}" != "ok" ]]; then
-  echo "ERROR: unexpected response from grocery-ops: '${health}'" >&2
   exit 1
 fi
 

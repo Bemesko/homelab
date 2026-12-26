@@ -9,9 +9,9 @@ groups:
   - record: slo:sli_error:ratio_rate5m
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops"}[5m]))
+        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops|grocery-ops-sso"}[5m]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops"}[5m]))
+        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops|grocery-ops-sso"}[5m]))
       )
       )
     labels:
@@ -23,9 +23,9 @@ groups:
   - record: slo:sli_error:ratio_rate30m
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops"}[30m]))
+        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops|grocery-ops-sso"}[30m]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops"}[30m]))
+        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops|grocery-ops-sso"}[30m]))
       )
       )
     labels:
@@ -37,9 +37,9 @@ groups:
   - record: slo:sli_error:ratio_rate1h
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops"}[1h]))
+        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops|grocery-ops-sso"}[1h]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops"}[1h]))
+        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops|grocery-ops-sso"}[1h]))
       )
       )
     labels:
@@ -51,9 +51,9 @@ groups:
   - record: slo:sli_error:ratio_rate2h
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops"}[2h]))
+        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops|grocery-ops-sso"}[2h]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops"}[2h]))
+        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops|grocery-ops-sso"}[2h]))
       )
       )
     labels:
@@ -65,9 +65,9 @@ groups:
   - record: slo:sli_error:ratio_rate6h
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops"}[6h]))
+        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops|grocery-ops-sso"}[6h]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops"}[6h]))
+        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops|grocery-ops-sso"}[6h]))
       )
       )
     labels:
@@ -79,9 +79,9 @@ groups:
   - record: slo:sli_error:ratio_rate1d
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops"}[1d]))
+        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops|grocery-ops-sso"}[1d]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops"}[1d]))
+        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops|grocery-ops-sso"}[1d]))
       )
       )
     labels:
@@ -93,9 +93,9 @@ groups:
   - record: slo:sli_error:ratio_rate3d
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops"}[3d]))
+        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops|grocery-ops-sso"}[3d]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops"}[3d]))
+        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops|grocery-ops-sso"}[3d]))
       )
       )
     labels:
@@ -107,9 +107,9 @@ groups:
   - record: slo:sli_error:ratio_rate30d
     expr: |-
       (max(
-        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops"}[30d]))
+        sum by (probe) (increase(probe_failures_total{probe=~"grocery-ops|grocery-ops-sso"}[30d]))
         /
-        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops"}[30d]))
+        sum by (probe) (increase(probe_checks_total{probe=~"grocery-ops|grocery-ops-sso"}[30d]))
       )
       )
     labels:
