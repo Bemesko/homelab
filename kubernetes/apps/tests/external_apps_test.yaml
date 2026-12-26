@@ -134,6 +134,9 @@ tests:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "-1"
       - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-options"]
+          value: PruneLast=true
+      - equal:
           path: metadata.finalizers
           value: [resources-finalizer.argocd.argoproj.io]
       - equal:

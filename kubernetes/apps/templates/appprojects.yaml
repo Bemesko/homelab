@@ -13,6 +13,9 @@ metadata:
   annotations:
     # Before the Applications that use it (external-apps.yaml, app-sets.yaml).
     argocd.argoproj.io/sync-wave: "-1"
+    # Deleted after everything else is applied. In its own wave, the sync would wait for a project still in use, and
+    # never reach the ApplicationSet that lets go of it.
+    argocd.argoproj.io/sync-options: PruneLast=true
   finalizers:
     # An app that leaves takes its AppProject along. ArgoCD keeps it until no Application uses it: without the project,
     # the Application could not delete its resources.
