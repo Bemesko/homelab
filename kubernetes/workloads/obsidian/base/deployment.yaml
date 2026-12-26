@@ -7,6 +7,8 @@ kind: Deployment
 metadata:
   name: obsidian
   annotations:
+    # Of no use without the NAS: the readiness probe checks it (docs/adr/025).
+    homelab/nas-dependency: required
     # The image starts as root (s6-overlay fixes /config and switches to the PUID) and
     # writes to the rootfs; allowPrivilegeEscalation=false still applies (no sudo).
     ignore-check.kube-linter.io/run-as-non-root: "the linuxserver s6-overlay starts as root and switches to the PUID"

@@ -11,6 +11,10 @@ image:
 testFramework:
   enabled: false
 
+# SQLite on the volume: never two Grafanas on the same file.
+deploymentStrategy:
+  type: Recreate
+
 persistence:
   enabled: true
   type: pvc

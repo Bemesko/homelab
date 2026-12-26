@@ -7,6 +7,8 @@ kind: Deployment
 metadata:
   name: home-assistant
   annotations:
+    # The automations keep running from memory while the NAS is away (docs/adr/025).
+    homelab/nas-dependency: partial
     ignore-check.kube-linter.io/run-as-non-root: "the official HA image runs as root (s6-overlay)"
     ignore-check.kube-linter.io/no-read-only-root-fs: "HA installs integration dependencies at runtime"
 spec:

@@ -5,10 +5,17 @@ replicaCount: 1
 mode:
   standalone:
     enabled: true
+    # Never two servers on the same data directory, not even while the old one ends.
+    strategy:
+      type: Recreate
     existingClaim:
       dataClaim: rustfs-data
   distributed:
     enabled: false
+
+# Of no use without the NAS: /health/ready, the chart's readiness probe, answers for the drive (docs/adr/025).
+podAnnotations:
+  homelab/nas-dependency: required
 
 image:
   rustfs:

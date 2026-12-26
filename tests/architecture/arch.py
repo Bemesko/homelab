@@ -91,6 +91,26 @@ def rendered() -> list[tuple[str, dict]]:
         return [manifest for text in pool.map(render, ["local", "upstream"]) for manifest in split_rendered(text)]
 
 
+def installed(settings: list[str]) -> tuple[set[str], set[str]]:
+    """(charts, paths of this repository) that the app-of-apps installs with these settings."""
+    command = ["helm", "template", "apps", "kubernetes/apps", *(part for setting in settings for part in ("--set", setting))]
+    output = subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    charts, paths = set(), set()
+    for manifest in yaml.safe_load_all(output):
+        if manifest and manifest["kind"] == "Application":
+            for source in manifest["spec"].get("sources") or [manifest["spec"]["source"]]:
+                charts |= {source["chart"]} if "chart" in source else set()
+                paths |= {source["path"]} if str(source.get("path", "")).startswith("kubernetes/workloads/") else set()
+    return charts, paths
+
+
+@functools.cache
+def built(path: str) -> list[dict]:
+    """The manifests of a kustomization of this repository."""
+    output = subprocess.run(["scripts/kustomize-build.sh", path], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    return [manifest for manifest in yaml.safe_load_all(output) if manifest]
+
+
 def load_exceptions(rule: str) -> dict[str, str]:
     """{subject: reason} of a rule."""
     entries = (yaml.safe_load(EXCEPTIONS_FILE.read_text(encoding="utf-8")) or {}).get(rule) or []

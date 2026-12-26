@@ -2,10 +2,8 @@
 
 import json
 import re
-import subprocess
 
-import yaml
-from arch import ROOT, RuleTest, Violation, read, rendered
+from arch import RuleTest, Violation, built, installed, read, rendered
 from test_versions import merges_alone
 
 IMAGE_KEYS = {"image", "imageName", "reference"}
@@ -43,25 +41,11 @@ def without_digest(manifests: list[tuple[str, dict]]) -> list[Violation]:
     ]
 
 
-def installed(settings: list[str]) -> tuple[set[str], set[str]]:
-    """(charts, paths of this repository) that the app-of-apps installs with these settings."""
-    command = ["helm", "template", "apps", "kubernetes/apps", *(part for setting in settings for part in ("--set", setting))]
-    output = subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True).stdout
-    charts, paths = set(), set()
-    for manifest in yaml.safe_load_all(output):
-        if manifest and manifest["kind"] == "Application":
-            for source in manifest["spec"].get("sources") or [manifest["spec"]["source"]]:
-                charts |= {source["chart"]} if "chart" in source else set()
-                paths |= {source["path"]} if str(source.get("path", "")).startswith("kubernetes/workloads/") else set()
-    return charts, paths
-
-
 def dependencies(charts: set[str], paths: set[str]) -> set[str]:
     """The charts, and the repositories of the images that they and the paths bring."""
     names = {repository(image) for source, manifest in rendered() if source.split("/")[0] in charts for image in images(manifest)}
     for path in paths:
-        output = subprocess.run(["scripts/kustomize-build.sh", path], cwd=ROOT, check=True, capture_output=True, text=True).stdout
-        names |= {repository(image) for manifest in yaml.safe_load_all(output) if manifest for image in images(manifest)}
+        names |= {repository(image) for manifest in built(path) for image in images(manifest)}
     return charts | names
 
 
