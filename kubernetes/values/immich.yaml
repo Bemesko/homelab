@@ -49,8 +49,12 @@ machine-learning:
 server:
   controllers:
     main:
+      # RollingUpdate would run two servers on the same files for a moment.
+      strategy: Recreate
       # Reloader (docs/adr/032) restarts Immich when the sign-in Secret changes.
       annotations:
+        # Its readiness does not look at the NAS: issue #283 decides that (docs/adr/025).
+        homelab/nas-dependency: partial
         secret.reloader.stakater.com/reload: immich-sso
       # Sign-in with Tailscale (docs/adr/031). Immich takes ONE config file and, with it, locks every setting in the
       # UI, so the plain settings above (a ConfigMap, in Git) and the `oauth` block (a SOPS Secret, with the client

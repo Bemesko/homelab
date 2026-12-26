@@ -16,6 +16,13 @@ The Obsidian `readinessProbe` runs `stat -f` on the mounted vault, every 30s wit
 - When it fails three times the pod leaves the Service, the Tailscale Ingress cannot reach a backend and answers `502`, and the existing probe counts a failure.
 - Liveness stays on the TCP port: restarting the pod cannot fix the NAS.
 
+Since 2026-12-26 every workload with a volume on the NAS declares what it is worth without it, in the annotation `homelab/nas-dependency`, and a test compares it with the probes (`tests/architecture/rendered_storage.py`):
+
+- `required` (Obsidian, KeePass, RustFS): of no use without the NAS, so the readiness probe checks it. RustFS does it with its own `/health/ready`.
+- `partial` (Immich, Nextcloud, Home Assistant): it still does something, so the readiness probe leaves the NAS out.
+
+No liveness or startup probe reads the NAS.
+
 ## Rejected alternatives
 
 - **An authenticated HTTP probe:** proves the login, not the vault, and adds a secret on the control node.
