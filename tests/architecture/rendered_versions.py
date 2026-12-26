@@ -3,14 +3,12 @@
 import json
 import re
 
-from arch import RuleTest, Violation, built, installed, read, rendered
+from arch import CI_SETTINGS, RuleTest, Violation, built, installed, read, rendered
 from test_versions import merges_alone
 
 IMAGE_KEYS = {"image", "imageName", "reference"}
 # A full reference with a tag inside any other field: an environment variable or an argument of an operator.
 REFERENCE = re.compile(r"(?<![\w/.:-])((?:[a-z0-9.-]+\.[a-z]{2,}/)?[a-z0-9._-]+(?:/[a-z0-9._-]+)+:v?\d[\w.-]*)(@sha256:[0-9a-f]{64})?")
-# The e2e turns the tailnet and the NAS off (.github/workflows/e2e.yaml, ansible/inventory/ci.yaml).
-CI_SETTINGS = ["tailscaleOperator.enabled=false", "nasStorage.enabled=false"]
 
 
 def images(node, key: str = ""):
@@ -76,8 +74,8 @@ class RenderedVersionsTest(RuleTest):
         self.assertBreaks(without_digest([("", manifest)]), "short", "ghcr.io/x/postgres:18", "x/proxy:v1.2", "quay.io/x/solver:v1")
 
     def test_b7_what_the_ci_never_installs(self):
-        charts, paths = installed([])
-        ci_charts, ci_paths = installed(CI_SETTINGS)
+        charts, paths = installed()
+        ci_charts, ci_paths = installed(*CI_SETTINGS)
         untested = dependencies(charts, paths) - dependencies(ci_charts, ci_paths)
         self.check(
             "B7",

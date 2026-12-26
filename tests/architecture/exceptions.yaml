@@ -27,3 +27,91 @@ C1:
     reason: installs the package that rootless Docker needs, never a rule (docs/adr/026)
   - subject: "ansible/roles/control_node_access/tasks/main.yaml: path: \"{{ ansible_facts['user_dir'] }}/.ssh/authorized_keys\""
     reason: only adds the keys of the control node, never removes one (docs/adr/016)
+
+# Services reachable from outside the cluster without an Ingress. None is on the internet.
+E2:
+  - subject: Service/keepass/keepass-lan
+    reason: KeePass on the home network, with its password (docs/adr/027)
+  - subject: Service/lan-proxy/lan-proxy
+    reason: the HTTPS entry of the home network (docs/adr/027)
+  - subject: Service/natsidian/obsidian-lan
+    reason: the second Obsidian on the home network, with its password (docs/adr/027)
+  - subject: Service/observability/otel
+    reason: a Tailscale address where the hosts send their telemetry (docs/adr/008)
+  - subject: Service/obsidian/obsidian-lan
+    reason: Obsidian on the home network, with its password (docs/adr/027)
+
+# Pods that use the network or the files of the host.
+E5:
+  - subject: Deployment/home-assistant/home-assistant
+    reason: finds the devices of the house (hostNetwork) and uses the Bluetooth of the laptop (the D-Bus socket)
+  - subject: DaemonSet/observability/otel-agent-agent
+    reason: reads the logs of the pods to send them to Loki (approved by the owner on 2026-12-26)
+
+# Ingresses that do not go through oauth2-proxy (docs/adr/031).
+E15:
+  - subject: Application/argocd
+    reason: has its own login (approved by the owner on 2026-12-26)
+  - subject: Application/grafana
+    reason: has its own login (approved by the owner on 2026-12-26)
+  - subject: Application/immich
+    reason: has its own login (approved by the owner on 2026-12-26)
+  - subject: Application/opencost
+    reason: no login on purpose, it only shows estimated costs to who is on the tailnet (docs/adr/013, approved by the owner on 2026-12-26)
+  - subject: Ingress/hello-world/hello-world
+    reason: a demo page with nothing to protect
+  - subject: Ingress/home-assistant/home-assistant
+    reason: has its own login
+  - subject: Ingress/nextcloud/nextcloud
+    reason: has its own login
+
+# Alerts that send email: no SLO sees the problem and someone has to act (docs/adr/024).
+F2:
+  - subject: slo-fast-burn
+    reason: an app is failing now
+  - subject: slo-slow-burn
+    reason: an app has failed too often for three days
+  - subject: pipeline-dead
+    reason: without metrics no other alert works
+  - subject: prometheus-tsdb-failing
+    reason: Prometheus is losing data while it still answers
+  - subject: loki-panic
+    reason: Loki crashes and comes back, so its probes may not notice
+  - subject: host-disk-critical
+    reason: a full disk stops everything on the host
+  - subject: host-disk-fill-24h
+    reason: there is still time to free space
+  - subject: host-on-battery
+    reason: the laptop shuts down when the battery ends
+  - subject: control-node-silent
+    reason: nothing else notices that the Pi stopped, and it runs the probes of the SLOs
+  - subject: control-node-apply-failed
+    reason: a playbook stopped halfway, maybe with nobody watching
+  - subject: wol-host-no-answer
+    reason: a host stayed off after a power cut and has to be turned on by hand
+  - subject: backup-offsite-failed
+    reason: the only copy outside the house is getting old
+  - subject: restore-drill-missing-grocery-ops
+    reason: nobody knows whether the backup can still be restored
+  - subject: nas-primary-full
+    reason: uploads are about to fail
+  - subject: nas-replica-full
+    reason: the next copy to the replica may fail
+  - subject: nas-disk-fill-90d
+    reason: buying a disk takes time
+  - subject: nas-replica-missing
+    reason: the replica disk is gone and the copies stopped
+  - subject: nas-rsync-stale
+    reason: the replica is getting old
+  - subject: nas-rsync-error
+    reason: some files did not reach the replica
+  - subject: nas-rsync-skipped
+    reason: the copy to the replica did not even start
+  - subject: nas-smart-failed
+    reason: the disk says it is dying
+  - subject: nas-smart-errors-growing
+    reason: the disk is starting to fail
+  - subject: nas-smart-crc-growing
+    reason: a bad cable, which can corrupt data
+  - subject: nas-ssd-wear
+    reason: the SSD needs a replacement soon

@@ -22,3 +22,7 @@ patches:
         value:
           - secretRef:
               name: obsidian-auth
+      # Reloader (docs/adr/032) restarts it when the password changes.
+      - op: add
+        path: /metadata/annotations/secret.reloader.stakater.com~1reload
+        value: obsidian-auth

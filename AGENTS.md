@@ -14,13 +14,13 @@
 - `kubernetes/workloads/<app>/{base,overlays/tailscale}`: `base` is what CI uses (no Tailscale)
 - Apps from other repos in the org or the personal `Bemesko` account, public only (template `bernats-homelab/repotpl-k8s-app`): one file `kubernetes/apps/catalog/<app>.yaml` (platform contract v1, ADR 033: the platform gives Postgres with a mandatory backup, Ingress, sign-in, probe and SLO; the app repo only has `deploy/base` with the placeholder image `app-image`). `bernats-finances` stays under `apps:` in `kubernetes/apps/values.yaml` until ADR 033 phase 4 (the chart refuses any other name). Their secrets: `scripts/app-secrets.sh <app>` on the Pi
 - `infra/`: OpenTofu run from the control node, state encrypted and committed (`hetzner`, `github`, and `oracle` for the cloud worker node, ADR 029; `cloud-init/` is their shared first-boot template)
-- `pipelines/`: pipeline pieces the app repositories use by reference (composite actions; reusable workflows must be `.github/workflows/lib-*.yaml`). Never copy them into an app repo
+- `pipelines/`: pipeline pieces the app repositories use by reference (composite actions and reusable workflows). Never copy them into an app repo
 - `docs/adr/NNN-*.md`: architecture decisions and `docs/post-mortem/YYYY-MM-DD-slug.md`: post mortems. Both are published on the portfolio site (ADR 028)
 
 # Constraints
 
 - **When an architecture test fails, fix the change, not the test.** NEVER add an exception, raise a limit, or loosen, skip or delete a rule in `tests/architecture/` unless the owner approved that specific exception in the conversation. If the rule looks wrong or cannot be met, stop and ask, with the reason. A green CI is never the reason
-- Cloud worker nodes (ADR 029) are k3s agents. They carry the `node.homelab/location=cloud` taint, so a workload lands there only by toleration, and nothing there may need the NAS, the LAN or `local-path`. Their first boot (Tailscale, the Ansible user, the iptables rule on Oracle) is cloud-init, never Ansible. Keep every size inside the free tier (the OpenTofu validations enforce it)
+- Cloud worker nodes (ADR 029) are k3s agents. They carry the `node.homelab/location=cloud` taint, so a workload lands there only by toleration, and nothing there may need the LAN. Their first boot (Tailscale, the Ansible user, the iptables rule on Oracle) is cloud-init, never Ansible. Keep every size inside the free tier (the OpenTofu validations enforce it)
 - Never version the hostname or the user (gitleaks and hooks catch other personal data); the real inventory is `ansible/inventory/local.yaml` (gitignored)
 - After editing a version by hand run `scripts/update-checksums.sh <depName>` (ADR 021)
 - Variables registered/defined in roles carry the role prefix (ansible-lint `production`)
@@ -30,8 +30,8 @@
 - SLOs and probes of a catalog app are derived from its file (`scripts/generate-slos.sh`, `otel_host_agent_catalog_probes`): never write a spec or a probe by hand for one
 - Grafana dashboards: only through `scripts/vendor-dashboards.sh` (version + sha256 in `dashboards.lock`, tweaks in `patches/*.jq`); never paste dashboard JSON by hand (our own dashboards live in `dashboards/<folder>/`, outside the lock). Alert rules: `base/alerts/*.yaml`, with `severity` critical, warning or info
 - External apps always by `vX.Y.Z` tag (never a branch) and in the `homelab-apps` AppProject; the GitHub App and GHCR credentials only in `ansible/secrets/` (optional)
-- SLOs (ADR 024): edit only `observability/base/slos/specs/`, then `scripts/generate-slos.sh`. Email comes from the burn-rate rules in `alerts/slo.yaml`: a new cause alert is `info` unless no SLO can see the problem and someone has to act
-- App secrets: `*.sops.yaml` next to the app + a KSOPS generator; encrypt at the final path (`.sops.yaml` picks the recipients)
+- SLOs (ADR 024): edit only `observability/base/slos/specs/`, then `scripts/generate-slos.sh`.
+- App secrets: `*.sops.yaml` next to the app; encrypt at the final path (`.sops.yaml` picks the recipients)
 - Edit secrets on the Pi; no other machine holds an age key (issue #32)
 - The hostname, paths and Syncthing IDs of the NAS live in `local.yaml`
 - GitHub branch rules (rulesets) only through `infra/github/` (OpenTofu, `make github-plan`/`github-apply`, ADR 020); never in the UI or with `gh api`. `main` takes PRs with `ci-ok` green only: work on a branch, never push to `main`. The token and the state passphrase live only in `infra/github/secrets.sops.yaml`

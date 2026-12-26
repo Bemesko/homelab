@@ -16,6 +16,8 @@ from typing import NamedTuple
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+# The e2e turns the tailnet and the NAS off (.github/workflows/e2e.yaml, ansible/inventory/ci.yaml).
+CI_SETTINGS = ("tailscaleOperator.enabled=false", "nasStorage.enabled=false")
 EXCEPTIONS_FILE = pathlib.Path(__file__).resolve().parent / "exceptions.yaml"
 
 # Whoever reads the error (often a coding agent) must not take the exceptions file as the way out.
@@ -91,17 +93,23 @@ def rendered() -> list[tuple[str, dict]]:
         return [manifest for text in pool.map(render, ["local", "upstream"]) for manifest in split_rendered(text)]
 
 
-def installed(settings: list[str]) -> tuple[set[str], set[str]]:
-    """(charts, paths of this repository) that the app-of-apps installs with these settings."""
+@functools.cache
+def applications(*settings: str) -> list[dict]:
+    """The Applications that the app-of-apps creates with these settings; without any, what the cluster runs."""
     command = ["helm", "template", "apps", "kubernetes/apps", *(part for setting in settings for part in ("--set", setting))]
     output = subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True).stdout
-    charts, paths = set(), set()
-    for manifest in yaml.safe_load_all(output):
-        if manifest and manifest["kind"] == "Application":
-            for source in manifest["spec"].get("sources") or [manifest["spec"]["source"]]:
-                charts |= {source["chart"]} if "chart" in source else set()
-                paths |= {source["path"]} if str(source.get("path", "")).startswith("kubernetes/workloads/") else set()
-    return charts, paths
+    return [manifest for manifest in yaml.safe_load_all(output) if manifest and manifest["kind"] == "Application"]
+
+
+def sources(application: dict) -> list[dict]:
+    return application["spec"].get("sources") or [application["spec"]["source"]]
+
+
+def installed(*settings: str) -> tuple[set[str], set[str]]:
+    """(charts, paths of this repository) of those Applications."""
+    every = [source for application in applications(*settings) for source in sources(application)]
+    paths = {source["path"] for source in every if str(source.get("path", "")).startswith("kubernetes/workloads/")}
+    return {source["chart"] for source in every if "chart" in source}, paths
 
 
 @functools.cache
@@ -109,6 +117,76 @@ def built(path: str) -> list[dict]:
     """The manifests of a kustomization of this repository."""
     output = subprocess.run(["scripts/kustomize-build.sh", path], cwd=ROOT, check=True, capture_output=True, text=True).stdout
     return [manifest for manifest in yaml.safe_load_all(output) if manifest]
+
+
+class Deployed(NamedTuple):
+    namespace: str
+    manifest: dict
+
+    @property
+    def subject(self) -> str:
+        return f"{self.manifest['kind']}/{self.namespace}/{self.manifest['metadata']['name']}"
+
+
+@functools.cache
+def deployed() -> list[Deployed]:
+    """What the cluster runs, each manifest with its namespace: the paths of this repository, the upstream charts and the
+    platform chart of each catalog app. The manifests in the repositories of the apps are not here, and the settings
+    that an Application adds to its chart (`valuesObject`) are in `applications`."""
+    found = []
+    for application in applications():
+        default = application["spec"]["destination"]["namespace"]
+        for source in sources(application):
+            if "chart" in source:
+                manifests = [manifest for origin, manifest in rendered() if origin.startswith(f"{source['chart']}/")]
+                release = source.get("helm", {}).get("releaseName")
+                if release in ("otel-agent", "otel-gateway"):  # two releases of one chart
+                    manifests = [manifest for manifest in manifests if manifest["metadata"]["name"].startswith(release)]
+            elif str(source.get("path", "")).startswith("kubernetes/workloads/"):
+                manifests = built(source["path"])
+            else:
+                continue
+            found += [Deployed(manifest["metadata"].get("namespace") or default, manifest) for manifest in manifests]
+    for path in tracked_files():
+        if pathlib.PurePath(path).match("kubernetes/apps/catalog/*.yaml"):
+            app = pathlib.PurePath(path).stem
+            found += [Deployed(app, manifest) for origin, manifest in rendered() if origin.startswith("app/") and f"{manifest['metadata']['name']}-".startswith(f"{app}-")]
+            found += [Deployed(app, manifest) for manifest in built(f"kubernetes/workloads/apps/{app}")]
+    return found
+
+
+def pod_template(manifest: dict) -> dict | None:
+    spec = manifest.get("spec") or {}
+    if manifest["kind"] == "CronJob":
+        return spec["jobTemplate"]["spec"]["template"]
+    return spec.get("template") if manifest["kind"] in ("Deployment", "StatefulSet", "DaemonSet", "Job") else None
+
+
+def annotations(manifest: dict) -> dict[str, str]:
+    """The annotations of a workload, with the ones of its pods: some charts only take those."""
+    template = pod_template(manifest) or {}
+    return {**((template.get("metadata") or {}).get("annotations") or {}), **(manifest["metadata"].get("annotations") or {})}
+
+
+def values_objects() -> dict[str, dict]:
+    """{Application: the settings it adds to its chart}. They are not in the rendered chart."""
+    return {
+        f"Application/{item['metadata']['name']}": source["helm"]["valuesObject"]
+        for item in applications()
+        for source in sources(item)
+        if (source.get("helm") or {}).get("valuesObject")
+    }
+
+
+def mappings(node):
+    """Every mapping inside a document."""
+    if isinstance(node, dict):
+        yield node
+        for value in node.values():
+            yield from mappings(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from mappings(value)
 
 
 def load_exceptions(rule: str) -> dict[str, str]:
