@@ -13,16 +13,16 @@ data "github_repositories" "org" {
   query    = "org:bernats-homelab topic:${var.topic} is:public"
 }
 
-# A strict repository that was not discovered would silently stay unprotected: warn at plan time.
-check "strict_repos_discovered" {
+# A strict or app-ci repository that was not discovered would silently stay unprotected: warn at plan time.
+check "protected_repos_discovered" {
   assert {
     condition = alltrue([
-      for repo in var.strict_repos :
+      for repo in setunion(var.strict_repos, var.app_ci_repos) :
       contains(concat(
         [for name in data.github_repositories.personal.names : "Bemesko/${name}"],
         [for name in data.github_repositories.org.names : "bernats-homelab/${name}"],
       ), repo)
     ])
-    error_message = "A repository in strict_repos was not found with the topic '${var.topic}' (public, topic added, search index delay?). It is NOT protected."
+    error_message = "A repository in strict_repos or app_ci_repos was not found with the topic '${var.topic}' (public, topic added, search index delay?). It is NOT protected."
   }
 }
