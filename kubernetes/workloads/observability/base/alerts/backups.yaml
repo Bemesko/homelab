@@ -50,7 +50,7 @@ groups:
         for: 15m
         noDataState: OK
         execErrState: Error
-        labels: {severity: info}
+        labels: {severity: warning}
         annotations:
           summary: >-
             Bucket {{ $labels.bucket }} at {{ humanizePercentage $values.A.Value }} of its quota: find which app
