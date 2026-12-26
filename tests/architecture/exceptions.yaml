@@ -14,3 +14,16 @@ H8:
     reason: explains the catalog next to the files an app owner edits
   - subject: pipelines/README.md
     reason: the app repositories link to it to use the shared pipelines
+
+# What can change Tailscale, SSH, the firewall or the network of a host without the LAN check and the rollback (docs/adr/038).
+C1:
+  - subject: ansible/roles/control_node_ssh
+    reason: only runs on the control node, whose own access it configures (docs/adr/016)
+  - subject: ansible/roles/control_node_tailscale
+    reason: only runs on the control node, whose own access it configures (docs/adr/016)
+  - subject: "ansible/roles/preflight/tasks/main.yaml: ansible.builtin.command: ufw status"
+    reason: only reads the state of the firewall
+  - subject: "ansible/roles/claude_code/tasks/user.yaml: - iptables"
+    reason: installs the package that rootless Docker needs, never a rule (docs/adr/026)
+  - subject: "ansible/roles/control_node_access/tasks/main.yaml: path: \"{{ ansible_facts['user_dir'] }}/.ssh/authorized_keys\""
+    reason: only adds the keys of the control node, never removes one (docs/adr/016)

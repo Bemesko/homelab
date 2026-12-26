@@ -3,7 +3,7 @@
 import re
 
 import yaml
-from arch import RuleTest, Violation, read, tracked_files
+from arch import RuleTest, Violation, ansible_files, read, tasks, tracked_files, without_comments
 
 GROUP_VARS = "ansible/group_vars/"
 OTEL_DEFAULTS = "ansible/roles/otel_host_agent/defaults/main.yaml"
@@ -19,26 +19,6 @@ CLAUDE_LAUNCHERS = {
 SYSTEM_DOCKER = re.compile(r"(?<![\w./-])(docker\.io(?!/)|docker-ce(-cli)?|containerd\.io|moby-engine|podman-docker)(?![\w-])")
 UNATTENDED = re.compile(r"\bmake\b.*\s(plan|apply|control-node|control-access)\b|\bansible-playbook\b.*\b(site|control-node)\.yaml\b")
 WOL_UNIT = "homelab-wol"
-
-
-def without_comments(text: str) -> str:
-    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
-
-
-def ansible_files(*suffixes: str) -> dict[str, str]:
-    return {path: read(path) for path in tracked_files() if path.startswith("ansible/") and path.endswith(suffixes)}
-
-
-def tasks(node):
-    """Every mapping of an Ansible file that is a task, also inside plays and blocks."""
-    if isinstance(node, list):
-        for item in node:
-            yield from tasks(item)
-    elif isinstance(node, dict):
-        if any("." in str(key) or key in ("command", "shell", "service", "systemd") for key in node):
-            yield node
-        for key in ("tasks", "pre_tasks", "post_tasks", "handlers", "block", "rescue", "always"):
-            yield from tasks(node.get(key))
 
 
 def own_runners(workflows: dict[str, dict]) -> list[Violation]:

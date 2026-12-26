@@ -1,0 +1,58 @@
+# The second way in (docs/adr/038). A role that changes Tailscale, SSH, the firewall or the network of a host includes
+# this one before it arms its rollback. It only reads: it proves that a mistake in one path leaves the other open.
+- name: Ensure the home network address of the host is known
+  ansible.builtin.assert:
+    that:
+      - lan_guard_address is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$')
+    fail_msg: "The host has no IPv4 default route. Set lan_guard_address to its address in the home network."
+    quiet: true
+
+- name: Read how this machine reaches that address
+  ansible.builtin.command: ip -4 route get {{ lan_guard_address }}
+  delegate_to: localhost
+  become: false
+  register: lan_guard_route
+  changed_when: false
+  check_mode: false
+
+- name: Ensure the path does not go through the tailnet
+  ansible.builtin.assert:
+    that:
+      - "'dev tailscale' not in lan_guard_route.stdout"
+    fail_msg: "This machine reaches {{ lan_guard_address }} through the tailnet, so it is not a second way in."
+    quiet: true
+
+# HostKeyAlias: known_hosts only has the tailnet name. ControlPath=none: never reuse a connection made through the tailnet.
+- name: Log in over the home network
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -o
+      - BatchMode=yes
+      - -o
+      - ConnectTimeout={{ lan_guard_timeout }}
+      - -o
+      - StrictHostKeyChecking=yes
+      - -o
+      - HostKeyAlias={{ lan_guard_known_name | lower }}
+      - -o
+      - ControlPath=none
+      - -p
+      - "{{ lan_guard_port }}"
+      - "{{ lan_guard_user }}@{{ lan_guard_address }}"
+      - "true"
+  delegate_to: localhost
+  become: false
+  register: lan_guard_login
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Ensure the login over the home network works
+  ansible.builtin.assert:
+    that:
+      - lan_guard_login.rc == 0
+    fail_msg: >-
+      Cannot log in to the host over the home network, so nothing was changed: a mistake would cut the only way in.
+      Run this from the home network and check the SSH key. ssh said: {{ lan_guard_login.stderr }}
+    success_msg: The host can be reached without the tailnet.

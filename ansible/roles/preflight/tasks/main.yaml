@@ -23,7 +23,7 @@
   when: tailscale_enabled | bool
 
 - name: Read the host firewall state (read-only)
-  ansible.builtin.command: ufw status # lockout-safe: read-only
+  ansible.builtin.command: ufw status
   register: preflight_firewall
   changed_when: false
   failed_when: false

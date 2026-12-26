@@ -65,6 +65,12 @@
   check_mode: true
   register: host_network_netplan_probe
 
+# Before any change to the network: the tailnet must not be the only way in (docs/adr/038).
+- name: Ensure the laptop can be reached over the home network # noqa: no-handler (it has to run before the change)
+  ansible.builtin.include_role:
+    name: lan_guard
+  when: host_network_netplan_probe is changed
+
 # Keeps the profile as it is before this run, so the rollback can restore it.
 - name: Keep the current wired profile for the rollback
   ansible.builtin.copy:

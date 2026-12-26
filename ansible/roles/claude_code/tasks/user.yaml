@@ -14,7 +14,7 @@
       - python3-venv
       - openssh-client
       # The rootless Docker runs it inside its own network namespace. Installing the binary changes no rule.
-      - iptables # lockout-safe: only the package, never a rule
+      - iptables
     state: present
     update_cache: true
     cache_valid_time: 3600

@@ -2,7 +2,7 @@
 
 - **Status:** accepted. On 2026-11-23 the PC's age key left every recipient list; the restore test below is still open
 - **Date:** 2026-11-22
-- **Amended by:** [035](035-scheduled-restore-drill.md) (a weekly restore drill runs on the Pi by a timer)
+- **Amended by:** [035](035-scheduled-restore-drill.md) (a weekly restore drill runs on the Pi by a timer); [038](038-second-way-in-and-nas.md)
 - **Issue:** #32 (relates to #23 Wake-on-LAN, which the Pi will also serve)
 - **Updates:** [002](002-sops-age-secrets.md) (who holds the age key), [003](003-remote-control-node.md) (where Ansible runs), [004](004-ksops.md) (recipients of the app secrets)
 
