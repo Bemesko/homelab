@@ -3,7 +3,7 @@
 - **Status:** accepted; delivered in steps, see "Steps"
 - **Date:** 2026-12-26
 - **Issue:** #321 (answers part of #166)
-- **Enforced by:** `scripts/e2e-assert.sh`, `tests/homelab_ops/test_homelab_ops.py`
+- **Enforced by:** `scripts/e2e-assert.sh`, `scripts/e2e-assert-claude.sh`, `scripts/e2e-assert-apps.sh`, `tests/homelab_ops/test_homelab_ops.py`
 - **Updates:** [026](026-claude-code-remote-control.md) (what the `claude` user can see and do)
 
 ## Context

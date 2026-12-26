@@ -143,6 +143,7 @@ class ClassificationTest(unittest.TestCase):
             "kubernetes/apps/templates/loki.yaml": "lite",
             "ansible/site.yaml": "lite",
             "scripts/e2e-assert.sh": "lite",
+            "scripts/e2e-assert-apps.sh": "full",
             ".github/workflows/ci.yaml": "lite",
             "tests/ci-age.key": "lite",
             "a/new/path.txt": "lite",

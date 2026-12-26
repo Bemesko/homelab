@@ -3,13 +3,18 @@ name: e2e
 # Reusable: brings up k3s + ArgoCD on the runner with the real playbook (docs/adr/015).
 # Called by ci.yaml (profile lite on PRs that touch the host bootstrap, full on PRs that change what
 # ArgoCD deploys) and by e2e-full.yaml (profile full, nightly / on demand / PRs labeled e2e-full).
+# Two parallel jobs, each with its own cluster: `host` proves the playbook, `apps` (full only) what ArgoCD deploys.
 on:
   workflow_call:
     inputs:
       profile:
-        description: "lite (bootstrap + idempotency + minimal assertions) or full (every Application and the observability pipeline)"
+        description: "lite (host job: bootstrap, idempotency, minimal assertions) or full (also the apps job: every Application, observability)"
         type: string
         default: lite
+      complete:
+        description: "The apps job also runs the idempotency check and the reset with every Application installed (off the PR path: minutes)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,17 +22,21 @@ permissions:
 env:
   ANSIBLE_CONFIG: ${{ github.workspace }}/ansible/ansible.cfg
   ANSIBLE_FORCE_COLOR: "1"
+  # ansible.cfg turns it on for ssh only; the connection here is local.
+  ANSIBLE_PIPELINING: "1"
   # The extra variables every run of the playbook shares (secrets_file is added in the steps: the runner
   # context is not available here).
   PLAY_ARGS: >-
     -e tailscale_enabled=false
-    -e external_apps_smoke_enabled=${{ inputs.profile == 'full' }}
-    -e apps_minimal=${{ inputs.profile == 'lite' }}
     -e git_revision=${{ github.event.pull_request.head.sha || github.sha }}
     -e git_repo_url=https://github.com/${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
 jobs:
-  e2e:
+  # The playbook and what it owns on the host. The root Application renders only argocd and hello-world, so the
+  # runner is not busy with the apps.
+  host:
+    env:
+      JOB_ARGS: -e apps_minimal=true
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
@@ -35,31 +44,22 @@ jobs:
       - name: Control machine tools
         uses: ./.github/actions/setup-tools
 
-      # Ephemeral age key + dummy secrets: exercises the real decryption path
-      # without any real secret in CI. The cluster key (KSOPS) is the repo's test
-      # key (tests/ci-age.key, public), the only one that decrypts the hello-world demo.
-      - name: Dummy secrets encrypted with an ephemeral key
-        working-directory: ${{ runner.temp }}
-        run: |
-          age-keygen -o ci.agekey 2>/dev/null
-          printf 'tailscale_oauth_client_id: ci-dummy\ntailscale_oauth_client_secret: ci-dummy\n' > ci.sops.yaml
-          printf 'sops_age_cluster_key: %s\n' "$(grep '^AGE-SECRET-KEY-' "${{ github.workspace }}/tests/ci-age.key")" >> ci.sops.yaml
-          sops --encrypt --age "$(age-keygen -y ci.agekey)" --in-place ci.sops.yaml
-          echo "SOPS_AGE_KEY_FILE=${{ runner.temp }}/ci.agekey" >> "$GITHUB_ENV"
+      - name: Dummy secrets
+        uses: ./.github/actions/e2e-secrets
 
       # The claude_code role (docs/adr/026) is off for the first run: `make plan` on a real host is a check run
       # against a cluster that is up and a role that has never run (no claude user, no shared folder).
       - name: Bootstrap (1st run, claude_code off)
         working-directory: ansible
         run: |
-          # shellcheck disable=SC2086 # PLAY_ARGS is a list of arguments
-          ansible-playbook site.yaml -i inventory/ci.yaml ${PLAY_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml" -e claude_code_enabled=false
+          # shellcheck disable=SC2086 # PLAY_ARGS and JOB_ARGS are lists of arguments
+          ansible-playbook site.yaml -i inventory/ci.yaml ${PLAY_ARGS} ${JOB_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml" -e claude_code_enabled=false
 
       - name: Check mode with claude_code on, before its first run (make plan)
         working-directory: ansible
         run: |
           # shellcheck disable=SC2086
-          ansible-playbook site.yaml -i inventory/ci.yaml ${PLAY_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml" --check --diff
+          ansible-playbook site.yaml -i inventory/ci.yaml ${PLAY_ARGS} ${JOB_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml" --check --diff
 
       - name: Check mode changed nothing on the host
         run: |
@@ -90,30 +90,86 @@ jobs:
         working-directory: ansible
         run: |
           # shellcheck disable=SC2086
-          ansible-playbook site.yaml -i inventory/ci.yaml ${PLAY_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml"
+          ansible-playbook site.yaml -i inventory/ci.yaml ${PLAY_ARGS} ${JOB_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml"
 
       - name: Idempotency (2nd run without changes)
         working-directory: ansible
         run: |
           # shellcheck disable=SC2086
-          ../scripts/assert-idempotent.sh site.yaml -i inventory/ci.yaml ${PLAY_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml"
+          ../scripts/assert-idempotent.sh site.yaml -i inventory/ci.yaml ${PLAY_ARGS} ${JOB_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml"
 
       # What every later `make plan` is: a check run with the role already applied. It must not fail nor report changes.
       - name: Check mode after the role is applied (no changes)
         working-directory: ansible
         run: |
           # shellcheck disable=SC2086
-          ../scripts/assert-idempotent.sh site.yaml -i inventory/ci.yaml ${PLAY_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml" --check --diff
+          ../scripts/assert-idempotent.sh site.yaml -i inventory/ci.yaml ${PLAY_ARGS} ${JOB_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml" --check --diff
 
       # Ubuntu creates home directories as 0750; the runner image leaves its own 0755. The claude user
       # must not read the connection user's home (docs/adr/026), so the check needs the Ubuntu default.
       - name: Private home, as on a real Ubuntu host
         run: chmod 0750 "${HOME}"
 
-      - name: Cluster assertions (${{ inputs.profile }})
-        env:
-          E2E_PROFILE: ${{ inputs.profile }}
-        run: ./scripts/e2e-assert.sh "${E2E_PROFILE}"
+      - name: Cluster assertions (lite)
+        run: ./scripts/e2e-assert.sh lite
+
+      - name: Diagnostics
+        if: failure()
+        run: |
+          sudo k3s kubectl get nodes,pods -A -o wide || true
+          sudo k3s kubectl -n argocd get applications -o yaml || true
+          sudo k3s kubectl -n argocd logs deploy/argocd-repo-server --all-containers --tail=100 || true
+          sudo journalctl -u k3s --no-pager -n 200 || true
+          # Claude Code (docs/adr/026): the user units, the home mount, the slice and the AppArmor profile
+          XDG_RUNTIME_DIR="/run/user/$(id -u claude)"
+          export XDG_RUNTIME_DIR
+          sudo --preserve-env=XDG_RUNTIME_DIR systemctl --user --machine=claude@.host status docker.service claude-remote-control.service --no-pager || true
+          sudo journalctl --user-unit=docker.service --user-unit=claude-remote-control.service --no-pager -n 100 || true
+          sudo journalctl _UID="$(id -u claude)" --no-pager -n 100 || true
+          sudo systemctl status home-claude.mount --no-pager || true
+          sudo systemctl show "user-$(id -u claude).slice" -p MemoryHigh -p MemoryMax -p IPAddressDeny -p IPAddressAllow || true
+          sudo aa-status 2>/dev/null | grep -i -A2 rootlesskit || true
+          sudo dmesg 2>/dev/null | grep -i apparmor | tail -20 || true
+          sudo k3s kubectl get validatingadmissionpolicy,validatingadmissionpolicybinding -o wide || true
+
+      - name: Reset removes k3s
+        working-directory: ansible
+        run: |
+          ansible-playbook reset.yaml -i inventory/ci.yaml -e reset_confirm=yes
+          test ! -e /usr/local/bin/k3s
+
+  # What ArgoCD deploys: one bootstrap with everything on, then every Application and the pipelines between them.
+  # The claude_code role runs too: its user queries the telemetry and pauses an Application (docs/adr/040).
+  apps:
+    if: inputs.profile == 'full'
+    env:
+      JOB_ARGS: -e external_apps_smoke_enabled=true
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Control machine tools
+        uses: ./.github/actions/setup-tools
+      - name: Dummy secrets
+        uses: ./.github/actions/e2e-secrets
+
+      - name: Bootstrap
+        working-directory: ansible
+        run: |
+          # shellcheck disable=SC2086 # PLAY_ARGS and JOB_ARGS are lists of arguments
+          ansible-playbook site.yaml -i inventory/ci.yaml ${PLAY_ARGS} ${JOB_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml"
+
+      # Before the assertions, which change the root Application. A volume in use is what the host job cannot show.
+      - name: Idempotency with the apps installed
+        if: inputs.complete
+        working-directory: ansible
+        run: |
+          sudo k3s kubectl wait persistentvolume/fixed-loki --for=jsonpath='{.status.phase}'=Bound --timeout=900s
+          # shellcheck disable=SC2086
+          ../scripts/assert-idempotent.sh site.yaml -i inventory/ci.yaml ${PLAY_ARGS} ${JOB_ARGS} -e secrets_file="${RUNNER_TEMP}/ci.sops.yaml"
+
+      - name: Cluster assertions (apps)
+        run: ./scripts/e2e-assert.sh apps
 
       - name: Diagnostics
         if: failure()
@@ -129,19 +185,9 @@ jobs:
           sudo k3s kubectl -n nextcloud logs deploy/nextcloud -c nextcloud --tail=200 || true
           sudo k3s kubectl -n nextcloud logs deploy/nextcloud -c nextcloud --previous --tail=200 || true
           sudo journalctl -u k3s --no-pager -n 200 || true
-          # Claude Code (docs/adr/026): the user units, the home mount, the slice and the AppArmor profile
-          XDG_RUNTIME_DIR="/run/user/$(id -u claude)"
-          export XDG_RUNTIME_DIR
-          sudo --preserve-env=XDG_RUNTIME_DIR systemctl --user --machine=claude@.host status docker.service claude-remote-control.service --no-pager || true
-          sudo journalctl --user-unit=docker.service --user-unit=claude-remote-control.service --no-pager -n 100 || true
-          sudo journalctl _UID="$(id -u claude)" --no-pager -n 100 || true
-          sudo systemctl status home-claude.mount --no-pager || true
-          sudo systemctl show "user-$(id -u claude).slice" -p MemoryHigh -p MemoryMax -p IPAddressDeny -p IPAddressAllow || true
-          sudo aa-status 2>/dev/null | grep -i -A2 rootlesskit || true
-          sudo dmesg 2>/dev/null | grep -i apparmor | tail -20 || true
-          sudo k3s kubectl get validatingadmissionpolicy,validatingadmissionpolicybinding -o wide || true
 
-      - name: Reset removes k3s
+      - name: Reset removes k3s with the apps installed
+        if: inputs.complete
         working-directory: ansible
         run: |
           ansible-playbook reset.yaml -i inventory/ci.yaml -e reset_confirm=yes

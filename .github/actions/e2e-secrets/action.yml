@@ -1,0 +1,20 @@
+name: e2e-secrets
+description: >-
+  Dummy secrets for the e2e, encrypted with an ephemeral age key ($RUNNER_TEMP/ci.sops.yaml): exercises the
+  real decryption path without any real secret in CI.
+
+runs:
+  using: composite
+  steps:
+    # The cluster key (KSOPS) is the repo's test key (tests/ci-age.key, public), the only one that decrypts
+    # the hello-world demo.
+    - name: Dummy secrets encrypted with an ephemeral key
+      shell: bash
+      run: |
+        cluster_key="$(grep '^AGE-SECRET-KEY-' tests/ci-age.key)"
+        cd "${RUNNER_TEMP}"
+        age-keygen -o ci.agekey 2>/dev/null
+        printf 'tailscale_oauth_client_id: ci-dummy\ntailscale_oauth_client_secret: ci-dummy\n' > ci.sops.yaml
+        printf 'sops_age_cluster_key: %s\n' "${cluster_key}" >> ci.sops.yaml
+        sops --encrypt --age "$(age-keygen -y ci.agekey)" --in-place ci.sops.yaml
+        echo "SOPS_AGE_KEY_FILE=${RUNNER_TEMP}/ci.agekey" >> "$GITHUB_ENV"
