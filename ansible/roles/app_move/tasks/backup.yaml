@@ -1,0 +1,33 @@
+- name: "Take a base backup of {{ app_move_backup_cluster }}"
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Backup
+      metadata:
+        name: "{{ app_move_backup_cluster }}-move-{{ now(utc=true).strftime('%Y%m%d%H%M%S') }}"
+        namespace: "{{ app_move_app }}"
+      spec:
+        method: plugin
+        pluginConfiguration:
+          name: "{{ app_move_plugin }}"
+        cluster:
+          name: "{{ app_move_backup_cluster }}"
+  register: app_move_backup
+
+- name: Wait for it to finish
+  kubernetes.core.k8s_info:
+    api_version: postgresql.cnpg.io/v1
+    kind: Backup
+    namespace: "{{ app_move_app }}"
+    name: "{{ app_move_backup.result.metadata.name }}"
+  register: app_move_backup_done
+  until: (app_move_backup_done.resources[0].status | default({})).phase | default('') in ['completed', 'failed']
+  retries: "{{ app_move_timeout | int // 5 }}"
+  delay: 5
+
+- name: Check it completed
+  ansible.builtin.assert:
+    that: app_move_backup_done.resources[0].status.phase == 'completed'
+    fail_msg: "The backup failed: {{ app_move_backup_done.resources[0].status.error | default('no reason given') }}"
+    quiet: true

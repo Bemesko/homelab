@@ -34,5 +34,7 @@ tempo:
 
 persistence:
   enabled: true
-  storageClassName: local-path
-  size: 3Gi
+  # A filesystem of this size, from the role fixed_disks (docs/adr/039). A StatefulSet cannot change its storage: a
+  # change here needs docs/runbooks/move-to-fixed-disk.md.
+  storageClassName: fixed-disk
+  size: 5Gi

@@ -1,0 +1,7 @@
+app_move_new_cluster: "{{ app_move_app }}-postgres"
+app_move_catalog_file: "kubernetes/apps/catalog/{{ app_move_app }}.yaml"
+app_move_plugin: barman-cloud.cloudnative-pg.io
+app_move_marker: public.move_marker
+# On a workload that `start` stopped: how it was before.
+app_move_annotation: homelab/before-move
+app_move_sync_on: {automated: {prune: true, selfHeal: true}}
