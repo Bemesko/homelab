@@ -101,6 +101,9 @@ persistence:
   # /var/www/html (code, config, custom_apps): a local PVC; PHP on NFS is slow.
   enabled: true
   size: 3Gi
+  # The chart's own `helm.sh/resource-policy: keep` does not stop a prune, only the removal of the Application.
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
   nextcloudData:
     # The users' files: PVC nextcloud-data (NFS on the NAS; local-path in CI), in its `data` folder.
     enabled: true

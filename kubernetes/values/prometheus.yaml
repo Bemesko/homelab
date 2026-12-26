@@ -50,6 +50,8 @@ server:
     enabled: true
     size: 8Gi
     storageClass: local-path
+    annotations:
+      argocd.argoproj.io/sync-options: Prune=false,Delete=false
   resources:
     requests:
       cpu: 100m
