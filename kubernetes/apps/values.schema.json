@@ -55,15 +55,8 @@
     "apps": {
       "type": "object",
       "propertyNames": {
-        "allOf": [
-          { "$ref": "#/definitions/dnsLabel" },
-          { "not": { "pattern": "-sso$" } },
-          {
-            "not": {
-              "enum": ["root", "argocd", "tailscale-operator", "hello-world", "cloudnative-pg", "immich-database", "immich", "obsidian", "natsidian", "keepass", "lan-proxy", "home-assistant-database", "home-assistant", "nextcloud-database", "nextcloud", "backup", "app-template", "prometheus", "loki", "tempo", "grafana", "otel-agent", "otel-gateway", "observability", "opencost", "cert-manager", "barman-cloud-plugin", "rustfs"]
-            }
-          }
-        ]
+        "$comment": "Closed: a new app is a file in kubernetes/apps/catalog/ (docs/adr/033). These two move there in #197.",
+        "enum": ["grocery-ops", "bernats-finances"]
       },
       "additionalProperties": { "$ref": "#/definitions/app" }
     },

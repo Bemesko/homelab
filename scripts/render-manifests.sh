@@ -52,10 +52,10 @@ render_local() {
   # anyway so its manifest keeps being validated until it is activated.
   helm template apps "${APPS_CHART}" --set offsiteBackup.enabled=true --show-only templates/backup.yaml
   echo "---"
-  # An example external app, to validate the Application template (apps: {} by default)
+  # An external app with other values, to validate the Application template
   helm template apps "${APPS_CHART}" \
-    --set apps.example.repoURL=https://github.com/bernats-homelab/example \
-    --set apps.example.targetRevision=v1.0.0 \
+    --set apps.grocery-ops.repoURL=https://github.com/bernats-homelab/example \
+    --set apps.grocery-ops.targetRevision=v1.0.0 \
     --show-only templates/external-apps.yaml
   # The platform chart (docs/adr/033): an example app with everything on, in CI form (no tailnet, no backup), and
   # restored from the backup of an older cluster.

@@ -63,15 +63,13 @@ tests:
     template: templates/external-apps.yaml
     set:
       apps:
-        grocery-ops: null
-        bernats-finances: null
-        alpha:
-          repoURL: https://github.com/bernats-homelab/alpha
+        bernats-finances:
+          repoURL: https://github.com/bernats-homelab/one
           targetRevision: v1.2.3
-        beta:
-          repoURL: https://github.com/bernats-homelab/beta-app
+        grocery-ops:
+          repoURL: https://github.com/bernats-homelab/two
           targetRevision: v0.1.0
-          namespace: beta-ns
+          namespace: two-ns
           syncWave: "4"
     asserts:
       - hasDocuments:
@@ -95,7 +93,7 @@ tests:
           content: resources-finalizer.argocd.argoproj.io
       - equal:
           path: metadata.name
-          value: alpha
+          value: bernats-finances
         documentIndex: 0
       - equal:
           path: spec.source.targetRevision
@@ -107,7 +105,7 @@ tests:
         documentIndex: 0
       - equal:
           path: spec.destination.namespace
-          value: alpha
+          value: bernats-finances
         documentIndex: 0
       - equal:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
@@ -115,11 +113,11 @@ tests:
         documentIndex: 0
       - equal:
           path: spec.source.repoURL
-          value: https://github.com/bernats-homelab/beta-app
+          value: https://github.com/bernats-homelab/two
         documentIndex: 1
       - equal:
           path: spec.destination.namespace
-          value: beta-ns
+          value: two-ns
         documentIndex: 1
       - equal:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
@@ -131,8 +129,8 @@ tests:
     set:
       tailscaleOperator.enabled: false
       apps:
-        alpha:
-          repoURL: https://github.com/bernats-homelab/alpha
+        bernats-finances:
+          repoURL: https://github.com/bernats-homelab/one
           targetRevision: v1.2.3
     asserts:
       - equal:
@@ -210,3 +208,13 @@ tests:
           content:
             server: https://kubernetes.default.svc
             namespace: "!cert-manager"
+
+  - it: a new app is refused under `apps`, it goes in the catalog (D1 of docs/adr/037)
+    template: templates/external-apps.yaml
+    set:
+      apps.new-app:
+        repoURL: https://github.com/bernats-homelab/new-app
+        targetRevision: v1.0.0
+    asserts:
+      - failedTemplate:
+          errorPattern: new-app
