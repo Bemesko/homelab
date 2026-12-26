@@ -20,7 +20,7 @@ A limit in days is not a limit: it depends on how much is written, and on a clea
 2. **The journal of every host has one,** from the role `log_limits`: 500 MB on the laptop and on the cloud nodes, and 100 MB on the NAS, whose system is on a USB stick. In RAM the limit is 64 MB, which is what the NAS uses today. The Raspberry Pi keeps its 32 MB (`control_node_logging`).
 3. **A service writes to the journal, not to a file of its own.** A file that has to exist is rotated by size: `log_limits` sets a global `maxsize` in logrotate, 50 MB or 10 MB on the NAS, which also reaches the files of the system packages.
 4. **The Postgres backups have a quota of 50 GB,** which RustFS enforces on the bucket ([014](014-postgres-backups-barman-rustfs.md)). They took 2.2 GB on 2026-12-26. An alert at 70% leaves time to act.
-5. **Loki and Tempo get a filesystem of a fixed size,** from the role `fixed_disks`: a file on the laptop, mounted as a disk and offered to the cluster as a volume that only their claim can use. Loki has 6 GB. The volumes are created first and each program moves later, [by hand](../runbooks/move-to-fixed-disk.md) and in its own pull request. Loki is the first; Tempo follows when its data fits.
+5. **Loki and Tempo get a filesystem of a fixed size,** from the role `fixed_disks`: a file on the laptop, mounted as a disk and offered to the cluster as a volume that only their claim can use. Loki has 6 GB and Tempo 5 GB. The volumes are created first and each program moves later, [by hand](../runbooks/move-to-fixed-disk.md) and in its own pull request. Prometheus needs none: it deletes its old data by size (`retentionSize`). Every other volume on the laptop is data of the owner, listed one by one in the test.
 
 ## Rejected alternatives
 
@@ -33,7 +33,7 @@ A limit in days is not a limit: it depends on how much is written, and on a clea
 ## Consequences
 
 - At the quota the backups stop and Postgres keeps its WAL on the laptop, the disk this decision protects. That is why the quota is 20 times today's size.
-- A program with a full disk stops writing: Loki would lose new logs until somebody makes room.
+- A program with a full disk loses new data, without an error: in a rehearsal Loki and Tempo kept running and kept answering "ok", and part of the new traces was gone. An alert at 85% (`host-fixed-disk-filling`) comes first.
 - The size of a fixed disk does not change by editing the role: the image has to be resized by hand.
 - A busy day shortens the history of the local journal.
 - logrotate runs once a day, so a log file can pass its limit until the next run.
