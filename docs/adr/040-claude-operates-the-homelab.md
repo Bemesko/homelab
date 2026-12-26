@@ -71,7 +71,7 @@ The first argument is the machine, by a name that is not the real one.
 
 Most alert rules have severity `info` and notify nobody. `scripts/homelab-health.py` compares a window with the 7 days before it: alerts, restarts, Applications, memory, CPU and disks. It only reads, and it replaces the names of the hosts, because the output can end in a public pull request.
 
-- **Every morning,** a scheduled task on claude.ai starts a session on the laptop with a small model. It runs the script from `origin/main` and writes to the owner only when something needs attention. The script does the queries and the arithmetic, so the model reads a few lines. The schedule lives in the owner's account, not in this repository.
+- **Every morning,** a scheduled task on claude.ai starts a session on the laptop with a small model. It runs the script and follows the skill `homelab-triage`, both from `origin/main`, so a pull request changes what is worth a message. The script does the queries and the arithmetic, so the model reads a few lines. The schedule lives in the owner's account, not in this repository.
 - **After a merge,** `scripts/homelab-health.py --pr <number>` does the same from the moment of the merge.
 - **It changes nothing on its own.** Nobody is watching that session, and it reads text that others write.
 
