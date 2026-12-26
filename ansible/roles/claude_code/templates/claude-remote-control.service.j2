@@ -44,6 +44,10 @@ StandardError=journal
 Restart=always
 RestartSec=30
 IOSchedulingClass=idle
+# When the laptop runs out of memory, the kernel kills these processes before the pods.
+OOMScoreAdjust=1000
+# One command killed for its memory must not stop the service, and with it every session.
+OOMPolicy=continue
 
 [Install]
 WantedBy=default.target

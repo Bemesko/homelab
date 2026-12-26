@@ -88,8 +88,29 @@ argument_specs:
         type: str
         default: 2G
       claude_code_cpu_weight:
+        description: Weight against the slices of the other users only, not against the pods.
         type: int
         default: 50
+      claude_code_cpu_quota:
+        description: Hard limit of CPU time (systemd CPUQuota); 100% is one thread.
+        type: str
+        default: 200%
+      claude_code_io_read_bandwidth:
+        description: Bytes per second read from the disk of the home image, with a systemd suffix (K, M, G).
+        type: str
+        default: 60M
+      claude_code_io_write_bandwidth:
+        description: Bytes per second written to the disk of the home image.
+        type: str
+        default: 20M
+      claude_code_io_read_iops:
+        description: Read operations per second on the disk of the home image.
+        type: int
+        default: 1500
+      claude_code_io_write_iops:
+        description: Write operations per second on the disk of the home image.
+        type: int
+        default: 200
       claude_code_allowed_addresses:
         description: >-
           Private destinations the user slice may reach besides loopback and the public internet
