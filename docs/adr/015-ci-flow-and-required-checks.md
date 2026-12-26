@@ -45,6 +45,16 @@ Three tiers.
 > - `apps` (`full` only): one bootstrap with everything on and the assertions of the apps (`e2e-assert.sh apps`).
 >
 > Every assertion still runs on the PR. Two checks run only in `e2e-full` (input `complete`): the idempotency and the reset **with every Application installed**; a PR has both on the minimal cluster. The playbook also stopped computing the checksum of its sparse disk images (`get_checksum: false`), which read 31 GB of zeros on each run, on the laptop too.
+>
+> Measured on PR #341 (the speed of the runners varies by about a third):
+>
+> | | Before | After |
+> |---|---|---|
+> | `full` on a PR (the slower of the two jobs) | 787-1066 s | 532 s (`host` 532 s, `apps` 511 s) |
+> | `lite` on a PR (`host`) | 488-673 s | 404-532 s |
+> | `e2e-full` (with `complete`) | about 700-900 s | 654 s |
+>
+> The `lite` target below (5 minutes) is still not met: the five runs of the playbook take most of it.
 
 Supporting changes:
 

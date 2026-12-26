@@ -22,8 +22,6 @@ permissions:
 env:
   ANSIBLE_CONFIG: ${{ github.workspace }}/ansible/ansible.cfg
   ANSIBLE_FORCE_COLOR: "1"
-  # ansible.cfg turns it on for ssh only; the connection here is local.
-  ANSIBLE_PIPELINING: "1"
   # The extra variables every run of the playbook shares (secrets_file is added in the steps: the runner
   # context is not available here).
   PLAY_ARGS: >-
