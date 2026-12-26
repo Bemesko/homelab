@@ -27,3 +27,16 @@ catalog_value() { # <app> <key> <default>; a plain scalar, without quotes or a t
 catalog_has_sso() { # <app>
   [[ "$(catalog_value "$1" sso true)" != "false" ]]
 }
+
+# A list of names, one per line; nothing when the key is absent. Only the inline form (`secrets: [a, b]`) is read, for the
+# same reason the rest is grep: any other form is an error here, never an empty list.
+catalog_list() { # <app> <key>
+  local value
+  catalog_has_key "$1" "$2" || return 0
+  value="$(grep -E "^$2:" "${CATALOG_DIR}/$1.yaml" | head -n 1 | sed -E 's/^[^:]+:[[:space:]]*//; s/[[:space:]]+#.*$//; s/[[:space:]]+$//')"
+  if ! [[ "${value}" =~ ^\[[[:space:]]*[a-z0-9-]+([[:space:]]*,[[:space:]]*[a-z0-9-]+)*[[:space:]]*\]$ ]]; then
+    echo "ERROR: catalog/$1.yaml: write '$2' in one line, like [one, two]" >&2
+    return 1
+  fi
+  tr -d '[] ' <<<"${value}" | tr ',' '\n'
+}

@@ -7,7 +7,10 @@
 #     file of tsidp;
 #   - database (a `database` key): the S3 keys of its backup, in kubernetes/workloads/apps/<app>/backup-s3.sops.yaml
 #     (Secret <app>-postgres-s3), and the same key for the user cnpg-<app> in kubernetes/workloads/rustfs/cnpg-users.sops.yaml,
-#     so the two never need to be copied by hand.
+#     so the two never need to be copied by hand. A key that user already has is kept: an app that moves here from its
+#     own Postgres still needs it for the old backups (docs/runbooks/move-app-to-catalog.md);
+#   - the app's own secrets (`secrets: [name]`): kubernetes/workloads/apps/<app>/<name>.sops.yaml (Secret <app>-<name>). Only
+#     you know the values, so you write and encrypt the file; the script checks it and adds it to the generator.
 # Nothing is shown. Re-running keeps what exists and only refreshes what is derived (the proxy configuration); --rotate
 # makes new credentials. The tailnet domain is the one of this machine unless it is given (<name>.ts.net).
 # Afterwards: commit (or pass --commit), push, and merge the pull request of the app.
@@ -74,6 +77,27 @@ fi
 secrets_dir="$(catalog_secrets_dir "${app}")"
 mkdir -p "${secrets_dir}"
 
+# The app's own secrets come first: a missing one stops the script before it makes any credential.
+own_secrets_list="$(catalog_list "${app}" secrets)"
+own_secrets=()
+[[ -z "${own_secrets_list}" ]] || mapfile -t own_secrets <<<"${own_secrets_list}"
+for own in "${own_secrets[@]}"; do
+  own_file="${secrets_dir}/${own}.sops.yaml"
+  if [[ ! -f "${own_file}" ]]; then
+    {
+      echo "ERROR: ${own_file#"${REPO_ROOT}"/} is missing: catalog/${app}.yaml lists the secret '${own}'."
+      echo "Write it as a Secret named ${app}-${own} (type Opaque, stringData) and encrypt it in place:"
+      echo "  sops encrypt --in-place ${own_file#"${REPO_ROOT}"/}"
+    } >&2
+    exit 1
+  fi
+  if ! grep -qxE "[[:space:]]+name: \"?${app}-${own}\"?" "${own_file}"; then
+    echo "ERROR: ${own_file#"${REPO_ROOT}"/} must hold the Secret ${app}-${own}" >&2
+    exit 1
+  fi
+  "${REPO_ROOT}/scripts/check-sops-encrypted.sh" "${own_file}"
+done
+
 # A Secret the way the others of the repo are, encrypted where it stays (.sops.yaml picks the recipients). Only when it
 # does not exist yet: the values are filled in afterwards.
 new_secret() { # <file> <secret-name> <key>=<value>...
@@ -112,13 +136,22 @@ if catalog_has_key "${app}" database; then
   new_secret "${s3_file}" "${app}-postgres-s3" "ACCESS_KEY_ID=cnpg-${app}" ACCESS_SECRET_KEY=unset
   s3_key="$(sops_get "${s3_file}" ACCESS_SECRET_KEY)"
   if [[ "${rotate}" == true || "${s3_key}" == "unset" ]]; then
-    s3_key="$(openssl rand -hex 20)"
+    s3_key=""
+    # The keys of the file are in plain text, so this tells "no such user" from a file that cannot be decrypted.
+    if [[ "${rotate}" != true ]] && grep -qE "^[[:space:]]+cnpg-${app}:" "${RUSTFS_USERS_FILE}"; then
+      s3_key="$(sops_get "${RUSTFS_USERS_FILE}" "cnpg-${app}")"
+    fi
+    [[ -n "${s3_key}" ]] || s3_key="$(openssl rand -hex 20)"
     sops_put "${s3_file}" ACCESS_SECRET_KEY "${s3_key}"
   fi
   # The user cnpg-<namespace> only reaches s3://cnpg/<namespace>/ (kubernetes/workloads/rustfs); the namespace is the app.
   sops_put "${RUSTFS_USERS_FILE}" "cnpg-${app}" "${s3_key}"
   generators+=(backup-s3.sops.yaml)
 fi
+
+for own in "${own_secrets[@]}"; do
+  generators+=("${own}.sops.yaml")
+done
 
 # --- The directory the platform Application reads (docs/adr/033) ------------------------------------------------------
 # It always exists, with or without secrets: it is the second source of the Application.

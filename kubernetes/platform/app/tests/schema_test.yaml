@@ -54,3 +54,28 @@ tests:
       app.database.backupSchedule: every night
     asserts:
       - failedTemplate: {}
+
+  - it: the app's own secrets are a list of names
+    set:
+      app.secrets: [alexa, push-keys]
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: a secret cannot take the name of one the platform makes
+    set:
+      app.secrets: [sso]
+    asserts:
+      - failedTemplate: {}
+
+  - it: a secret cannot take the name of the ones CloudNativePG makes
+    set:
+      app.secrets: [postgres-app]
+    asserts:
+      - failedTemplate: {}
+
+  - it: the same secret twice is refused
+    set:
+      app.secrets: [alexa, alexa]
+    asserts:
+      - failedTemplate: {}
