@@ -37,7 +37,15 @@ if ! mountpoint -q /var/lib/homelab/disks/loki || ((disk_mib < 5500 || disk_mib 
   echo "ERROR: /var/lib/homelab/disks/loki is not a filesystem of about 6 GiB (${disk_mib} MiB)" >&2
   exit 1
 fi
-kubectl wait persistentvolume/fixed-loki --for=jsonpath='{.status.phase}'=Available --timeout=60s
+# The volume is reserved for the claim of Loki, which takes it even with another storage class. Here the claim does not
+# exist (lite) or finds the volume when it is created (full); on the laptop it already had a volume of its own.
+if [[ "${profile}" == "full" ]]; then
+  kubectl -n observability wait persistentvolumeclaim/storage-loki-0 --for=create --timeout=600s
+  kubectl -n observability wait persistentvolumeclaim/storage-loki-0 --for=jsonpath='{.spec.volumeName}'=fixed-loki --timeout=300s
+  kubectl wait persistentvolume/fixed-loki --for=jsonpath='{.status.phase}'=Bound --timeout=60s
+else
+  kubectl wait persistentvolume/fixed-loki --for=jsonpath='{.status.phase}'=Available --timeout=60s
+fi
 
 apps=(root argocd hello-world)
 if [[ "${profile}" == "full" ]]; then
