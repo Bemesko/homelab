@@ -29,7 +29,7 @@ if [[ "${profile}" == "full" ]]; then
   if grep -A1 '^offsiteBackup:' kubernetes/apps/values.yaml | grep -q 'enabled: true'; then
     offsite_backup=true
   fi
-  apps=(root argocd hello-world cloudnative-pg cert-manager barman-cloud-plugin immich-database immich obsidian natsidian keepass lan-proxy home-assistant-database home-assistant nextcloud-database nextcloud app-template app-template-platform grocery-ops prometheus loki tempo observability otel-gateway otel-agent grafana opencost reloader)
+  apps=(root argocd hello-world cloudnative-pg cert-manager barman-cloud-plugin immich-database immich obsidian natsidian keepass lan-proxy home-assistant-database home-assistant nextcloud-database nextcloud app-template app-template-platform prometheus loki tempo observability otel-gateway otel-agent grafana opencost reloader)
   if [[ "${offsite_backup}" == "true" ]]; then
     apps+=(backup)
   fi
@@ -605,9 +605,11 @@ echo "==> Nextcloud registers the sign-in with Tailscale once the client is set 
 nc_exec env NC_OIDC_CLIENT_ID=e2e-client NC_OIDC_CLIENT_SECRET=e2e-secret \
   NC_OIDC_DISCOVERY_URI=https://idp.e2e.test/.well-known/openid-configuration \
   /docker-entrypoint-hooks.d/before-starting/before-starting.sh
-nc_occ user_oidc:provider | grep -q Tailscale || {
+# Read whole before the search: `| grep -q` stops at the first match, and with pipefail the writer it cuts off is a failure.
+providers="$(nc_occ user_oidc:provider)"
+grep -q Tailscale <<<"${providers}" || {
   echo "ERROR: the start hook did not register the Tailscale provider in user_oidc:" >&2
-  nc_occ user_oidc:provider >&2 || true
+  echo "${providers}" >&2
   exit 1
 }
 nc_occ user_oidc:provider:delete Tailscale --force
@@ -683,14 +685,6 @@ fi
 notes="$(kubectl get --raw /api/v1/namespaces/app-template/services/app-template:http/proxy/api/notes)"
 if [[ "${notes}" != "[]" ]]; then
   echo "ERROR: GET /api/notes answered '${notes}', expected []" >&2
-  exit 1
-fi
-
-echo "==> grocery-ops (Bemesko/grocery-ops, Nuxt) answers /healthz"
-kubectl -n grocery-ops rollout status deployment/grocery-ops --timeout=300s
-health="$(kubectl get --raw /api/v1/namespaces/grocery-ops/services/grocery-ops:http/proxy/healthz)"
-if [[ "${health}" != "ok" ]]; then
-  echo "ERROR: unexpected response from grocery-ops: '${health}'" >&2
   exit 1
 fi
 

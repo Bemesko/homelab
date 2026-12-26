@@ -55,8 +55,8 @@
     "apps": {
       "type": "object",
       "propertyNames": {
-        "$comment": "Closed: a new app is a file in kubernetes/apps/catalog/ (docs/adr/033). These two move there in #197.",
-        "enum": ["grocery-ops", "bernats-finances"]
+        "$comment": "Closed: a new app is a file in kubernetes/apps/catalog/ (docs/adr/033). This one moves there in #197.",
+        "enum": ["bernats-finances"]
       },
       "additionalProperties": { "$ref": "#/definitions/app" }
     },

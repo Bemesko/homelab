@@ -261,7 +261,7 @@ Every Postgres (Immich, Home Assistant and the external apps) is backed up by Cl
 
 - **What is kept:**
   - WAL archived continuously (at most every 5 min while there are writes);
-  - a base backup every day, staggered 20 minutes apart from 02:00 UTC (immich 02:00, home-assistant 02:20, grocery-ops 02:40, bernats-finances 03:00);
+  - a base backup every day, staggered 20 minutes apart from 02:00 UTC (immich 02:00, home-assistant 02:20, bernats-finances 03:00; the apps of the catalog get a slot from their name, between 02:00 and 04:59);
   - a 14-day window for restoring to any point in time.
 - **Status:**
   - `kubectl -n <ns> get cluster <cluster> -o jsonpath='{.status.conditions[?(@.type=="ContinuousArchiving")].message}'`
@@ -414,7 +414,7 @@ Home Assistant runs in the cluster and opens at `https://casa.<your-tailnet>`. I
 2. **First access (directly, without the proxy):** open `http://<laptop IP>:8123` (LAN or the laptop's Tailscale IP; it works because of `hostNetwork`) and create the owner user. Through `https://casa.<your-tailnet>` HA answers 400 until the next step.
 3. **Trust the Tailscale proxy:** since 2026.8 the HTTP config is UI-only (the `http:` block in YAML is ignored). Under *Settings → System → Network → HTTP server*, turn on *Trust X-Forwarded-For*, put `10.42.0.0/16` in *Trusted proxies* and save. HA restarts and asks for confirmation: **confirm within 5 minutes, still through the direct access**, or it rolls back to the previous config. After that, `https://casa.<your-tailnet>` works.
 4. **Alexa:** enable authenticator-app 2FA on the Amazon account (SMS does not work) and add the **Alexa Devices** integration under *Settings → Devices & services*. The shopping list becomes a `todo` entity. Then, under *Alexa Devices → ⋮ → System options*, **turn off "Enable polling for changes"**: with polling on, Amazon returns 429 (Too Many Requests) every few cycles and every entity goes `unavailable`. The lists stay in sync both ways, because they arrive by push.
-5. **grocery-ops:** create a `grocery-ops` user in HA, generate a *long-lived access token* in its profile and store it as `*.sops.yaml` in the grocery-ops repo's `deploy/`. The app calls `http://home-assistant.home-assistant.svc:8123` (contract in ADR 009).
+5. **grocery-ops:** create a `grocery-ops` user in HA, generate a *long-lived access token* in its profile and store it with `sops kubernetes/workloads/apps/grocery-ops/alexa.sops.yaml`. The app calls `http://home-assistant.home-assistant.svc:8123` (contract in ADR 009).
 
 6. **Sign in with Tailscale (optional, docs/adr/031):** after `scripts/sso-clients.sh` has run on the Pi, the login page has a *Tailscale* button (new users, administrator only for the `homelab-admins` group, at the first login). On the phone app it shows a 6-digit code and an address to open on another device. The local login stays as the emergency access and for the `grocery-ops` user.
 
@@ -513,7 +513,7 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
 
 ## Single sign-on (tsidp, issue #38)
 
-One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed; Grafana, ArgoCD, Nextcloud and Immich sign in with it, the tailnet address of both Obsidian vaults is behind it, and Home Assistant has a Tailscale button next to its local login** (grocery-ops gets its own sign-in proxy with the app's next release; bernats-finances follows, see the ADR).
+One list of people for every app: the tailnet. [tsidp](https://github.com/tailscale/tsidp) is an OIDC server that runs as a node of the tailnet (`https://idp.<your-tailnet>`) and tells the apps who the person is from their Tailscale identity. Why it and not Dex, Keycloak or Authentik, and what is still unverified: [ADR 031](docs/adr/031-sso-tsidp.md). **Status: the provider is deployed; Grafana, ArgoCD, Nextcloud and Immich sign in with it, the tailnet address of both Obsidian vaults is behind it, and Home Assistant has a Tailscale button next to its local login** (the apps of the catalog, like grocery-ops, get theirs from the platform; bernats-finances follows, see the ADR).
 
 ### 1. Tailscale admin console (once)
 
@@ -647,7 +647,7 @@ Repos from the personal `Bemesko` account must be **public**, and so must their 
 
 ### Apps still under `apps:` (until [ADR 033](docs/adr/033-app-platform-contract.md) phase 4)
 
-`grocery-ops` and `bernats-finances` carry their own Postgres, backup and Ingress in their repos, and are declared in [kubernetes/apps/values.yaml](kubernetes/apps/values.yaml):
+`bernats-finances` still carries its own Postgres, backup and Ingress in its repo, and is declared in [kubernetes/apps/values.yaml](kubernetes/apps/values.yaml):
 
 ```yaml
 apps:
