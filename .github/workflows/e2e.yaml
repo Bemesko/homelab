@@ -128,6 +128,7 @@ jobs:
           sudo journalctl _UID="$(id -u claude)" --no-pager -n 100 || true
           sudo systemctl status home-claude.mount --no-pager || true
           sudo systemctl show "user-$(id -u claude).slice" -p MemoryHigh -p MemoryMax -p IPAddressDeny -p IPAddressAllow || true
+          sudo grep -H . "/sys/fs/cgroup/user.slice/user-$(id -u claude).slice/"{cpu,io,memory}.max || true
           sudo aa-status 2>/dev/null | grep -i -A2 rootlesskit || true
           sudo dmesg 2>/dev/null | grep -i apparmor | tail -20 || true
           sudo k3s kubectl get validatingadmissionpolicy,validatingadmissionpolicybinding -o wide || true
