@@ -7,6 +7,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly REPO_ROOT
 readonly APPS_CHART="${REPO_ROOT}/kubernetes/apps"
+# shellcheck source=lib/catalog.sh
+source "${REPO_ROOT}/scripts/lib/catalog.sh"
 
 # chart_field <chart-key> <field> -> reads kubernetes/apps/values.yaml (single source of the versions)
 chart_field() {
@@ -22,6 +24,22 @@ chart_field() {
 # workload_dirs -> every kustomization in kubernetes/workloads/<app>/{base,overlays/*}
 workload_dirs() {
   find "${REPO_ROOT}/kubernetes/workloads" -name kustomization.yaml -printf '%h\n' | sort
+}
+
+# check_own_secrets <app> -> every name under `secrets` in its catalog file is a Secret <app>-<name> its directory renders.
+# Without it a forgotten file only shows up in the cluster, as an app that starts without its settings.
+check_own_secrets() {
+  local app="$1" rendered names name
+  names="$(catalog_list "${app}" secrets)"
+  [[ -n "${names}" ]] || return 0
+  rendered="$("${REPO_ROOT}/scripts/kustomize-build.sh" "${REPO_ROOT}/kubernetes/workloads/apps/${app}")"
+  while read -r name; do
+    grep -qxF "  name: ${app}-${name}" <<<"${rendered}" ||
+      {
+        echo "catalog/${app}.yaml lists the secret '${name}', but kubernetes/workloads/apps/${app} does not render the Secret ${app}-${name}: run scripts/app-secrets.sh ${app} on the control node" >&2
+        exit 1
+      }
+  done <<<"${names}"
 }
 
 render_local() {
@@ -60,6 +78,7 @@ render_local() {
         echo "catalog/${app}.yaml: kubernetes/workloads/apps/${app}/kustomization.yaml is missing" >&2
         exit 1
       }
+    check_own_secrets "${app}"
     echo "---"
     helm template "${app}" "${platform_chart}" -n "${app}" --set name="${app}" \
       --set-json "app=$(python3 -c 'import json, sys, yaml; print(json.dumps(yaml.safe_load(open(sys.argv[1]))))' "${file}")"
