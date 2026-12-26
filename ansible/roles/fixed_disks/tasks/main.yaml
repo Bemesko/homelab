@@ -1,0 +1,137 @@
+- name: Create the directories of the images and of the mount points
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0711"
+  loop:
+    - "{{ fixed_disks_images }}"
+    - "{{ fixed_disks_mounts }}"
+
+# Sparse: it only takes the space the files use.
+- name: Create the images
+  ansible.builtin.command:
+    argv: [truncate, --size, "{{ item.size }}", "{{ fixed_disks_images }}/{{ item.name }}.img"]
+    creates: "{{ fixed_disks_images }}/{{ item.name }}.img"
+  loop: "{{ fixed_disks_volumes }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Check which images exist
+  ansible.builtin.stat:
+    path: "{{ fixed_disks_images }}/{{ item.name }}.img"
+  loop: "{{ fixed_disks_volumes }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: fixed_disks_stat
+
+# The module never formats a device that already has a filesystem (no `force`).
+- name: Format the images
+  community.general.filesystem:
+    fstype: ext4
+    dev: "{{ item.stat.path }}"
+    # -F: mke2fs on a regular file. -m 0: no blocks kept for root, the whole size is for the volume.
+    opts: -F -m 0
+  loop: "{{ fixed_disks_stat.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  # In check mode the image of a first run does not exist yet.
+  when: item.stat.exists
+
+# No owner or mode: once mounted, the directory is the root of the filesystem of the image.
+- name: Create the mount points # noqa: risky-file-permissions
+  ansible.builtin.file:
+    path: "{{ fixed_disks_mounts }}/{{ item.name }}"
+    state: directory
+  loop: "{{ fixed_disks_volumes }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Install the mount units
+  ansible.builtin.template:
+    src: disk.mount.j2
+    dest: "/etc/systemd/system/{{ (fixed_disks_mounts ~ '/' ~ item.name) | regex_replace('^/', '') | replace('/', '-') }}.mount"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ fixed_disks_volumes }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: fixed_disks_units
+  notify: Reload systemd
+
+- name: Load the mount units
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the mounts
+  ansible.builtin.systemd_service:
+    name: "{{ (fixed_disks_mounts ~ '/' ~ item.name) | regex_replace('^/', '') | replace('/', '-') }}.mount"
+    enabled: true
+    state: started
+  loop: "{{ fixed_disks_volumes }}"
+  loop_control:
+    label: "{{ item.name }}"
+  # In check mode the unit files may not exist yet.
+  when: not (ansible_check_mode and fixed_disks_units is changed)
+
+# The volume is a directory inside the filesystem, not its root: without the mount it does not exist, so the pod waits
+# instead of writing to the disk of the laptop. No owner or mode: the kubelet sets the group of the pod (fsGroup).
+- name: Create the directory of each volume # noqa: risky-file-permissions
+  ansible.builtin.file:
+    path: "{{ fixed_disks_mounts }}/{{ item.name }}/data"
+    state: directory
+  loop: "{{ fixed_disks_volumes }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: not (ansible_check_mode and fixed_disks_units is changed)
+
+- name: Volumes in the cluster
+  when: not ansible_check_mode or k3s_installed_version | default('') | length > 0
+  environment:
+    K8S_AUTH_KUBECONFIG: "{{ fixed_disks_kubeconfig }}"
+  block:
+    - name: Create the storage class
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: storage.k8s.io/v1
+          kind: StorageClass
+          metadata:
+            name: "{{ fixed_disks_storage_class }}"
+          # Nothing creates volumes by itself: only the ones below exist.
+          provisioner: kubernetes.io/no-provisioner
+          volumeBindingMode: WaitForFirstConsumer
+          reclaimPolicy: Retain
+
+    - name: Create the volumes, each one reserved for its claim
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: v1
+          kind: PersistentVolume
+          metadata:
+            name: "fixed-{{ item.name }}"
+            labels:
+              app.kubernetes.io/part-of: "{{ item.namespace }}"
+          spec:
+            capacity:
+              storage: "{{ item.capacity }}"
+            accessModes: [ReadWriteOnce]
+            persistentVolumeReclaimPolicy: Retain
+            storageClassName: "{{ fixed_disks_storage_class }}"
+            local:
+              path: "{{ fixed_disks_mounts }}/{{ item.name }}/data"
+            claimRef:
+              namespace: "{{ item.namespace }}"
+              name: "{{ item.claim }}"
+            nodeAffinity:
+              required:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: In
+                        values: ["{{ ansible_facts['hostname'] | lower }}"]
+      loop: "{{ fixed_disks_volumes }}"
+      loop_control:
+        label: "{{ item.name }}"

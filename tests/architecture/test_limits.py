@@ -3,7 +3,7 @@
 import re
 
 import yaml
-from arch import RuleTest, Violation, ansible_files, without_comments
+from arch import RuleTest, Violation, ansible_files, read, without_comments
 
 JOURNAL_LIMIT = re.compile(r"^\s*SystemMaxUse=\{\{ (\w+) \}\}$", re.MULTILINE)
 SIZE = re.compile(r"[1-9]\d*[KMG]")
@@ -73,7 +73,41 @@ def endless_files(files: dict[str, str]) -> list[Violation]:
     return violations
 
 
+def endless_buckets(script: str) -> list[Violation]:
+    script = without_comments(script)
+    created = set(re.findall(r"\brc (?:mb|bucket create) local/([\w-]+)", script))
+    limited = set(re.findall(r"\brc bucket quota set local/([\w-]+) [1-9]\d*[MGT]\b", script))
+    return [Violation(bucket, "has no quota") for bucket in sorted(created - limited)]
+
+
+def wrong_disks(volumes: list[dict]) -> list[Violation]:
+    """The size of the filesystem and the one the cluster sees have to be the same, and the name fits a mount unit."""
+    violations = []
+    for volume in volumes:
+        if volume["capacity"] != f"{volume['size']}i":
+            violations.append(Violation(volume["name"], f"has {volume['size']} on the disk and {volume['capacity']} in the cluster"))
+        if not re.fullmatch(r"[a-z0-9]+", volume["name"]):
+            violations.append(Violation(volume["name"], "has a character that systemd escapes in the name of a unit"))
+    return violations
+
+
 class LimitsTest(RuleTest):
+    def test_c19_backups(self):
+        script = read("kubernetes/workloads/rustfs/provision.yaml")
+        self.check("C19-backups", "rc mb" in script, endless_buckets(script), "set a quota with `rc bucket quota set` after creating the bucket (docs/adr/039)")
+
+    def test_c19_backups_bad_cases(self):
+        script = "rc mb local/ok\nrc bucket quota set local/ok 50G\nrc mb local/none\n# rc bucket quota set local/none 5G\nrc bucket create local/zero\nrc bucket quota set local/zero 0G"
+        self.assertBreaks(endless_buckets(script), "none", "zero")
+
+    def test_c19_fixed_disks(self):
+        volumes = yaml.safe_load(read("ansible/roles/fixed_disks/defaults/main.yaml"))["fixed_disks_volumes"]
+        self.check("C19-disks", volumes, wrong_disks(volumes), "write the same size in `size` (6G) and in `capacity` (6Gi), and a name of lowercase letters and digits")
+
+    def test_c19_fixed_disks_bad_cases(self):
+        volumes = [{"name": "ok", "size": "6G", "capacity": "6Gi"}, {"name": "other", "size": "6G", "capacity": "9Gi"}, {"name": "with-dash", "size": "1G", "capacity": "1Gi"}]
+        self.assertBreaks(wrong_disks(volumes), "other", "with-dash")
+
     def test_c19_journal(self):
         files = ansible_files(".yaml", ".j2")
         playbooks = {path: yaml.safe_load(text) for path, text in files.items() if re.fullmatch(r"ansible/[\w-]+\.yaml", path)}

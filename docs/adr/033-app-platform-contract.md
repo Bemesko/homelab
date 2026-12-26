@@ -94,7 +94,7 @@ Each of them has a `Cluster` `<app>-db` in its own repo, with a backup in `s3://
 5. One pull request takes the app out of `apps:` and adds its catalog file with `database.restoreFrom: <app>-db`: the new cluster starts from that backup (`bootstrap.recovery`, through the same `ObjectStore`). It has to be one step, because a name cannot be in both places and the platform only creates the database of an app in the catalog.
 6. The old `Cluster` leaves the backups and hibernates; a week later it and its volume are deleted by hand.
 
-The commands, the checks and the way back are in [the runbook](../runbooks/move-app-to-catalog.md).
+Steps 3, 4 and 6 are `make move-app` and `make move-app-finish` (`ansible/move-app.yaml`), with the merge of step 5 in between and `make move-app-undo` instead of it. When to use them and what stays by hand are in [the runbook](../runbooks/move-app-to-catalog.md).
 
 ## Consequences
 

@@ -1,0 +1,12 @@
+# One query on a database of the app; the answer is in postgres_restore_psql.stdout.
+- name: "Query {{ app_move_sql_cluster }}"
+  ansible.builtin.include_role:
+    name: postgres_restore
+    tasks_from: psql.yaml
+  vars:
+    postgres_restore_psql_namespace: "{{ app_move_app }}"
+    postgres_restore_psql_pod: >-
+      {{ (app_move_new if app_move_sql_cluster == app_move_new_cluster else app_move_old).status.currentPrimary }}
+    postgres_restore_database: "{{ app_move_database }}"
+    postgres_restore_sql: "{{ app_move_sql }}"
+    postgres_restore_psql_writes: "{{ app_move_sql_writes | default(false) }}"

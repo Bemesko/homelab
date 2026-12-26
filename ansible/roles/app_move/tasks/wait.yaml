@@ -1,0 +1,54 @@
+- name: Wait for the restore to finish or to fail
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Pod
+    namespace: "{{ app_move_app }}"
+    label_selectors: ["cnpg.io/cluster={{ app_move_new_cluster }}"]
+  register: app_move_new_pods
+  until: >-
+    app_move_new_pods.resources | selectattr('status.phase', 'equalto', 'Failed') | list | length >= 3 or
+    app_move_new_pods.resources | selectattr('metadata.name', 'equalto', app_move_new_cluster ~ '-1')
+    | selectattr('status.phase', 'equalto', 'Running') | list | length > 0
+  retries: "{{ app_move_timeout | int // 5 }}"
+  delay: 5
+
+- name: Check it did not fail
+  ansible.builtin.assert:
+    that: app_move_new_pods.resources | selectattr('status.phase', 'equalto', 'Failed') | list | length < 3
+    fail_msg: >-
+      The restore failed three times. The old database is untouched. Read the log:
+      kubectl -n {{ app_move_app }} logs -l cnpg.io/cluster={{ app_move_new_cluster }} --all-containers --tail=100
+    quiet: true
+
+- name: Wait for the new database to be ready and archiving
+  kubernetes.core.k8s_info:
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: "{{ app_move_app }}"
+    name: "{{ app_move_new_cluster }}"
+  register: app_move_new_ready
+  until: >-
+    (app_move_new_ready.resources[0].status | default({})).conditions | default([]) | selectattr('status', 'equalto', 'True')
+    | map(attribute='type') | intersect(['Ready', 'ContinuousArchiving']) | length == 2
+  retries: "{{ app_move_timeout | int // 5 }}"
+  delay: 5
+
+- name: Keep it
+  ansible.builtin.set_fact:
+    app_move_new: "{{ app_move_new_ready.resources[0] }}"
+
+# The old database, kept with Prune=false, still belongs to the Application: it may leave it OutOfSync until it is deleted,
+# and Suspended once it hibernates (a second run).
+- name: Wait for the app
+  kubernetes.core.k8s_info:
+    api_version: argoproj.io/v1alpha1
+    kind: Application
+    namespace: argocd
+    name: "{{ app_move_app }}"
+  register: app_move_healthy
+  until:
+    - app_move_healthy.resources | length > 0
+    - (app_move_healthy.resources[0].status.operationState | default({})).phase | default('') == 'Succeeded'
+    - (app_move_healthy.resources[0].status.health | default({})).status | default('') in ['Healthy', 'Suspended']
+  retries: "{{ app_move_timeout | int // 5 }}"
+  delay: 5

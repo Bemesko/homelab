@@ -5,7 +5,7 @@ module "personal" {
   providers = { github = github.personal }
 
   repository                = each.value
-  profile                   = contains(var.strict_repos, "Bemesko/${each.value}") ? "strict" : "app"
+  profile                   = contains(var.strict_repos, "Bemesko/${each.value}") ? "strict" : contains(var.app_ci_repos, "Bemesko/${each.value}") ? "app-ci" : "app"
   required_approvals        = var.required_approvals
   require_code_owner_review = var.require_code_owner_review
   allow_auto_merge          = var.allow_auto_merge
@@ -18,7 +18,7 @@ module "org" {
   providers = { github = github.org }
 
   repository                = each.value
-  profile                   = contains(var.strict_repos, "bernats-homelab/${each.value}") ? "strict" : "app"
+  profile                   = contains(var.strict_repos, "bernats-homelab/${each.value}") ? "strict" : contains(var.app_ci_repos, "bernats-homelab/${each.value}") ? "app-ci" : "app"
   required_approvals        = var.required_approvals
   require_code_owner_review = var.require_code_owner_review
   allow_auto_merge          = var.allow_auto_merge

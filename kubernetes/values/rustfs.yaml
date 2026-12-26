@@ -44,6 +44,19 @@ config:
     # NFS adds latency: the scanner and drive timeouts get the relaxed profile.
     timeout_profile: high_latency
 
+# Only the metrics, for the alert on the quota of the backups (docs/adr/039). Not through config.rustfs.obs_endpoint:
+# its use_stdout prints the metrics too, and without it an exporter silences the logs that Loki gets from stdout.
+# The otel-gateway drops the hundreds of metrics that nothing uses.
+extraEnv:
+  - name: RUSTFS_OBS_METRIC_ENDPOINT
+    value: http://otel-gateway.observability.svc:4318/v1/metrics
+  - name: RUSTFS_OBS_METRICS_EXPORT_ENABLED
+    value: "true"
+  - name: RUSTFS_OBS_LOG_STDOUT_ENABLED
+    value: "true"
+  - name: RUSTFS_OBS_METER_INTERVAL
+    value: "300"
+
 # A short NFS stall (the NAS under load) must not kill the pod mid-write: the default liveness
 # (3s timeout, 3 failures every 5s) did, in the first concurrent backups. Readiness stays quick.
 livenessProbe:

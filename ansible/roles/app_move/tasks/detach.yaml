@@ -1,0 +1,56 @@
+# The ApplicationSet creates an Application of the same name as soon as the pull request merges, so the old one goes
+# first. Without the finalizer it leaves everything it manages where it is.
+- name: Take the finalizer off the old Application
+  kubernetes.core.k8s:
+    state: patched
+    api_version: argoproj.io/v1alpha1
+    kind: Application
+    namespace: argocd
+    name: "{{ app_move_app }}"
+    merge_type: merge
+    definition:
+      metadata:
+        finalizers: null
+  register: app_move_detached
+
+- name: Check it is off
+  ansible.builtin.assert:
+    that: app_move_detached.result.metadata.finalizers | default([]) | length == 0
+    fail_msg: The Application still has a finalizer; deleting it would delete the app and its database.
+    quiet: true
+
+- name: Delete the old Application
+  kubernetes.core.k8s:
+    state: absent
+    api_version: argoproj.io/v1alpha1
+    kind: Application
+    namespace: argocd
+    name: "{{ app_move_app }}"
+    wait: true
+
+- name: Delete the old sign-in proxy with all it manages
+  kubernetes.core.k8s:
+    state: absent
+    api_version: argoproj.io/v1alpha1
+    kind: Application
+    namespace: argocd
+    name: "{{ app_move_app }}-sso"
+    wait: true
+    wait_timeout: 300
+  when: app_move_sso | length > 0
+
+- name: Read the old database again
+  kubernetes.core.k8s_info:
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: "{{ app_move_app }}"
+    name: "{{ app_move_old_cluster }}"
+  register: app_move_survivor
+
+- name: Check it is still there
+  ansible.builtin.assert:
+    that:
+      - app_move_survivor.resources | length == 1
+      - app_move_survivor.resources[0].metadata.deletionTimestamp is not defined
+    fail_msg: "{{ app_move_old_cluster }} is going away. Do not merge: the backup in RustFS was proven a moment ago."
+    quiet: true

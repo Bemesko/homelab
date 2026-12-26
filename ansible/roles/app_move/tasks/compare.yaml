@@ -1,0 +1,45 @@
+- name: Take the fingerprint of the old database
+  ansible.builtin.include_tasks: fingerprint.yaml
+  vars:
+    app_move_fingerprint_cluster: "{{ app_move_old_cluster }}"
+
+- name: Keep it
+  ansible.builtin.set_fact:
+    app_move_before: "{{ postgres_restore_psql.stdout | from_json }}"
+
+- name: Take the fingerprint of the new database
+  ansible.builtin.include_tasks: fingerprint.yaml
+  vars:
+    app_move_fingerprint_cluster: "{{ app_move_new_cluster }}"
+
+- name: Keep that too
+  ansible.builtin.set_fact:
+    app_move_after: "{{ postgres_restore_psql.stdout | from_json }}"
+
+# The app runs already, so a table may have more rows or changed ones. Fewer, or no table, means data was lost.
+- name: Find what is missing
+  ansible.builtin.set_fact:
+    app_move_lost: >-
+      {%- set found = [] -%}
+      {%- for table, old in app_move_before.items() if table not in app_move_shrinking_tables.split(',') -%}
+      {%- set rows = app_move_after.get(table, {}).get('rows', -1) -%}
+      {%- if rows < old.rows -%}
+      {%- set _ = found.append(table ~ ' (' ~ old.rows ~ ' rows before, ' ~ ('no table' if rows < 0 else rows) ~ ' now)') -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ found }}
+    app_move_changed: >-
+      {{ app_move_before | dict2items | difference(app_move_after | dict2items) | map(attribute='key') | sort }}
+
+- name: Check nothing was lost
+  ansible.builtin.assert:
+    that:
+      - app_move_lost | length == 0
+      - app_move_before.get(app_move_marker, 'old') == app_move_after.get(app_move_marker, 'new')
+    fail_msg: >-
+      The new database is not a complete copy: {{ app_move_lost | join(', ') or 'the mark of the end of the old one is missing' }}.
+      The old one is awake and untouched. If the app deletes rows of a table by itself, run this again with
+      SHRINKING=public.<table>.
+    success_msg: >-
+      {{ app_move_before | length }} tables, none smaller. Changed since the app started again:
+      {{ app_move_changed | join(', ') or 'none' }}.

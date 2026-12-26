@@ -1,0 +1,36 @@
+# Only informs: the sign-in and the screens need a person anyway.
+- name: Read the Ingress
+  kubernetes.core.k8s_info:
+    api_version: networking.k8s.io/v1
+    kind: Ingress
+    namespace: "{{ app_move_app }}"
+    name: "{{ app_move_app }}"
+  register: app_move_ingress
+
+- name: Read its name on the tailnet
+  ansible.builtin.set_fact:
+    app_move_host: >-
+      {{ (((app_move_ingress.resources | first | default({})).status | default({})).loadBalancer | default({})).ingress | default([])
+         | map(attribute='hostname') | first | default('') }}
+    app_move_wanted: >-
+      {{ ((app_move_ingress.resources | first | default({})).spec | default({})).tls | default([])
+         | map(attribute='hosts') | flatten | first | default(app_move_app) }}
+
+- name: Ask the app whether it is ready
+  ansible.builtin.uri:
+    url: "https://{{ app_move_host }}/readyz"
+    status_code: [200]
+  register: app_move_readyz
+  failed_when: false
+  when: app_move_host | length > 0
+
+- name: Put it into words
+  ansible.builtin.set_fact:
+    app_move_address: "/readyz answers {{ app_move_readyz.status | default('nothing: the Ingress has no address yet') }} (expected: 200)."
+
+- name: Warn about a name with a suffix
+  ansible.builtin.set_fact:
+    app_move_address: >-
+      WARNING: the address is {{ app_move_host.split('.')[0] }}, not {{ app_move_wanted }}. Delete the old device in the
+      Tailscale console, then the Ingress {{ app_move_app }} (ArgoCD makes it again).
+  when: app_move_host | length > 0 and app_move_host.split('.')[0] != app_move_wanted

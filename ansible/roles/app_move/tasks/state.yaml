@@ -1,0 +1,40 @@
+# Nothing is kept between the commands: each one reads where the move is from the cluster and from main.
+- name: Read the Applications
+  kubernetes.core.k8s_info:
+    api_version: argoproj.io/v1alpha1
+    kind: Application
+    namespace: argocd
+  register: app_move_applications
+
+- name: Read the databases of the app
+  kubernetes.core.k8s_info:
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: "{{ app_move_app }}"
+  register: app_move_clusters
+
+- name: Ask main for the catalog file of the app
+  ansible.builtin.uri:
+    url: "{{ app_move_github_api }}/contents/{{ app_move_catalog_file }}?ref=main"
+    status_code: [200, 404]
+  register: app_move_on_main
+
+- name: Describe where the move is
+  ansible.builtin.set_fact:
+    app_move_application: "{{ app_move_applications.resources | selectattr('metadata.name', 'equalto', app_move_app) | first | default({}) }}"
+    app_move_old: "{{ app_move_clusters.resources | selectattr('metadata.name', 'equalto', app_move_old_cluster) | first | default({}) }}"
+    app_move_new: "{{ app_move_clusters.resources | selectattr('metadata.name', 'equalto', app_move_new_cluster) | first | default({}) }}"
+    app_move_merged: "{{ app_move_on_main.status == 200 }}"
+
+- name: Check the old database is there
+  ansible.builtin.assert:
+    that: app_move_old | length > 0
+    fail_msg: "There is no Cluster {{ app_move_old_cluster }} in {{ app_move_app }}: nothing to move, or already cleaned up."
+    quiet: true
+
+- name: Name the database inside the clusters
+  ansible.builtin.set_fact:
+    app_move_database: >-
+      {{ app_move_old.spec.bootstrap.initdb.database | default(app_move_old.spec.bootstrap.recovery.database) | default('app') }}
+    app_move_owner: >-
+      {{ app_move_old.spec.bootstrap.initdb.owner | default(app_move_old.spec.bootstrap.recovery.owner) | default('app') }}

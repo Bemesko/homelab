@@ -48,10 +48,10 @@ GITHUB_DIR := infra/github
 GITHUB_TOFU := sops exec-env $(GITHUB_DIR)/secrets.sops.yaml
 
 .PHONY: help deps lint test-changed test-unit test-render test check-inventory plan apply idempotency kernel-upgrade kubeconfig control-access control-node reset \
-	restore restore-drill restore-clean tofu-plan tofu-apply backup-secret github-plan github-apply oracle-plan oracle-apply
+	restore restore-drill restore-clean move-app move-app-finish move-app-undo tofu-plan tofu-apply backup-secret github-plan github-apply oracle-plan oracle-apply
 
 help: ## List the targets
-	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
 
 deps: ## Install the control machine tools (pinned versions; runtime tools only on aarch64)
 	./scripts/setup-control-node.sh
@@ -107,6 +107,20 @@ restore-drill: ## Rehearse a point-in-time restore of APP: verify, report RPO/RT
 
 restore-clean: ## Delete the database restored from APP
 	$(RESTORE) -e postgres_restore_mode=clean $(JOURNAL)
+
+# Move an app with data from `apps:` to the catalog (docs/runbooks/move-app-to-catalog.md). The merge is between the first two.
+# SHRINKING (public.<table>,...) names tables that may have fewer rows once the app runs again.
+MOVE_APP = cd ansible && ansible-playbook move-app.yaml -e app_move_app=$(APP) $(if $(PR),-e app_move_pr=$(PR)) \
+	$(if $(SHRINKING),-e app_move_shrinking_tables=$(SHRINKING)) $(EXTRA_ARGS)
+
+move-app: ## Stop APP, prove its backup and let go of it, ready to merge pull request PR (moves it to the catalog)
+	$(MOVE_APP) -e app_move_mode=start $(JOURNAL)
+
+move-app-finish: ## After the merge: check APP's data in the new database, back it up, put the old one to sleep
+	$(MOVE_APP) -e app_move_mode=finish $(JOURNAL)
+
+move-app-undo: ## Instead of the merge: start APP again on the old database
+	$(MOVE_APP) -e app_move_mode=undo $(JOURNAL)
 
 kubeconfig: check-inventory ## Update ~/.kube/notebook.yaml
 	cd ansible && $(PLAYBOOK) site.yaml --tags kubeconfig $(JOURNAL)

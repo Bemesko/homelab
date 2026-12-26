@@ -1,0 +1,46 @@
+argument_specs:
+  main:
+    short_description: Volumes of the cluster with a hard size limit, on the disk of the laptop (docs/adr/039)
+    options:
+      fixed_disks_kubeconfig:
+        type: str
+        required: false
+        default: /etc/rancher/k3s/k3s.yaml
+      fixed_disks_images:
+        type: str
+        required: false
+        default: /var/lib/homelab/images
+        description: Directory of the image files.
+      fixed_disks_mounts:
+        type: str
+        required: false
+        default: /var/lib/homelab/disks
+        description: Directory of the mount points. No dashes, which systemd escapes in the name of a mount unit.
+      fixed_disks_storage_class:
+        type: str
+        required: false
+        default: fixed-disk
+      fixed_disks_volumes:
+        type: list
+        elements: dict
+        required: false
+        description: The volumes and the only claim that may use each one.
+        options:
+          name:
+            type: str
+            required: true
+            description: Letters and digits only (it becomes part of a systemd unit name).
+          size:
+            type: str
+            required: true
+            description: Size of the filesystem, in the format of truncate (6G is 6 GiB).
+          capacity:
+            type: str
+            required: true
+            description: The same size as a Kubernetes quantity.
+          namespace:
+            type: str
+            required: true
+          claim:
+            type: str
+            required: true

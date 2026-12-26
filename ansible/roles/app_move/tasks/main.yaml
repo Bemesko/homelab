@@ -1,0 +1,25 @@
+- name: Work on the cluster
+  environment:
+    K8S_AUTH_KUBECONFIG: "{{ app_move_kubeconfig }}"
+    KUBECONFIG: "{{ app_move_kubeconfig }}"
+  block:
+    - name: Check the name of the app
+      ansible.builtin.assert:
+        that: app_move_app is match('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')
+        fail_msg: Set APP to the name of the app.
+        quiet: true
+
+    - name: Look at the cluster
+      ansible.builtin.import_tasks: state.yaml
+
+    - name: Take the app to the point of the merge
+      ansible.builtin.include_tasks: start.yaml
+      when: app_move_mode == 'start'
+
+    - name: Finish after the merge
+      ansible.builtin.include_tasks: finish.yaml
+      when: app_move_mode == 'finish'
+
+    - name: Go back
+      ansible.builtin.include_tasks: undo.yaml
+      when: app_move_mode == 'undo'

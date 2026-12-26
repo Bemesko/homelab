@@ -1,0 +1,32 @@
+- name: Check everything before touching the app
+  ansible.builtin.import_tasks: preflight.yaml
+
+# The app still runs. A fresh base backup leaves less WAL to replay.
+- name: Back up the old database
+  ansible.builtin.import_tasks: backup.yaml
+  vars:
+    app_move_backup_cluster: "{{ app_move_old_cluster }}"
+
+- name: Stop the app and hand its data over
+  block:
+    - name: Stop the app
+      ansible.builtin.import_tasks: stop.yaml
+
+    - name: Prove the backup is complete
+      ansible.builtin.import_tasks: prove.yaml
+
+    - name: Take the old Application away
+      ansible.builtin.import_tasks: detach.yaml
+  rescue:
+    - name: Say how to go back
+      ansible.builtin.fail:
+        msg: >-
+          {{ ansible_failed_result.msg | default('A task failed, see above') }} — DO NOT MERGE. The app is stopped and its database
+          is untouched: `make move-app-undo APP={{ app_move_app }}` starts it again.
+
+- name: Say what comes next
+  ansible.builtin.debug:
+    msg:
+      - "{{ app_move_app }} is stopped and the backup is identical to its database."
+      - "Now: merge pull request {{ app_move_pr }}, then run `make move-app-finish APP={{ app_move_app }}`."
+      - "Changed your mind? Before the merge: `make move-app-undo APP={{ app_move_app }}`."
