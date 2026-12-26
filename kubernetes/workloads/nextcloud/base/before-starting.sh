@@ -45,6 +45,18 @@ occ config:system:set maintenance_window_start --type=integer --value=5
 occ config:system:set trashbin_retention_obligation --value='auto, 30'
 occ background:cron
 
+# Metrics of the database (CNPG). The installer revokes CONNECT on the database from PUBLIC, which also shuts out
+# the exporter (cnpg_metrics_exporter): it then logs a FATAL on every scrape. `app` owns the database, so it can
+# grant it back. The nextcloud image has no psql: PHP does it.
+step "database metrics"
+# A failure only warns: monitoring must not keep the file server down.
+# shellcheck disable=SC2016 # the PHP is single quoted on purpose
+php -r '
+  $db = getenv("POSTGRES_DB");
+  $pdo = new PDO("pgsql:host=" . getenv("POSTGRES_HOST") . ";dbname=" . $db, getenv("POSTGRES_USER"), getenv("POSTGRES_PASSWORD"));
+  $pdo->exec("GRANT CONNECT ON DATABASE \"" . $db . "\" TO cnpg_metrics_exporter");
+' || echo "before-starting: WARNING: the metrics exporter could not be granted access to the database" >&2
+
 # Group. The people are not created here: they sign in with Tailscale (below) and the first login creates the
 # account (docs/adr/031). The group exists up front because the External Storage below is restricted to it; the
 # provider puts every person in it, from the `groups` claim of the token. The local `admin` comes from the installer.

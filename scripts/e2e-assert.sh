@@ -706,6 +706,13 @@ mode="$(nc_occ config:app:get core backgroundjobs_mode)"
   echo "ERROR: Nextcloud background jobs mode is '${mode}', expected cron" >&2
   exit 1
 }
+# The installer revokes CONNECT from PUBLIC; the hook grants it back to the CNPG metrics exporter.
+can_connect="$(kubectl -n nextcloud exec nextcloud-database-1 -c postgres -- \
+  psql -tAc "select has_database_privilege('cnpg_metrics_exporter', 'app', 'CONNECT')")"
+[[ "${can_connect}" == "t" ]] || {
+  echo "ERROR: the metrics exporter cannot connect to the Nextcloud database" >&2
+  exit 1
+}
 # The hook runs on every start: a second run must succeed and change nothing (same users, same mounts).
 before="$(
   nc_occ user:list --output=json
