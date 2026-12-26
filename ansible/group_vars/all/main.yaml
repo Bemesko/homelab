@@ -70,8 +70,8 @@ claude_code_enabled: false
 # Claude Code: the npm dist-tag `stable`, a release at a time (auto-update is off). The binary is the
 # one published at downloads.claude.ai; its sha256 is the one in that release's manifest.json.
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-claude_code_version: 2.1.326
-claude_code_sha256: b6b3647d981130dc44fc670846ae97b6cde531ffb667cf9c4d17cfcafb38cb37
+claude_code_version: 2.1.352
+claude_code_sha256: 8bc94a846d365351c589c3e249b3c15de0f4fa7b17e32b903ad137d9cfdfa2fa
 # Rootless Docker (static builds) for that user: never the system dockerd.
 # renovate: datasource=github-releases depName=moby/moby extractVersion=^docker-v(?<version>.+)$
 claude_code_docker_version: 29.10.1
