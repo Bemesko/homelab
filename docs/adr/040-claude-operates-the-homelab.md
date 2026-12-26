@@ -3,7 +3,7 @@
 - **Status:** accepted; delivered in steps, see "Steps"
 - **Date:** 2026-12-26
 - **Issue:** #321 (answers part of #166)
-- **Enforced by:** `scripts/e2e-assert.sh`, `scripts/e2e-assert-claude.sh`, `scripts/e2e-assert-apps.sh`, `tests/homelab_ops/test_homelab_ops.py`
+- **Enforced by:** `scripts/e2e-assert.sh`, `scripts/e2e-assert-claude.sh`, `scripts/e2e-assert-apps.sh`, `tests/homelab_ops/test_homelab_ops.py`, `tests/homelab_health/test_homelab_health.py`
 - **Updates:** [026](026-claude-code-remote-control.md) (what the `claude` user can see and do)
 
 ## Context
@@ -66,6 +66,14 @@ The first argument is the machine, by a name that is not the real one.
 ### Questions to the owner
 
 `/etc/claude-code/managed-settings.json` belongs to root and has the `ask` rules, which Claude Code applies even in the `auto` mode: merge, restart of k3s and reboot.
+
+### Daily check
+
+Most alert rules have severity `info` and notify nobody. `scripts/homelab-health.py` compares a window with the 7 days before it: alerts, restarts, Applications, memory, CPU and disks. It only reads, and it replaces the names of the hosts, because the output can end in a public pull request.
+
+- **Every morning,** a scheduled task on claude.ai starts a session on the laptop with a small model. It runs the script from `origin/main` and writes to the owner only when something needs attention. The script does the queries and the arithmetic, so the model reads a few lines. The schedule lives in the owner's account, not in this repository.
+- **After a merge,** `scripts/homelab-health.py --pr <number>` does the same from the moment of the merge.
+- **It changes nothing on its own.** Nobody is watching that session, and it reads text that others write.
 
 ### Steps
 
