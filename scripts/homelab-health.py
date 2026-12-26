@@ -90,7 +90,7 @@ def alerts(window: int) -> list[str]:
     ):
         found.sort(reverse=True)
         subjects = ", ".join(about for _, about in found[:MAX_SUBJECTS]) + (f" +{len(found) - MAX_SUBJECTS}" if len(found) > MAX_SUBJECTS else "")
-        lines.append(f"{state} [{severity}] {name}: {subjects} (up to {duration(found[0][0])})")
+        lines.append(f"{state} [{severity}] {name}: {subjects} (it fired for {duration(found[0][0])} in total)")
     # Only a count, and only next to something else: on its own it is not worth a message.
     return [*lines, f"and {short} of severity info that ended in less than {SHORT} minutes"] if lines and short else lines
 

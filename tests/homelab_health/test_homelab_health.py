@@ -41,7 +41,7 @@ class AlertsTest(unittest.TestCase):
         fired = {alert("Restarting", pod=f"pod-{number}"): 60 for number in range(8)}
         lines = self.alerts(fired, now=list(fired))
         self.assertEqual(len(lines), 1)
-        self.assertIn("+3 (up to 60m)", lines[0])
+        self.assertIn("+3 (it fired for 60m in total)", lines[0])
 
     def test_short_info_alerts_are_only_counted(self):
         blip = alert("Blip")
@@ -52,7 +52,7 @@ class AlertsTest(unittest.TestCase):
         failed = alert("Laptop on battery", "warning", datasource_uid="loki", ref_id="A")
         self.assertEqual(self.alerts({failed: 10}), [])
         lines = self.alerts({failed: 60}, now=[failed])
-        self.assertEqual(lines, ["NEW [info] Grafana could not query loki, for these rules: Laptop on battery (up to 60m)"])
+        self.assertEqual(lines, ["NEW [info] Grafana could not query loki, for these rules: Laptop on battery (it fired for 60m in total)"])
 
 
 class ChangesTest(unittest.TestCase):
