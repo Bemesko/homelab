@@ -68,6 +68,14 @@ argument_specs:
       claude_code_permission_mode:
         type: str
         default: auto
+      claude_code_ask_rules:
+        type: list
+        elements: str
+        default:
+          - Bash(gh pr merge *)
+          - Bash(gh api */merge*)
+          - Bash(gh api *mergePullRequest*)
+          - Bash(gh api *enablePullRequestAutoMerge*)
       claude_code_memory_high:
         type: str
         default: 5G

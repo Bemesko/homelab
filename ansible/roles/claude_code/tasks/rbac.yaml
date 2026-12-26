@@ -1,4 +1,5 @@
-# Read-only access to the cluster, restart of workloads (delete pods) and ArgoCD refresh/sync.
+# Read-only access to the cluster, restart of workloads (delete pods), CPU and memory of a pod, and ArgoCD
+# refresh, sync and pause.
 # Metrics, logs and traces through the API server (docs/adr/040).
 # No Secrets, no exec, no nodes/proxy. The admission policy exists BEFORE the permissions it
 # restricts. This is a guard against accidents, not a security barrier (docs/adr/026).
@@ -31,8 +32,9 @@
             namespace: "{{ claude_code_namespace }}"
       when: not (ansible_check_mode and claude_code_namespace_result is changed)
 
-    # An Application update by this ServiceAccount may only ask for a refresh (annotation) or start a
-    # sync that carries no source, revision or options of its own: ArgoCD then syncs what Git says.
+    # An Application update by this ServiceAccount may only ask for a refresh (annotation), start a sync
+    # that carries no source, revision or options of its own (ArgoCD then syncs what Git says), or pause the
+    # app with a reason (docs/adr/040). `root` stays out: pausing it would freeze every app.
     - name: Create the admission policy for the Applications
       kubernetes.core.k8s:
         state: present
@@ -59,20 +61,39 @@
                 expression: "object.metadata.?annotations.orValue({})"
               - name: operation
                 expression: "object.?operation.orValue({})"
+              - name: ownAnnotations
+                expression: "['argocd.argoproj.io/refresh', 'argocd.argoproj.io/skip-reconcile', 'homelab/pause-reason']"
+              - name: oldPause
+                expression: "variables.oldAnnotations[?'argocd.argoproj.io/skip-reconcile'].orValue('')"
+              - name: newPause
+                expression: "variables.newAnnotations[?'argocd.argoproj.io/skip-reconcile'].orValue('')"
+              - name: oldReason
+                expression: "variables.oldAnnotations[?'homelab/pause-reason'].orValue('')"
+              - name: newReason
+                expression: "variables.newAnnotations[?'homelab/pause-reason'].orValue('')"
             validations:
-              - message: "The claude user may only change the argocd.argoproj.io/refresh annotation or start a plain sync"
+              - message: "The claude user may only refresh, start a plain sync, or pause an Application with a reason"
                 expression: >-
                   object.spec == oldObject.spec &&
                   object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) &&
                   object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([]) &&
                   object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) &&
                   object.?status.orValue({}) == oldObject.?status.orValue({}) &&
-                  variables.newAnnotations.all(k, k == 'argocd.argoproj.io/refresh' ||
+                  variables.newAnnotations.all(k, k in variables.ownAnnotations ||
                     (k in variables.oldAnnotations && variables.oldAnnotations[k] == variables.newAnnotations[k])) &&
-                  variables.oldAnnotations.all(k, k == 'argocd.argoproj.io/refresh' || k in variables.newAnnotations) &&
+                  variables.oldAnnotations.all(k, k in variables.ownAnnotations || k in variables.newAnnotations) &&
                   (variables.operation == oldObject.?operation.orValue({}) ||
                     (variables.operation.all(k, k in ['sync', 'initiatedBy']) &&
                       object.?operation.sync.orValue({}).all(k, k == 'prune')))
+              - message: >-
+                  A pause is argocd.argoproj.io/skip-reconcile=true together with homelab/pause-reason. The claude user
+                  cannot pause root, nor change a pause that has no reason: someone else made it
+                expression: >-
+                  (variables.newPause == variables.oldPause && variables.newReason == variables.oldReason) ||
+                  (object.metadata.name != 'root' &&
+                    (variables.oldPause == '' || variables.oldReason != '') &&
+                    ((variables.newPause == '' && variables.newReason == '') ||
+                      (variables.newPause == 'true' && variables.newReason.size() >= 10)))
 
     - name: Bind the admission policy
       kubernetes.core.k8s:
@@ -126,6 +147,10 @@
             - apiGroups: [""]
               resources: [pods]
               verbs: [delete]
+            # The API server drops every change here except CPU and memory (docs/adr/040). kubectl reads before it patches.
+            - apiGroups: [""]
+              resources: [pods/resize]
+              verbs: [get, patch]
         - apiVersion: rbac.authorization.k8s.io/v1
           kind: Role
           metadata:

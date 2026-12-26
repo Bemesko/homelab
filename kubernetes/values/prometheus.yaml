@@ -150,6 +150,33 @@ kube-state-metrics:
     - services
     - statefulsets
     - storageclasses
+  # homelab_argocd_app_paused: 1 while an Application has skip-reconcile (docs/adr/040). ArgoCD has no metric for it.
+  rbac:
+    extraRules:
+      - apiGroups: [argoproj.io]
+        resources: [applications]
+        verbs: [list, watch]
+  customResourceState:
+    enabled: true
+    config:
+      kind: CustomResourceStateMetrics
+      spec:
+        resources:
+          - groupVersionKind:
+              group: argoproj.io
+              version: v1alpha1
+              kind: Application
+            metricNamePrefix: homelab_argocd
+            labelsFromPath:
+              name: [metadata, name]
+            metrics:
+              - name: app_paused
+                help: Whether reconciliation of the Application is paused
+                each:
+                  type: Gauge
+                  gauge:
+                    path: [metadata, annotations, argocd.argoproj.io/skip-reconcile]
+                    nilIsZero: true
   resources:
     requests:
       cpu: 10m

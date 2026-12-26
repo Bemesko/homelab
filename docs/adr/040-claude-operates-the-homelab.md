@@ -32,12 +32,24 @@ A Grafana service account (#169) would reach the same data, with a token to crea
 
 The user is in the group `systemd-journal`, which reads the journal and nothing else. `adm` is not used: it also reads the files in `/var/log`.
 
+### CPU and memory
+
+`patch` on `pods/resize` changes a running pod without a restart. The API server drops every other change in the request, so it cannot reach a Secret, unlike a patch of the workload. ArgoCD does not compare pods, so no pause is needed. The change is lost when the pod is recreated; a pull request makes it permanent.
+
+### Pause of an app
+
+`argocd.argoproj.io/skip-reconcile=true` stops ArgoCD for one Application. The admission policy accepts it from the session only together with `homelab/pause-reason`, never on `root`, and refuses to touch a pause without a reason, which someone else made. kube-state-metrics exports `homelab_argocd_app_paused`, and the alert `argocd-app-paused` fires after 24 hours, whoever paused. It has severity `info`: it shows in Grafana and sends no email ([024](024-slo-based-alerting.md)).
+
+### Questions to the owner
+
+`/etc/claude-code/managed-settings.json` belongs to root and has the `ask` rules, which Claude Code applies even in the `auto` mode.
+
 ### Steps
 
 Each one is a pull request, and extends this record:
 
-1. Telemetry, the journal and the new instructions of the session. **Done here.**
-2. In the cluster: `pods/resize` for CPU and memory, a pause of ArgoCD with a reason, an alert when a pause is forgotten, and the `ask` rule for merges.
+1. **Done:** telemetry, the journal and the new instructions of the session.
+2. **Done:** in the cluster, CPU and memory, the pause with its alert, and the `ask` rules for merges.
 3. `homelab-ops` on the laptop: one root-owned script with a fixed list of actions and validated arguments, allowed in sudoers.
 4. The same script on the Raspberry Pi, over SSH, with a restricted user and a key the session cannot read.
 5. The same on the NAS.
