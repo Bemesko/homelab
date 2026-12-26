@@ -3,6 +3,7 @@
 #   validate-manifests.sh            -> repo manifests (pre-commit)
 #   validate-manifests.sh upstream   -> rendered upstream charts (CI, needs network)
 # The schemas are downloaded on the first run and cached in .cache/kubeconform.
+# With RENDERED_DIR set, the rendered manifests stay there (<dir>/local.yaml, <dir>/upstream.yaml) for the next checks.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,6 +13,7 @@ readonly REPO_ROOT
 readonly KUBERNETES_VERSION="1.37.3"
 readonly CACHE_DIR="${REPO_ROOT}/.cache/kubeconform"
 readonly CRD_SCHEMAS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+readonly REQUEST_REFUSED='returned status (429|5[0-9]{2})|429 Too Many Requests|: 5[0-9]{2} [A-Z]'
 readonly DOWNLOAD_FAILED='failed downloading schema at|error while downloading schema at'
 
 mkdir -p "${CACHE_DIR}"
@@ -55,12 +57,30 @@ validate() {
   done
 }
 
-manifests="$(mktemp)"
-trap 'rm -f "${manifests}"' EXIT
+# render <local|upstream>: writes ${manifests}. Some upstream charts also download schemas while they render.
+render() {
+  local delay
+  for delay in "${retry_delays[@]}" last; do
+    if "${REPO_ROOT}/scripts/render-manifests.sh" "$1" >"${manifests}" 2>"${work_dir}/errors"; then
+      return 0
+    fi
+    cat "${work_dir}/errors" >&2
+    if [[ "${delay}" == last ]] || ! grep -qE "${REQUEST_REFUSED}" "${work_dir}/errors"; then
+      return 1
+    fi
+    echo "A download failed while rendering: trying again in ${delay}s" >&2
+    sleep "${delay}"
+  done
+}
+
+work_dir="$(mktemp -d)"
+trap 'rm -rf "${work_dir}"' EXIT
+manifests="${RENDERED_DIR:-${work_dir}}/${1:-local}.yaml"
+mkdir -p "$(dirname "${manifests}")"
 
 case "${1:-local}" in
   local)
-    "${REPO_ROOT}/scripts/render-manifests.sh" local >"${manifests}"
+    render local
     validate "${manifests}"
     while read -r dir; do
       "${REPO_ROOT}/scripts/kustomize-build.sh" "${dir}" |
@@ -69,7 +89,7 @@ case "${1:-local}" in
     ;;
   upstream)
     # Third-party CRDs without a schema in the catalog must not block; core resources stay strict.
-    "${REPO_ROOT}/scripts/render-manifests.sh" upstream >"${manifests}"
+    render upstream
     validate "${manifests}" -ignore-missing-schemas
     ;;
   *)

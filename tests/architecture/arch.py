@@ -7,6 +7,7 @@ entries of exceptions.yaml.
 
 import concurrent.futures
 import functools
+import os
 import pathlib
 import subprocess
 import unittest
@@ -55,9 +56,14 @@ def split_rendered(text: str) -> list[tuple[str, dict]]:
 
 @functools.cache
 def rendered() -> list[tuple[str, dict]]:
-    """Everything the repository renders, our manifests and the upstream charts. Needs helm, kustomize and network."""
+    """Everything the repository renders, our manifests and the upstream charts.
+
+    `make test-render` sets RENDERED_DIR to what it has just rendered. Without it, this needs helm, kustomize and network.
+    """
 
     def render(kind: str) -> str:
+        if directory := os.environ.get("RENDERED_DIR"):
+            return pathlib.Path(directory, f"{kind}.yaml").read_text(encoding="utf-8")
         command = [ROOT / "scripts/render-manifests.sh", kind]
         return subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True).stdout
 
