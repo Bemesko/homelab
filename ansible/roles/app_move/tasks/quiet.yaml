@@ -1,0 +1,25 @@
+- name: Count the connections of the app
+  ansible.builtin.include_tasks: sql.yaml
+  vars:
+    app_move_sql_cluster: "{{ app_move_old_cluster }}"
+    app_move_sql: "select count(*) from pg_stat_activity where usename = '{{ app_move_owner }}'"
+
+- name: Count the tries
+  ansible.builtin.set_fact:
+    app_move_quiet_tries: "{{ app_move_quiet_tries | default(0) | int + 1 }}"
+
+- name: Give up when they do not close
+  ansible.builtin.assert:
+    that: postgres_restore_psql.stdout | trim == '0' or app_move_quiet_tries | int < 12
+    fail_msg: "{{ postgres_restore_psql.stdout | trim }} connections of {{ app_move_owner }} are still open on {{ app_move_old_cluster }}."
+    quiet: true
+
+- name: Wait and look again
+  when: postgres_restore_psql.stdout | trim != '0'
+  block:
+    - name: Wait
+      ansible.builtin.pause:
+        seconds: 5
+
+    - name: Look again
+      ansible.builtin.include_tasks: quiet.yaml

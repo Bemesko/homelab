@@ -48,6 +48,12 @@ config:
         - key: k8s.cluster.name
           value: homelab
           action: insert
+    # RustFS exports hundreds of metrics; only the size and the quota of the buckets are used (docs/adr/039).
+    filter/rustfs:
+      error_mode: ignore
+      metrics:
+        metric:
+          - resource.attributes["service.name"] == "RustFS" and not IsMatch(metric.name, "^rustfs_cluster_usage_buckets_(quota_)?total_bytes$")
     # Loki stores the OTLP ObservedTimestamp as the observed_timestamp structured metadata,
     # unique per line. Unaggregated metric queries group by structured metadata too, so
     # count_over_time({k8s_namespace_name="argocd"}[10m]) returned one series per line and
@@ -92,7 +98,7 @@ config:
         exporters: [otlphttp/loki]
       metrics:
         receivers: [otlp]
-        processors: [memory_limiter, resource, batch]
+        processors: [memory_limiter, filter/rustfs, resource, batch]
         exporters: [otlphttp/prometheus]
       traces:
         receivers: [otlp]

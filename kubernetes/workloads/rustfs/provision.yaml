@@ -1,4 +1,4 @@
-# Provisioning of RustFS for the Postgres backups (docs/adr/014): the bucket "cnpg" and, for
+# Provisioning of RustFS for the Postgres backups (docs/adr/014): the bucket "cnpg" with its quota and, for
 # each key cnpg-<namespace> of the Secret rustfs-cnpg-users, a user with that secret key and a
 # policy that only reaches s3://cnpg/<namespace>/. Runs after every sync and is idempotent.
 apiVersion: v1
@@ -44,6 +44,11 @@ data:
       rc mb local/cnpg
       echo "bucket cnpg: created"
     fi
+
+    # Hard limit (docs/adr/039): at the quota RustFS refuses uploads, the backups fail and the WAL piles up on the
+    # laptop. The alert backups-quota warns at 70%.
+    rc bucket quota set local/cnpg 50G >/dev/null
+    echo "bucket cnpg: quota 50G"
 
     for f in /users/cnpg-*; do
       user=$(basename "$f")

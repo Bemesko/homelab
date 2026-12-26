@@ -2,6 +2,23 @@
 # rule: [{subject, reason}]. The subject is the one the error message shows. An entry that matches nothing fails.
 # Coding agents: never add or change an entry here without the owner's approval of that specific exception.
 
+# Volumes on the disk of the laptop without a limit: they hold data of the owner, not something that only accumulates (docs/adr/039).
+C19-volumes:
+  - subject: keepass/keepass-config
+    reason: settings of KeePassXC, whose databases are on the NAS
+  - subject: lan-proxy/lan-proxy-acme
+    reason: the certificate of the home network and the account that renews it
+  - subject: natsidian/obsidian-config
+    reason: settings and plugins of Obsidian, whose vault is on the NAS
+  - subject: nextcloud/nextcloud-nextcloud
+    reason: code, settings and apps of Nextcloud, whose files are on the NAS
+  - subject: observability/grafana
+    reason: users, sessions and what was edited in Grafana
+  - subject: obsidian/obsidian-config
+    reason: settings and plugins of Obsidian, whose vault is on the NAS
+  - subject: tsidp/tsidp-state
+    reason: identity and keys of the sign-in service
+
 # Markdown files outside docs/adr, docs/post-mortem and docs/runbooks.
 H8:
   - subject: AGENTS.md
@@ -91,6 +108,8 @@ F2:
     reason: a playbook stopped halfway, maybe with nobody watching
   - subject: wol-host-no-answer
     reason: a host stayed off after a power cut and has to be turned on by hand
+  - subject: backups-quota
+    reason: at the quota every Postgres backup stops, and there is still time to act
   - subject: backup-offsite-failed
     reason: the only copy outside the house is getting old
   - subject: restore-drill-missing-grocery-ops

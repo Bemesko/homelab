@@ -1,0 +1,52 @@
+# Two databases with backups in one namespace make the scheduled restore drill refuse to choose.
+- name: Take the old database out of the backups
+  kubernetes.core.k8s_json_patch:
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: "{{ app_move_app }}"
+    name: "{{ app_move_old_cluster }}"
+    patch:
+      - {op: remove, path: /spec/plugins}
+  when: app_move_old.spec.plugins | default([]) | length > 0
+
+- name: Read the scheduled backups
+  kubernetes.core.k8s_info:
+    api_version: postgresql.cnpg.io/v1
+    kind: ScheduledBackup
+    namespace: "{{ app_move_app }}"
+  register: app_move_schedules
+
+- name: Delete those of the old database
+  kubernetes.core.k8s:
+    state: absent
+    api_version: postgresql.cnpg.io/v1
+    kind: ScheduledBackup
+    namespace: "{{ app_move_app }}"
+    name: "{{ item.metadata.name }}"
+  loop: "{{ app_move_schedules.resources | selectattr('spec.cluster.name', 'equalto', app_move_old_cluster) | list }}"
+  loop_control:
+    label: "{{ item.metadata.name }}"
+
+- name: Hibernate it
+  kubernetes.core.k8s:
+    state: patched
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: "{{ app_move_app }}"
+    name: "{{ app_move_old_cluster }}"
+    merge_type: merge
+    definition:
+      metadata:
+        annotations:
+          cnpg.io/hibernation: "on"
+
+- name: Wait for its pod to end
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Pod
+    namespace: "{{ app_move_app }}"
+    label_selectors: ["cnpg.io/cluster={{ app_move_old_cluster }}", "cnpg.io/podRole=instance"]
+  register: app_move_old_pods
+  until: app_move_old_pods.resources | length == 0
+  retries: 60
+  delay: 5

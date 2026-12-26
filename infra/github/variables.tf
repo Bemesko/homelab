@@ -17,19 +17,25 @@ variable "topic" {
 }
 
 variable "strict_repos" {
-  description = "owner/name of the repositories that get the strict profile (PR + ci-ok); every other discovered repository gets the app profile"
+  description = "owner/name of the repositories that get the strict profile (PR + ci-ok); see also app_ci_repos"
   type        = set(string)
   default     = ["Bemesko/homelab"]
 }
 
+variable "app_ci_repos" {
+  description = "owner/name of the app repositories whose main also takes only PRs with a green ci-ok. Their CI must have a ci-ok job and no workflow may push to main. Every other discovered repository gets the app profile"
+  type        = set(string)
+  default     = ["Bemesko/grocery-ops"]
+}
+
 variable "required_approvals" {
-  description = "Approvals the strict profile asks for. 0 while every PR is opened and merged by one person; raise it when the other person starts reviewing"
+  description = "Approvals the strict and app-ci profiles ask for. 0 while every PR is opened and merged by one person; raise it when the other person starts reviewing"
   type        = number
   default     = 0
 }
 
 variable "require_code_owner_review" {
-  description = "Strict profile: also require a review from the owners in .github/CODEOWNERS (only takes effect with required_approvals >= 1)"
+  description = "Strict and app-ci profiles: also require a review from the owners in .github/CODEOWNERS (only takes effect with required_approvals >= 1)"
   type        = bool
   default     = false
 }

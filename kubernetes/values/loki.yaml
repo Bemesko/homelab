@@ -51,8 +51,10 @@ singleBinary:
   replicas: 1
   persistence:
     enabled: true
+    # A filesystem of this size, from the role fixed_disks (docs/adr/039). A StatefulSet cannot change its storage: a
+    # change here needs docs/runbooks/move-to-fixed-disk.md.
     size: 6Gi
-    storageClass: local-path
+    storageClass: fixed-disk
   resources:
     requests:
       cpu: 100m
