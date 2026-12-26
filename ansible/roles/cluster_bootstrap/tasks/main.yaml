@@ -15,15 +15,14 @@
         state: present
       loop: [argocd, tailscale]
 
-    # ArgoCD creates the namespace on sync (CreateNamespace=true); we create it earlier only to
-    # put the Grafana public URL Secret in it.
+    # ArgoCD creates the namespace on sync (CreateNamespace=true); we create it earlier for the Grafana
+    # public URL Secret and for the telemetry Role of the claude user (docs/adr/040).
     - name: Create the observability namespace
       kubernetes.core.k8s:
         api_version: v1
         kind: Namespace
         name: observability
         state: present
-      when: tailscale_enabled | bool
 
     # Grafana public URL ("grafana" Ingress on the tailnet) for the links in alerts.
     # The tailnet name (*.ts.net) does not go into the repo: it comes from the host's DNSName.

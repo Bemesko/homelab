@@ -184,6 +184,8 @@ Claude Code runs on the cluster laptop in Remote Control mode, as a service of a
 
 Containers resolve names through `claude_code_docker_dns` (MagicDNS and Cloudflare with the tailnet, Cloudflare only without it: public lookups from containers go to Cloudflare); `100.100.100.100` needs the tailnet range in `claude_code_allowed_addresses`. Published ports (`-p`) listen on loopback only, on every network Docker creates; Docker networks that existed before this setting must be recreated, and an explicit `-p 0.0.0.0:...` still exposes the port. Any process of the `claude` user that listens on all interfaces is reachable from the allowed ranges and from public IPv6.
 
+The sessions can query metrics, logs and traces and read the journal of the laptop; what they may do on their own, and what still needs the owner, is in [ADR 040](docs/adr/040-claude-operates-the-homelab.md).
+
 Never execute anything from `/srv/claude-shared` (the folder the two users share): the other user can put anything there. Read the diff since the last apply before every `make apply`.
 
 **Status and errors:** `sudo systemctl --user -M claude@ status claude-remote-control` for the unit, and `sudo journalctl _SYSTEMD_USER_UNIT=claude-remote-control.service -e` for the log. The log holds only the timestamped events and errors (the status screen redraws, which come in bursts of about 6 lines a second, are filtered out: [ADR 026](docs/adr/026-claude-code-remote-control.md#the-journal-of-remote-control)), so a silent log is normal when idle. If the unit is active but the `homelab` environment does not show up on claude.ai, stop the service and run `claude remote-control` by hand to see the screen.

@@ -136,3 +136,7 @@ argument_specs:
       claude_code_api_server:
         type: str
         default: https://127.0.0.1:6443
+      claude_code_telemetry_services:
+        type: list
+        elements: str
+        default: ["prometheus-server:80", "loki:3100", "tempo:3200"]
