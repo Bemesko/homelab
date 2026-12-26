@@ -75,7 +75,7 @@ k() { kubectl -n observability "$@"; }
    again. When `k get statefulset $APP` still finds nothing after a minute, ask for a sync:
 
    ```bash
-   kubectl -n argocd patch application $APP --type merge -p '{"operation":{"initiatedBy":{"username":"runbook"},"sync":{}}}'
+   kubectl -n argocd patch application $APP --type merge -p '{"operation":{"initiatedBy":{"username":"move-to-fixed-disk"},"sync":{"syncOptions":["CreateNamespace=true"]}}}'
    ```
 
 6. **Check.** The claim is `Bound` to `fixed-loki`, the pod is ready, and Grafana shows logs from before the move and new ones.
