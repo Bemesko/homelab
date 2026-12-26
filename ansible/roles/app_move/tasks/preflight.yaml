@@ -1,0 +1,85 @@
+# Only reads. Everything that can be known before the app stops is checked here.
+- name: Check the move has not happened yet
+  ansible.builtin.assert:
+    that:
+      - app_move_pr | string is match('^[0-9]+$')
+      - not app_move_merged
+      - app_move_new | length == 0
+      - app_move_application | length > 0
+      - app_move_application.metadata.ownerReferences | default([]) | length == 0
+      - app_move_application.spec.destination.namespace == app_move_app
+    fail_msg: >-
+      `make move-app` needs PR=<number>, an app that is still in `apps:` with its Application in the cluster, in the namespace
+      {{ app_move_app }}, and neither {{ app_move_catalog_file }} on main nor the Cluster {{ app_move_new_cluster }}.
+      Stopped half-way before? `make move-app-undo APP={{ app_move_app }}` first. Merged already? `make move-app-finish`.
+    quiet: true
+
+- name: Check the old database is healthy and archiving
+  ansible.builtin.assert:
+    that:
+      - app_move_old.status.conditions | selectattr('type', 'equalto', 'Ready') | map(attribute='status') | first == 'True'
+      - app_move_old.status.conditions | selectattr('type', 'equalto', 'ContinuousArchiving') | map(attribute='status') | first == 'True'
+    fail_msg: "{{ app_move_old_cluster }} is not Ready or its WAL is not being archived: fix that first."
+    quiet: true
+
+- name: Read how it is backed up
+  ansible.builtin.set_fact:
+    app_move_parameters: "{{ (app_move_old.spec.plugins | selectattr('name', 'equalto', app_move_plugin) | first).parameters }}"
+
+- name: Name the folder of its backups
+  ansible.builtin.set_fact:
+    app_move_server_name: "{{ app_move_parameters.serverName | default(app_move_old_cluster) }}"
+
+- name: Read the ObjectStore
+  kubernetes.core.k8s_info:
+    api_version: barmancloud.cnpg.io/v1
+    kind: ObjectStore
+    namespace: "{{ app_move_app }}"
+    name: "{{ app_move_parameters.barmanObjectName }}"
+  register: app_move_store
+
+- name: Read its Secrets
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Secret
+    namespace: "{{ app_move_app }}"
+    name: "{{ item }}"
+  loop: "{{ app_move_store.resources[0].spec.configuration.s3Credentials.values() | map(attribute='name') | unique | list }}"
+  register: app_move_store_secrets
+  no_log: true
+
+- name: Find what would be deleted with the old Application
+  ansible.builtin.set_fact:
+    app_move_unprotected: >-
+      {%- set found = [] -%}
+      {%- for item in [app_move_old] + app_move_store.resources + (app_move_store_secrets.results | map(attribute='resources') | flatten) -%}
+      {%- set options = (item.metadata.annotations | default({})).get('argocd.argoproj.io/sync-options', '').replace(' ', '').split(',') -%}
+      {%- if not ('Prune=false' in options and 'Delete=false' in options) -%}
+      {%- set _ = found.append(item.kind ~ '/' ~ item.metadata.name) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ found }}
+
+- name: Check the old database survives its Application
+  ansible.builtin.assert:
+    that: app_move_unprotected | length == 0
+    fail_msg: >-
+      Without `argocd.argoproj.io/sync-options: Prune=false,Delete=false`: {{ app_move_unprotected | join(', ') }}. Release the
+      app with both options on them first.
+    quiet: true
+
+- name: Check the pull request
+  ansible.builtin.import_tasks: pull_request.yaml
+
+# The old sign-in proxy (docs/adr/031) goes with all it manages, so it must manage no data.
+- name: Look for the old sign-in proxy
+  ansible.builtin.set_fact:
+    app_move_sso: "{{ app_move_applications.resources | selectattr('metadata.name', 'equalto', app_move_app ~ '-sso') | first | default({}) }}"
+
+- name: Check it holds no data
+  ansible.builtin.assert:
+    that: >-
+      (app_move_sso.status | default({})).resources | default([]) | map(attribute='kind')
+      | intersect(['Cluster', 'ObjectStore', 'PersistentVolumeClaim', 'StatefulSet', 'Namespace']) | length == 0
+    fail_msg: "{{ app_move_app }}-sso manages more than a proxy; deleting it could delete data."
+    quiet: true
