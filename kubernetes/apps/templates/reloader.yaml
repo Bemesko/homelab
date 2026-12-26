@@ -35,7 +35,6 @@ spec:
               - natsidian
               - keepass
               - home-assistant
-              - grocery-ops
               {{- range (include "apps.catalogNames" . | fromJsonArray) }}
               - {{ . }}
               {{- end }}

@@ -178,8 +178,6 @@ setup_vault keepass "${KEEPASS_DIR}" keepass "KeePassXC"
 # --- Apps from other repos (docs/adr/031, docs/adr/033) ---------------------------------------------------------------
 # The Tailscale sign-in in front of an app: one client and one Secret each. Anyone in the tailnet may sign in. The app's
 # own Service is not touched: the platform points the tailnet Ingress at the Service <app>-sso.
-# Legacy (the apps listed in `ssoApps` of kubernetes/apps/values.yaml): the Secret lives in kubernetes/workloads/<app>-sso.
-setup_app_sso grocery-ops grocery-ops http://grocery-ops:80 "${REPO_ROOT}/kubernetes/workloads/grocery-ops-sso/sso.sops.yaml"
 # The apps of the catalog with sign-in on (the default): scripts/app-secrets.sh makes the file of a new one; here a
 # re-run (--rotate, or a new tailnet domain) refreshes them all.
 while IFS= read -r catalog_app; do

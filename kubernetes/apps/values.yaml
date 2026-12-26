@@ -37,10 +37,6 @@ offsiteBackup:
 #     namespace: <ns>        # optional
 #     syncWave: "2"          # optional
 apps:
-  # Shopping list PWA (Nuxt 4) → https://grocery-ops.<your-tailnet>
-  grocery-ops:
-    repoURL: https://github.com/Bemesko/grocery-ops
-    targetRevision: v0.13.0
   # Household finances PWA (Nuxt 4 + Postgres by CloudNativePG) → https://bernats-finances.<your-tailnet>
   bernats-finances:
     repoURL: https://github.com/bernats-homelab/bernats-finances-v4
@@ -48,8 +44,8 @@ apps:
 
 # Apps above whose tailnet Ingress sits behind the Tailscale sign-in (docs/adr/031): each name needs an entry in `apps`
 # and a directory `kubernetes/workloads/<name>-sso`; the app's repo points its Ingress at the Service `<name>-sso`.
-ssoApps:
-  - grocery-ops
+# Empty since grocery-ops moved to the catalog, which has its own sign-in.
+ssoApps: []
 
 # The template itself as an app of the catalog (docs/adr/033), enabled only in CI (Ansible external_apps_smoke_enabled):
 # the e2e proves the whole path of a catalog app (the AppProject, its Application, and the Postgres cluster of the

@@ -123,11 +123,6 @@
       "branchConcurrentLimit": 0
     },
     {
-      "description": "Temporary (#197): v1.0.0 of grocery-ops only has deploy/base, so it cannot run from `apps:`. The pull request that moves it to the catalog brings that version and removes this rule",
-      "matchDepNames": ["Bemesko/grocery-ops"],
-      "allowedVersions": "<1.0.0"
-    },
-    {
       "description": "Private repository: its release notes must not be copied into pull requests of this public one",
       "matchDepNames": ["bernats-homelab/bernats-finances-v4"],
       "fetchChangeLogs": "off"

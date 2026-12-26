@@ -35,6 +35,9 @@ set:
   offsiteBackup.enabled: true
 tests:
   - it: every Application has automated sync with prune and selfHeal
+    set:
+      # No app is under `ssoApps` any more: without one, templates/app-sso.yaml renders nothing.
+      ssoApps: [bernats-finances]
     asserts:
       - isKind:
           of: Application
@@ -203,18 +206,20 @@ tests:
 
   - it: the Tailscale sign-in of an app from another repo (docs/adr/031) is an Application of its own in the app's namespace, after the app
     template: templates/app-sso.yaml
+    set:
+      ssoApps: [bernats-finances]
     asserts:
       - hasDocuments:
           count: 1
       - equal:
           path: metadata.name
-          value: grocery-ops-sso
+          value: bernats-finances-sso
       - equal:
           path: spec.source.path
-          value: kubernetes/workloads/grocery-ops-sso
+          value: kubernetes/workloads/bernats-finances-sso
       - equal:
           path: spec.destination.namespace
-          value: grocery-ops
+          value: bernats-finances
       - equal:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "3"
