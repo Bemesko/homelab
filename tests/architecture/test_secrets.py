@@ -1,4 +1,4 @@
-"""Rules about secrets: A3 (SOPS recipients), A6 (personal data), A7 (OpenTofu state), A8 (Actions secrets), A10 (heartbeat), E13 (KSOPS)."""
+"""Rules about secrets: A3 (SOPS recipients), A6 (personal data), A7 (OpenTofu state), A8 (Actions secrets), A9 (keys of the GitHub Apps), A10 (heartbeat), E13 (KSOPS)."""
 
 import json
 import posixpath
@@ -18,6 +18,7 @@ ACTIONS_SECRETS = {
     "RENOVATE_APP_PRIVATE_KEY",
     "SITE_DISPATCH_PRIVATE_KEY",
 }
+APP_KEYS = ACTIONS_SECRETS - {"GITHUB_TOKEN"}
 
 
 def recipients_off(files: dict[str, dict], rules: list[dict]) -> list[Violation]:
@@ -62,6 +63,20 @@ def unknown_actions_secrets(files: dict[str, str]) -> list[Violation]:
             for name in re.findall(r"\bsecrets\b(?:\.([\w-]+))?", expression):
                 if name not in known:
                     violations.append(Violation(path, f"uses the secret {name or '(all of them)'}"))
+    return violations
+
+
+def exposed_app_keys(workflows: dict[str, str]) -> list[Violation]:
+    """The keys of our GitHub Apps are in an environment that GitHub restricts to `main`. A job that asks for one without
+    the environment only works while the key is also a secret of the repository, which any branch can read."""
+    violations = []
+    for path, text in workflows.items():
+        workflow = yaml.safe_load(text)
+        for name, job in (workflow.get("jobs") or {}).items():
+            environment = job.get("environment")
+            environment = environment.get("name") if isinstance(environment, dict) else environment
+            if any(f"secrets.{key}" in json.dumps(job) for key in APP_KEYS) and environment != "github-apps":
+                violations.append(Violation(f"{path}: {name}", "uses the key of a GitHub App outside the environment github-apps"))
     return violations
 
 
@@ -149,6 +164,22 @@ class SecretsTest(RuleTest):
             "inherit": "    secrets: inherit",
         }
         self.assertBreaks(unknown_actions_secrets(files), "undeclared", "new", "index", "all", "inherit")
+
+    def test_a9_app_keys_in_the_environment(self):
+        workflows = {path: read(path) for path in tracked_files() if path.startswith(".github/workflows/")}
+        self.check(
+            "A9",
+            [path for path, text in workflows.items() if any(f"secrets.{key}" in text for key in APP_KEYS)],
+            exposed_app_keys(workflows),
+            "add `environment: github-apps` to the job (docs/adr/020)",
+        )
+
+    def test_a9_bad_cases(self):
+        def workflow(environment):
+            return f"jobs: {{a: {{{environment} steps: [{{with: {{key: '${{{{ secrets.RENOVATE_APP_PRIVATE_KEY }}}}'}}}}]}}}}"
+
+        workflows = {"ok": workflow("environment: github-apps,"), "none": workflow(""), "other": workflow("environment: {name: production},")}
+        self.assertBreaks(exposed_app_keys(workflows), "none: a", "other: a")
 
     def test_a10_heartbeat_url(self):
         content = yaml.safe_load(read(HEARTBEAT))

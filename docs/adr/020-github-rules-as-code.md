@@ -45,6 +45,34 @@ Rulesets are defined in **OpenTofu** in `infra/github/`, with the same scheme as
 - `bernats-finances-v4` is private on a Free organization and stays unprotected (the discovery filters `is:public`, so the plan does not try). Making it public or upgrading the plan brings it in with no code change.
 - Two **fine-grained** tokens, no classic one: a fine-grained token belongs to a single owner, so one is owned by the `Bemesko` account and one has the `bernats-homelab` organization as resource owner (the organization must allow fine-grained tokens). Each has only **Administration: read and write** on the repositories in scope, with an expiration. They are the most privileged secrets in the repository; they live only in `secrets.sops.yaml` and are opened on the control node. Adding a repository in scope means adding it to the token's repository list too.
 
+## GitHub Actions of the homelab
+
+Added on 2026-12-26 ([ADR 037](037-architecture-tests.md), A9 and B9), in `infra/github/actions.tf`, only for `Bemesko/homelab`: it is public, and its workflows hold the keys of two GitHub Apps.
+
+- **The keys live in the environment `github-apps`, which only accepts `main`.** A secret of the repository is available to a workflow on any branch of it. GitHub refuses the environment to a job from another branch, whatever its workflow says. OpenTofu does not manage the keys themselves: they would end up in its state.
+- **GitHub refuses an action that is not pinned by its full commit SHA** (`sha_pinning_required`). A tag can be moved to other code.
+
+### Moving the keys (once)
+
+Until step 3 a job of the environment still finds the key among the secrets of the repository, so nothing stops working in between.
+
+1. On the control node: `make github-apply`.
+2. Take both keys from KeePass and store them in the environment:
+
+   ```bash
+   gh secret set RENOVATE_APP_PRIVATE_KEY --repo Bemesko/homelab --env github-apps < <renovate key>.pem
+   gh secret set SITE_DISPATCH_PRIVATE_KEY --repo Bemesko/homelab --env github-apps < <site key>.pem
+   ```
+
+3. Only when `gh secret list --repo Bemesko/homelab --env github-apps` shows both, delete the old ones:
+
+   ```bash
+   gh secret delete RENOVATE_APP_PRIVATE_KEY --repo Bemesko/homelab
+   gh secret delete SITE_DISPATCH_PRIVATE_KEY --repo Bemesko/homelab
+   ```
+
+4. Check: `gh workflow run renovate.yaml --repo Bemesko/homelab -f dry_run=true`, and the same for `publish-docs.yaml` (it deploys the site).
+
 ## Release tags
 
 The release of an app is the push of a version tag (ADR 033, `lib-app-release`), and the image, the GitHub Release and the catalog entry are made from it, so a published `vMAJOR.MINOR.PATCH` tag must never move or disappear. The ruleset `release-tags` (target `tag`, pattern `refs/tags/v*.*.*`, in the same module) refuses updates and deletions everywhere. On the `app` profile it also refuses creation, except for the repository Admin role (bypass `always`), so only the owner can start a release; the workflow itself checks that the tagged commit is on the default branch, which a tag ruleset cannot. On the `strict` profile (the homelab) creation stays open, because `pipelines-release.yaml` makes the `v1.Y.Z` tags with the repository token; the moving major (`v1`) does not match the pattern and can be moved by it. Nobody bypasses it there. A second person who should be able to release gets the Admin role, or a team is added as a bypass actor.

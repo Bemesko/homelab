@@ -41,6 +41,7 @@ jobs:
     if: github.repository == 'Bemesko/homelab' && vars.RENOVATE_APP_CLIENT_ID != ''
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    environment: github-apps # holds the key of the App, for `main` only (infra/github/actions.tf)
     steps:
       - name: GitHub App token
         id: token

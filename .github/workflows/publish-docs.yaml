@@ -20,6 +20,7 @@ concurrency:
 jobs:
   dispatch:
     runs-on: ubuntu-26.04
+    environment: github-apps # holds the key of the App, for `main` only (infra/github/actions.tf)
     steps:
       # The App only has "Actions: write" on the site: it can start workflows there, nothing else.
       # Without it (variable unset) nothing breaks: the site rebuilds every other day on its own.
