@@ -5,6 +5,8 @@ also a bad case that has to fail. `RuleTest.check` turns the violations into one
 entries of exceptions.yaml.
 """
 
+import concurrent.futures
+import functools
 import pathlib
 import subprocess
 import unittest
@@ -37,6 +39,30 @@ def tracked_files() -> list[str]:
         ["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True, text=True
     ).stdout
     return [path for path in output.split("\0") if path and (ROOT / path).is_file()]
+
+
+def split_rendered(text: str) -> list[tuple[str, dict]]:
+    """(source, manifest) of a multi-document render. The source is the template of a Helm chart, "" for kustomize."""
+    manifests = []
+    for document in text.split("\n---\n"):
+        manifest = yaml.safe_load(document)
+        if not manifest:
+            continue
+        source = next((line[10:] for line in document.splitlines() if line.startswith("# Source: ")), "")
+        manifests.append((source, manifest))
+    return manifests
+
+
+@functools.cache
+def rendered() -> list[tuple[str, dict]]:
+    """Everything the repository renders, our manifests and the upstream charts. Needs helm, kustomize and network."""
+
+    def render(kind: str) -> str:
+        command = [ROOT / "scripts/render-manifests.sh", kind]
+        return subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True).stdout
+
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        return [manifest for text in pool.map(render, ["local", "upstream"]) for manifest in split_rendered(text)]
 
 
 def load_exceptions(rule: str) -> dict[str, str]:

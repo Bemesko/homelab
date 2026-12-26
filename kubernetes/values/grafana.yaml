@@ -12,6 +12,8 @@ persistence:
   type: pvc
   storageClassName: local-path
   size: 1Gi
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 # The default securityContext fsGroup (472) already fixes the volume owner.
 initChownData:
   enabled: false

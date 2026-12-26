@@ -68,10 +68,11 @@ test-unit: ## helm lint + helm unittest of the app-of-apps, platform and restore
 	helm lint --strict kubernetes/platform/restore -f kubernetes/platform/restore/ci/example.yaml
 	helm unittest kubernetes/apps kubernetes/platform/app kubernetes/platform/restore
 
-test-render: ## Render the repo manifests and upstream charts, validate them (kubeconform/kube-linter) and check chart images
+test-render: ## Render the repo manifests and upstream charts, validate them (kubeconform/kube-linter, architecture rules) and check chart images
 	./scripts/validate-manifests.sh local
 	./scripts/validate-manifests.sh upstream
 	python3 scripts/check-chart-images.py
+	python3 -m unittest discover -s tests/architecture -p 'rendered_*.py'
 
 test: lint test-unit test-render ## Everything that runs without a cluster
 

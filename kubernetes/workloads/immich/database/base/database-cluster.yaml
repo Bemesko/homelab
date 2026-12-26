@@ -6,7 +6,7 @@ metadata:
   name: immich-database
   annotations:
     # The CRD comes from the cloudnative-pg Application (wave 0).
-    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true,Prune=false,Delete=false
 spec:
   instances: 1
   # Single node: a PDB would prevent draining the node itself.

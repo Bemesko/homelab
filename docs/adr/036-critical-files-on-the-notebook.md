@@ -42,7 +42,7 @@ Adding the NAS laptop to the cluster as a node would add load to the machine tha
 ## Consequences
 
 - **Losing the notebook's disk** costs what changed since the last good backup: up to 1 hour while the NAS is up, more while it is not. An alert has to fire when a backup is more than 3 hours old, and the `backup-freshness` SLO has to read these CronJobs too.
-- **The volumes can be deleted.** `local-path` removes the data with the PVC, so these PVCs need `Prune=false`, and `make reset` destroys them. A restore must be rehearsed before the move, and added to the scheduled drill ([035](035-scheduled-restore-drill.md)).
+- **The volumes can be deleted.** `local-path` removes the data with the PVC, so these PVCs need `Prune=false,Delete=false` (the CI requires it, `tests/architecture/rendered_data.py`), and `make reset` destroys them. A restore must be rehearsed before the move, and added to the scheduled drill ([035](035-scheduled-restore-drill.md)).
 - **Editing the files over SMB stops.** The NAS folders are no longer the originals: devices go through Syncthing or the browser.
 - **The restic password must not live only in the KeePass database** that the repository protects. Keep a copy of it, and of the database, outside the homelab.
 - **The notebook matters more.** Its disk and wired network become the main risk for these journeys.
