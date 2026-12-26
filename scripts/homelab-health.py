@@ -28,7 +28,10 @@ CPU_RATIO, CPU_MIN = 2.0, 0.1
 DISK_POINTS = 5
 # This many containers restarting within 10 minutes is one event of the host or of k3s, not many problems.
 BURST = 5
-MAX_LINES = 12
+# Alerts of severity info that ended sooner than this, in minutes, are only counted.
+SHORT = 30
+STATES = ("NEW", "ONGOING", "ENDED")
+MAX_LINES, MAX_SUBJECTS = 12, 5
 
 
 def run(*command: str) -> str:
@@ -68,14 +71,25 @@ def alerts(window: int) -> list[str]:
     fired = values(f"count_over_time({selector % ('', '')}[{window}s:{STEP}s])")
     now = values(selector % ("", ""))
     before = values(selector % ("", f" offset {window}s"))
-    lines = []
+    groups, short = {}, 0
     for key, samples in fired.items():
-        labels = dict(key)
+        labels, minutes = dict(key), samples * STEP / 60
         state = "ENDED" if key not in now else "ONGOING" if key in before else "NEW"
-        about = " ".join(value for name, value in labels.items() if name not in NOISE)
-        text = f"{state} [{labels.get('severity')}] {labels.get('alertname')}: {about} ({duration(samples * STEP / 60)})"
-        lines.append(((state != "NEW", state != "ONGOING", labels.get("severity") == "info"), text))
-    return [text for _, text in sorted(lines)]
+        severity = labels.get("severity", "")
+        if state == "ENDED" and severity == "info" and minutes < SHORT:
+            short += 1
+            continue
+        about = "/".join(value for name, value in labels.items() if name not in NOISE)
+        groups.setdefault((state, severity, labels.get("alertname")), []).append((minutes, about))
+    lines = []
+    for (state, severity, name), found in sorted(
+        groups.items(), key=lambda item: (STATES.index(item[0][0]), item[0][1] == "info", item[0][1], -max(item[1])[0])
+    ):
+        found.sort(reverse=True)
+        subjects = ", ".join(about for _, about in found[:MAX_SUBJECTS]) + (f" +{len(found) - MAX_SUBJECTS}" if len(found) > MAX_SUBJECTS else "")
+        lines.append(f"{state} [{severity}] {name}: {subjects} (up to {duration(found[0][0])})")
+    # Only a count, and only next to something else: on its own it is not worth a message.
+    return [*lines, f"and {short} of severity info that ended in less than {SHORT} minutes"] if lines and short else lines
 
 
 def restarts(start: int, now: int) -> list[str]:
