@@ -6,7 +6,7 @@ crds:
   # Keep the CRDs (and so every Certificate) if the release is ever removed.
   keep: true
 
-# The image tags match the chart's appVersion: Renovate bumps the chart and the four images together.
+# The image tags match the chart's appVersion: Renovate bumps the chart and the five images together.
 image:
   # renovate: image=quay.io/jetstack/cert-manager-controller
   tag: v1.21.3
@@ -38,3 +38,10 @@ startupapicheck:
     # renovate: image=quay.io/jetstack/cert-manager-startupapicheck
     tag: v1.21.3
     digest: sha256:1c519d4afca1413d1e4ccd78bdc756184418ab55a34569a3b3de39d32f9974e1
+
+# Never runs here (no ACME), but its name is an argument of the controller.
+acmesolver:
+  image:
+    # renovate: image=quay.io/jetstack/cert-manager-acmesolver
+    tag: v1.21.3
+    digest: sha256:c8c1225bb2fe8ab37a330b77f0d8c2ee6a41210fcb54fc07ca606ab9a022b8b7

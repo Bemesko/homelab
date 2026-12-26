@@ -43,7 +43,8 @@ The principle: **what passes the CI may be applied to the cluster.** ArgoCD foll
 | Any major version (label `major-update`) | Breaking changes by definition |
 | Immich and the Postgres images | The upgrade migrates the database; a green CI starts from an empty one |
 | OpenTofu providers | Only take effect with `make *-apply`, which the CI does not run |
-| Tailscale (operator chart and the control node's client) | The CI runs without Tailscale |
+| Tailscale (operator chart and images, and the control node's client) | The CI runs without Tailscale |
+| RustFS (chart, server and client) | It holds every Postgres backup and needs the NAS, so the CI never installs it |
 | The OTel Collector (images and the host `.deb`, grouped) | The CI does not install the host collector |
 | Syncthing (NAS) and the OpenTelemetry Python packages (control node) | The CI has neither host |
 | A new Kubernetes minor (k3s, kubectl, manifest schemas) | Planned work; patches merge by themselves |
@@ -63,7 +64,9 @@ image:
 
 **An image without the comment is silently never updated.** The digest must start with `sha256:`; where a chart's own digest key does not take the prefix (Grafana's `sha`), it goes in the tag.
 
-cert-manager and the Barman Cloud plugin ship CRDs and RBAC in the chart that belong to one image version. Chart and images are grouped, and `scripts/check-chart-images.py` (in `make test-render`) compares the pinned tags with the chart's `appVersion`: a PR that updates only one side stays red until Renovate adds the other.
+cert-manager, the Barman Cloud plugin, ArgoCD, CloudNativePG and the Tailscale operator ship CRDs and RBAC in the chart that belong to one image version. Chart and images are grouped, and `scripts/check-chart-images.py` (in `make test-render`) compares the pinned tags with the chart's `appVersion`: a PR that updates only one side stays red until Renovate adds the other.
+
+Every image has a digest, also the ones that only appear in an argument or a variable of an operator (`tests/architecture/rendered_versions.py`). The same tests compare what the CI installs with what the cluster installs, and what is only in the cluster has to be in the table above.
 
 ### Downloaded tools: the sha256 comes in the same PR
 

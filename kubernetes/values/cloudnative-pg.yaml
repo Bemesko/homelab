@@ -1,5 +1,9 @@
 # Values for the cloudnative-pg chart (operator). The Clusters live in the workloads
 # (kubernetes/workloads/immich/database/database-cluster.yaml).
+# The tag matches the chart's appVersion: Renovate bumps both together (docs/adr/021).
+image:
+  # renovate: image=ghcr.io/cloudnative-pg/cloudnative-pg
+  tag: 1.30.2@sha256:f96f6be3d81ec93819b443c665c575c609342fca840df90d4d87dae314a5b913
 resources:
   requests:
     cpu: 50m

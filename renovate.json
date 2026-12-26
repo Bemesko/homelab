@@ -177,8 +177,20 @@
       "groupName": "barman cloud plugin"
     },
     {
+      "description": "Chart and images move together (scripts/check-chart-images.py fails a PR that updates only one side)",
+      "matchDepNames": ["argo-cd", "quay.io/argoproj/argocd"],
+      "groupName": "argo cd"
+    },
+    {
+      "description": "Chart and images move together (scripts/check-chart-images.py fails a PR that updates only one side)",
+      "matchDepNames": ["cloudnative-pg", "ghcr.io/cloudnative-pg/cloudnative-pg"],
+      "groupName": "cloudnative-pg operator"
+    },
+    {
+      "description": "The object store of every Postgres backup (docs/adr/014). It needs the NAS, so the CI never installs it: a person merges and checks the next backup",
       "matchDepNames": ["rustfs", "rustfs/rustfs", "rustfs/rc"],
-      "groupName": "rustfs"
+      "groupName": "rustfs",
+      "automerge": false
     },
     {
       "description": "The validator hook and the workflow run the same Renovate release",
@@ -279,8 +291,8 @@
       "automerge": false
     },
     {
-      "description": "The CI runs without Tailscale: neither the operator nor the control node's client is exercised",
-      "matchDepNames": ["tailscale-operator", "tailscale/tailscale"],
+      "description": "The CI runs without Tailscale: neither the operator, its proxies nor the control node's client is exercised",
+      "matchDepNames": ["tailscale-operator", "tailscale/tailscale", "tailscale/k8s-operator"],
       "groupName": "tailscale",
       "automerge": false
     },

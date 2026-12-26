@@ -1,4 +1,15 @@
 # OAuth credentials: the `operator-oauth` Secret is created by Ansible (cluster_bootstrap)
 # from SOPS. Do not set oauth.clientId/clientSecret here.
+# The image tags match the chart's appVersion: Renovate bumps them together (docs/adr/021).
 operatorConfig:
   hostname: k3s-notebook-operator
+  image:
+    # renovate: image=tailscale/k8s-operator
+    tag: v1.104.7
+    digest: sha256:51ba104ff02afcc39f93189415c8b2f44fb6037e8592d626bfa52c3c8afc02f6
+# The proxy pod the operator creates for each Ingress.
+proxyConfig:
+  image:
+    # renovate: image=tailscale/tailscale
+    tag: v1.104.7
+    digest: sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
