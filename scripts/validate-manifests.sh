@@ -12,6 +12,7 @@ readonly REPO_ROOT
 readonly KUBERNETES_VERSION="1.37.3"
 readonly CACHE_DIR="${REPO_ROOT}/.cache/kubeconform"
 readonly CRD_SCHEMAS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+readonly DOWNLOAD_FAILED='failed downloading schema at|error while downloading schema at'
 
 mkdir -p "${CACHE_DIR}"
 
@@ -27,9 +28,40 @@ kubeconform_args=(
   -skip ObjectStore
 )
 
+# Pauses before each new attempt when only the download of schemas failed. After a merge every open pull request
+# validates at the same time, and raw.githubusercontent.com refuses some of the requests. Outside CI it fails at once.
+retry_delays=()
+[[ -n "${CI:-}" ]] && retry_delays=(15 30 60)
+readonly retry_delays
+
+# validate <file> [kubeconform args...]: an invalid manifest fails at once. Each attempt starts from the schemas the
+# previous one left in the cache.
+validate() {
+  local file="$1" output delay
+  shift
+  for delay in "${retry_delays[@]}" last; do
+    if output="$(kubeconform "${kubeconform_args[@]}" "$@" - <"${file}" 2>&1)"; then
+      echo "${output}"
+      return 0
+    fi
+    echo "${output}" >&2
+    # Any line that is not a failed download is a real problem.
+    if [[ "${delay}" == last ]] || grep -qvE "${DOWNLOAD_FAILED}|^Summary: " <<<"${output}" ||
+      ! grep -qE "${DOWNLOAD_FAILED}" <<<"${output}"; then
+      return 1
+    fi
+    echo "Only schema downloads failed: trying again in ${delay}s" >&2
+    sleep "${delay}"
+  done
+}
+
+manifests="$(mktemp)"
+trap 'rm -f "${manifests}"' EXIT
+
 case "${1:-local}" in
   local)
-    "${REPO_ROOT}/scripts/render-manifests.sh" local | kubeconform "${kubeconform_args[@]}" -
+    "${REPO_ROOT}/scripts/render-manifests.sh" local >"${manifests}"
+    validate "${manifests}"
     while read -r dir; do
       "${REPO_ROOT}/scripts/kustomize-build.sh" "${dir}" |
         kube-linter lint --config "${REPO_ROOT}/.kube-linter.yaml" -
@@ -37,8 +69,8 @@ case "${1:-local}" in
     ;;
   upstream)
     # Third-party CRDs without a schema in the catalog must not block; core resources stay strict.
-    "${REPO_ROOT}/scripts/render-manifests.sh" upstream |
-      kubeconform "${kubeconform_args[@]}" -ignore-missing-schemas -
+    "${REPO_ROOT}/scripts/render-manifests.sh" upstream >"${manifests}"
+    validate "${manifests}" -ignore-missing-schemas
     ;;
   *)
     echo "usage: $0 [local|upstream]" >&2
