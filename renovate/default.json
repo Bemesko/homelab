@@ -9,6 +9,12 @@
   "prHourlyLimit": 0,
   "packageRules": [
     {
+      "description": "The shared pipelines are used by their moving tag (`@v1`, pipelines/README.md): a fix reaches every app at its next run, so no commit is pinned",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["Bemesko/homelab"],
+      "pinDigests": false
+    },
+    {
       "description": "Major updates are reviewed by a human",
       "matchUpdateTypes": ["major"],
       "automerge": false,

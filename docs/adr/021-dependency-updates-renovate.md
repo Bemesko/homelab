@@ -101,11 +101,17 @@ The apps under `apps:` in `kubernetes/apps/values.yaml` are ours, and publishing
 
 ### Shared preset
 
-`renovate/default.json` holds what every homelab repository should share (schedule, release age, digest pinning for actions, the major rule). This repository extends it with `local>Bemesko/homelab//renovate/default`; another repository would use `github>Bemesko/homelab//renovate/default`. The preset never turns on automerge: the app repositories require no checks (ADR 020), so automerge there would merge untested. Each repository opts in. No other repository extends it today.
+`renovate/default.json` holds what every homelab repository should share (schedule, release age, digest pinning for actions except our own pipelines, the major rule). This repository extends it with `local>Bemesko/homelab//renovate/default`; another repository would use `github>Bemesko/homelab//renovate/default`. The preset never turns on automerge: the app repositories require no checks (ADR 020), so automerge there would merge untested. Each repository opts in.
 
-### Inside the app repositories: Dependabot
+### Inside the app repositories
 
-The app repositories and the template keep their own Dependabot configuration for their dependencies (packages, base images, Actions), which already proposes them weekly. Renovate here only follows the tag each one publishes. Wiring Renovate into them would duplicate that work; the shared preset stays there for a repository that opts in later.
+**Renovate, for the ones that opted in** (`grocery-ops`, 2026-12-26). The same run updates their dependencies (packages, base images, Actions). What Dependabot could not do there: keep the image and the npm package of Playwright on the same version, and follow the images in the Makefile.
+
+- Its `renovate.json` extends the shared preset, without automerge: a person merges each update.
+- To add a repository: put a `renovate.json` in it, install the App on it, add its name twice in `.github/workflows/renovate.yaml` (the token and `RENOVATE_REPOSITORIES`), and remove its `dependabot.yml` once the first run worked.
+- A box ticked on the Dashboard of an app repository waits for the next run (daily): only the Dashboard of this repository starts one.
+
+**Dependabot, for the others** (`bernats-finances-v4` and the template), which already proposes their updates weekly.
 
 ### Not covered
 
@@ -119,7 +125,7 @@ Once, by the repository owner. Both are created in GitHub → Settings → Devel
 
 1. Repository permissions: **Read and write** on Checks, Commit statuses, Contents, Issues, Pull requests and Workflows; **Read** on Administration, Dependabot alerts and Metadata.
 2. "Where can this GitHub App be installed?": **Any account**, so the organization can install it.
-3. Install it on `Bemesko/homelab`, and on the `bernats-homelab` organization for `bernats-finances-v4` only.
+3. Install it on `Bemesko/homelab` and `Bemesko/grocery-ops`, and on the `bernats-homelab` organization for `bernats-finances-v4` only.
 4. Generate a private key, keep it in KeePass, and store the credentials:
 
 ```bash
