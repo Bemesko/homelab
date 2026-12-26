@@ -226,8 +226,10 @@ groups:
             model:
               refId: A
               instant: true
+              # RSS, not the working set: that one also counts the active page cache, which the kernel can reclaim
+              # before an OOM kill. RSS does not see tmpfs (an emptyDir in memory).
               expr: >-
-                max by (namespace, pod, container) (container_memory_working_set_bytes{container!=""}) / on (namespace, pod,
+                max by (namespace, pod, container) (container_memory_rss{container!=""}) / on (namespace, pod,
                 container) max by (namespace, pod, container) (kube_pod_container_resource_limits{resource="memory"})
           - refId: B
             datasourceUid: __expr__
