@@ -162,6 +162,8 @@
     dest: "{{ k3s_install_script }}"
     checksum: "sha256:{{ k3s_install_script_sha256 }}"
     mode: "0755"
+  retries: 4 # the server refuses a download now and then (503)
+  delay: 10
 
 # The installer also validates the binary's sha256 against the k3s release.
 - name: Install k3s
