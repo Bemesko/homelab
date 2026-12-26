@@ -29,9 +29,9 @@ helm_version: v4.3.2
 helm_sha256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
 # Same image version as the cluster collectors (kubernetes/values/otel-*.yaml)
 # renovate: datasource=github-releases depName=open-telemetry/opentelemetry-collector-releases extractVersion=^v(?<version>.+)$
-otel_host_agent_version: 0.163.2
-otel_host_agent_deb_sha256_amd64: 5a175c93c5a560368c1bdbf0ec25fdc06e7b7d852f424bf7dbc36da6fd495db7
-otel_host_agent_deb_sha256_arm64: bd8dbff4f118dc5b6e414ba9fb2d74ca33dfb116b781c6b5024e0285e2478430
+otel_host_agent_version: 0.167.0
+otel_host_agent_deb_sha256_amd64: 2e4ef4cf8de3249834de36409ea2b58b0acc77910630a1bbc6a60f89ef92f943
+otel_host_agent_deb_sha256_arm64: ad0588e2234122f28447cf8c7c536e618f88b06140fbe7b815cefad452a7b598
 # NAS Syncthing (.deb from the GitHub release)
 # renovate: datasource=github-releases depName=syncthing/syncthing extractVersion=^v(?<version>.+)$
 nas_syncthing_version: 2.1.3
