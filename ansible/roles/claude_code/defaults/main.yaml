@@ -57,3 +57,5 @@ claude_code_registry_mirrors: []
 claude_code_namespace: claude-access
 claude_code_kubeconfig: /etc/rancher/k3s/k3s.yaml
 claude_code_api_server: https://127.0.0.1:6443
+# Services of the observability namespace the user may query through the API server, as <service>:<port>.
+claude_code_telemetry_services: ["prometheus-server:80", "loki:3100", "tempo:3200"]

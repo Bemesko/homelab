@@ -105,7 +105,7 @@
   # In check mode the unit file may not exist yet.
   when: not (ansible_check_mode and claude_code_mount_unit is changed)
 
-# No password, no extra groups: not in sudo, docker, adm or lxd.
+# No password and no privileged group (sudo, docker, adm, lxd). systemd-journal only reads the journal (docs/adr/040).
 - name: Create the claude user
   ansible.builtin.user:
     name: "{{ claude_code_user }}"
@@ -113,7 +113,20 @@
     shell: /bin/bash
     create_home: true
     password_lock: true
+    groups: [systemd-journal]
+    append: true
     comment: Claude Code (Remote Control)
+  register: claude_code_user_result
+
+# A running user manager keeps the groups it started with. This drops the active sessions, once.
+# claude_code_uid still has the value from before the task above: empty on a first run, when no manager is running.
+- name: Restart the user manager to pick up a new group
+  ansible.builtin.systemd_service:
+    name: "user@{{ claude_code_uid }}.service"
+    state: restarted
+  when:
+    - claude_code_uid | length > 0
+    - claude_code_user_result is changed
 
 - name: Look up the claude user again
   ansible.builtin.getent:
