@@ -37,6 +37,16 @@
     group: systemd-journal
     mode: "2755"
 
+- name: Restart journald now if its configuration changed
+  ansible.builtin.meta: flush_handlers
+
+# journald stays in RAM until it is told to flush. The boot does it, but does nothing while the storage is volatile, and
+# a restart is not enough. journald creates this file when the journal is on disk.
+- name: Move the journal from RAM to the disk
+  ansible.builtin.command:
+    cmd: journalctl --flush
+    creates: /run/systemd/journal/flushed
+
 - name: Install logrotate
   ansible.builtin.apt:
     name: logrotate
