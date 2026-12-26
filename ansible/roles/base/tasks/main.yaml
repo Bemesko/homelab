@@ -46,6 +46,8 @@
         checksum: "sha256:{{ helm_sha256 }}"
         mode: "0644"
       register: base_helm_archive
+      retries: 4 # the server refuses a download now and then (503)
+      delay: 10
 
     - name: Create the versioned helm directory
       ansible.builtin.file:

@@ -21,6 +21,7 @@
 - name: Check which images exist
   ansible.builtin.stat:
     path: "{{ fixed_disks_images }}/{{ item.name }}.img"
+    get_checksum: false # the default reads the whole image, holes included
   loop: "{{ fixed_disks_volumes }}"
   loop_control:
     label: "{{ item.name }}"

@@ -22,6 +22,8 @@
     owner: root
     group: root
     mode: "0755"
+  retries: 4 # the server refuses a download now and then (503)
+  delay: 10
   # In check mode the directory of a first run does not exist.
   when: not (ansible_check_mode and claude_code_dirs is changed)
 
@@ -35,6 +37,8 @@
     - {name: docker, sha256: "{{ claude_code_docker_sha256 }}"}
     - {name: docker-rootless-extras, sha256: "{{ claude_code_docker_rootless_sha256 }}"}
   register: claude_code_docker_archives
+  retries: 4 # the server refuses a download now and then (503)
+  delay: 10
 
 # Both archives hold one top directory (docker/, docker-rootless-extras/): the binaries end up side by side.
 - name: Extract Docker
@@ -64,6 +68,8 @@
     - name: docker-compose
       url: "https://github.com/docker/compose/releases/download/{{ claude_code_compose_version }}/docker-compose-linux-x86_64"
       sha256: "{{ claude_code_compose_sha256 }}"
+  retries: 4 # the server refuses a download now and then (503)
+  delay: 10
   when: not (ansible_check_mode and claude_code_dirs is changed)
 
 - name: Select the Claude Code version
