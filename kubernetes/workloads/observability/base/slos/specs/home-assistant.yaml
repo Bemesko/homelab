@@ -1,0 +1,22 @@
+# Journey: use Home Assistant (docs/adr/024, docs/adr/009). Its /config lives on the NAS, so the NFS port counts too.
+# The probe reads /manifest.json, which answers without a login: it proves the Ingress and the web server, not the
+# database or the integrations.
+version: "prometheus/v1"
+service: "home-assistant"
+labels:
+  tier: "journey"
+slos:
+  - name: "availability"
+    objective: 99
+    description: "Home Assistant answers and the NAS that holds its configuration accepts NFS connections"
+    sli:
+      raw:
+        error_ratio_query: |
+          max(
+            sum by (probe) (increase(probe_failures_total{probe=~"home-assistant|nas-nfs"}[{{.window}}]))
+            /
+            sum by (probe) (increase(probe_checks_total{probe=~"home-assistant|nas-nfs"}[{{.window}}]))
+          )
+    alerting:
+      page_alert: {disable: true}
+      ticket_alert: {disable: true}

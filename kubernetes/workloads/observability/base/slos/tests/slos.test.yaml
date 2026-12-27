@@ -2,6 +2,7 @@
 # promtool unit tests of the SLI queries (scripts/test-slos.sh): the cases the design relies on.
 rule_files:
   - ../rules/photos.yaml
+  - ../rules/home-assistant.yaml
   - ../rules/data-protection.yaml
   - ../rules/observability.yaml
   - ../rules/sso.yaml
@@ -31,6 +32,25 @@ tests:
         eval_time: 120m
         exp_samples:
           - labels: 'slo:sli_error:ratio_rate1h{sloth_id="photos-availability", sloth_service="photos", sloth_slo="availability", sloth_window="1h", tier="journey"}'
+            value: 1
+
+  # Home Assistant stops answering while the NAS is fine: the worst of the two probes counts.
+  - name: home assistant outage
+    interval: 1m
+    input_series:
+      - series: 'probe_checks_total{probe="home-assistant"}'
+        values: "0+2x120"
+      - series: 'probe_failures_total{probe="home-assistant"}'
+        values: "0x60 2+2x59"
+      - series: 'probe_checks_total{probe="nas-nfs"}'
+        values: "0+2x120"
+      - series: 'probe_failures_total{probe="nas-nfs"}'
+        values: "0x120"
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate1h{sloth_service="home-assistant"}
+        eval_time: 120m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate1h{sloth_id="home-assistant-availability", sloth_service="home-assistant", sloth_slo="availability", sloth_window="1h", tier="journey"}'
             value: 1
 
   # The laptop is off for 3h: nothing reaches Prometheus, then the counters arrive with the
