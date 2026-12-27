@@ -267,6 +267,13 @@ retry "container_cpu_usage_seconds_total (cAdvisor) no Prometheus" prom_has 'cou
 echo "==> OpenCost: the exporter starts and computes the node cost"
 kubectl -n opencost rollout status deployment/opencost --timeout=600s
 retry "node_total_hourly_cost (OpenCost) no Prometheus" prom_has 'count(node_total_hourly_cost)'
+# A kube_ metric from both kube-state-metrics and OpenCost doubles every sum (ADR 013). %22 is a double quote and %7E
+# is "~": no series may come back.
+kube_twice='count(count%20by(__name__)({__name__=%7E%22kube_.%2B%22,job=%22opencost%22})%20and%20on(__name__)count%20by(__name__)({__name__=%7E%22kube_.%2B%22,job=%22kube-state-metrics%22}))'
+if prom_has "${kube_twice}"; then
+  echo "ERROR: OpenCost and kube-state-metrics export the same kube_ metric" >&2
+  exit 1
+fi
 
 # sum(): without it the query returns one series per stream and Loki rejects it (400) past
 # 500 series, which a busy ArgoCD reaches in 10 min.
