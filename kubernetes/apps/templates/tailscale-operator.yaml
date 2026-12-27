@@ -21,6 +21,9 @@ spec:
     - repoURL: {{ .Values.repoURL }}
       targetRevision: {{ .Values.targetRevision }}
       ref: values
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      path: kubernetes/workloads/tailscale-operator
   destination:
     server: https://kubernetes.default.svc
     namespace: tailscale
