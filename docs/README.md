@@ -56,6 +56,7 @@ Why things are the way they are, one record (ADR) per decision. The first of eac
 - [008](adr/008-observability-otel-lgtm.md) Observability: OpenTelemetry Collector + a lean LGTM stack
 - [013](adr/013-kubernetes-metrics-prometheus-semantics.md) Kubernetes metrics in the Prometheus format (and OpenCost)
 - [023](adr/023-dead-mans-switch.md) Dead-man's switch evaluated off the laptop
+- [041](adr/041-delivery-telemetry.md) Telemetry of the releases, read from GitHub
 
 **Apps from other repos**
 

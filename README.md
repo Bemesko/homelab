@@ -101,7 +101,7 @@ The versions are in [`kubernetes/apps/values.yaml`](kubernetes/apps/values.yaml)
 ## Checks
 
 <!-- generated:checks -->
-A pull request needs `ci-ok`, which waits for `changes`, `lint`, `render`, `checksums`, `e2e`, `pipelines`. The job `lint` runs the hooks of pre-commit:
+A pull request needs `ci-ok`, which waits for `changes`, `lint`, `render`, `checksums`, `fixes-release`, `e2e`, `pipelines`. The job `lint` runs the hooks of pre-commit:
 
 | Hook | What it checks |
 | --- | --- |
@@ -117,6 +117,7 @@ A pull request needs `ci-ok`, which waits for `changes`, `lint`, `render`, `chec
 | `catalog-update-test` | catalog-update.sh (new app, bump, refusals) |
 | `homelab-ops-test` | homelab-ops (what runs as root for the claude user, [ADR 040](docs/adr/040-claude-operates-the-homelab.md)) |
 | `homelab-health-test` | homelab-health.py (what the laptop session reads every day, [ADR 040](docs/adr/040-claude-operates-the-homelab.md)) |
+| `delivery-test` | telemetry of the releases (what counts as a release and as a failure, [ADR 041](docs/adr/041-delivery-telemetry.md)) |
 | `generated-docs` | documentation that comes from the code is up to date (make docs) |
 | `generated-docs-test` | generate-docs.py (what it refuses) |
 | `architecture-tests` | architecture tests (rules of the repository, [ADR 037](docs/adr/037-architecture-tests.md)) |

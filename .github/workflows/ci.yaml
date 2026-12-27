@@ -88,6 +88,22 @@ jobs:
           ./scripts/update-checksums.sh --changed "${BASE_SHA}"
           git diff --exit-code
 
+  # A fix says which release it repairs, or the failure rate would miss it (docs/adr/041).
+  # After an edit of the description, run only this job again.
+  fixes-release:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: A fix names the release it repairs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: ./scripts/check-fixes-release.py "${NUMBER}"
+
   # Runs in parallel with lint/render: a failing lint should not hide an e2e result (or the reverse).
   e2e:
     needs: [changes]
@@ -105,7 +121,7 @@ jobs:
   # Stable aggregate for the branch protection. Skipped is fine (e2e not needed); failed or cancelled is not.
   ci-ok:
     if: always()
-    needs: [changes, lint, render, checksums, e2e, pipelines]
+    needs: [changes, lint, render, checksums, fixes-release, e2e, pipelines]
     runs-on: ubuntu-26.04
     steps:
       - name: Every required job passed or was skipped

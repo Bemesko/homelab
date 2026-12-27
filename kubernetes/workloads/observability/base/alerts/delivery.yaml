@@ -1,0 +1,37 @@
+# The telemetry of the releases itself (docs/adr/041). The numbers have no alert: they are read, nobody reacts to them.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: delivery
+    folder: Homelab
+    interval: 5m
+    rules:
+      # Own. The CronJob runs every hour; the usual cause is the token, which expires.
+      - uid: delivery-stale
+        title: No telemetry of the releases in 6h
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        isPaused: true # until the CronJob is turned on, together with its Secret (docs/adr/041)
+        labels: {severity: info}
+        annotations:
+          summary: >-
+            The CronJob observability/delivery has sent nothing for 6h: see its logs. When GitHub answers 401, make a new
+            token and encrypt it in overlays/tailscale/github-delivery.sops.yaml
+        data:
+          - refId: A
+            relativeTimeRange: {from: 21600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: absent_over_time(homelab_delivery_releases{kind="app",period="30d"}[6h])
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
