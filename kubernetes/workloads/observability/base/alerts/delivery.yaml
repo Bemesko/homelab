@@ -13,7 +13,6 @@ groups:
         for: 0s
         noDataState: OK
         execErrState: Error
-        isPaused: true # until the CronJob is turned on, together with its Secret (docs/adr/041)
         labels: {severity: info}
         annotations:
           summary: >-

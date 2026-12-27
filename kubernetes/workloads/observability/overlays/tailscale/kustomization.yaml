@@ -1,5 +1,5 @@
-# Laptop: Grafana secrets (admin, SMTP and heartbeat URL), the contact points, the heartbeat rule
-# and the otel-gateway on the tailnet. The Grafana Ingress comes from the chart (Application template).
+# Laptop: Grafana secrets (admin, SMTP and heartbeat URL), the contact points, the heartbeat rule,
+# the token of the CronJob delivery, which only runs here, and the otel-gateway on the tailnet. The Grafana Ingress comes from the chart (Application template).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: observability
@@ -8,6 +8,14 @@ resources:
   - otel-service.yaml
 generators:
   - secret-generator.yaml
+patches:
+  - target:
+      kind: CronJob
+      name: delivery
+    patch: |
+      - op: replace
+        path: /spec/suspend
+        value: false
 configMapGenerator:
   - name: grafana-contact-points
     files:
