@@ -47,7 +47,7 @@ ORACLE_TOFU := sops exec-env $(ORACLE_DIR)/secrets.sops.yaml
 GITHUB_DIR := infra/github
 GITHUB_TOFU := sops exec-env $(GITHUB_DIR)/secrets.sops.yaml
 
-.PHONY: help deps lint test-changed test-unit test-render test check-inventory plan apply idempotency kernel-upgrade kubeconfig control-access control-node reset \
+.PHONY: help docs deps lint test-changed test-unit test-render test check-inventory plan apply idempotency kernel-upgrade kubeconfig control-access control-node reset \
 	restore restore-drill restore-clean move-app move-app-finish move-app-undo tofu-plan tofu-apply backup-secret github-plan github-apply oracle-plan oracle-apply
 
 help: ## List the targets
@@ -56,10 +56,13 @@ help: ## List the targets
 deps: ## Install the control machine tools (pinned versions; runtime tools only on aarch64)
 	./scripts/setup-control-node.sh
 
+docs: ## Write again the parts of the documentation that come from the code
+	./scripts/generate-docs.py
+
 lint: ## All pre-commit hooks on all files
 	pre-commit run --all-files
 
-test-changed: ## pre-commit only on the files this branch changed vs $(BASE_REF) (quick check before pushing)
+test-changed: ## pre-commit only on the files this branch changed (quick check before pushing)
 	pre-commit run --from-ref $(BASE_REF) --to-ref HEAD
 
 test-unit: ## helm lint + helm unittest of the app-of-apps, platform and restore charts

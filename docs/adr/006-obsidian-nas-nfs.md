@@ -2,6 +2,7 @@
 
 - **Status:** accepted. A second instance, with its own vault and user, is in [022](022-second-obsidian-instance.md)
 - **Date:** 2026-11-05
+- **Topic:** Household services
 
 ## Context
 

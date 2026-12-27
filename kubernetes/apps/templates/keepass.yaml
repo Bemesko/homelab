@@ -9,6 +9,9 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
+  info:
+    - name: Description
+      value: Password database, in the browser
   project: default
   sources:
     # "keepass" Ingress and basic auth (KSOPS) only with Tailscale; CI uses base.

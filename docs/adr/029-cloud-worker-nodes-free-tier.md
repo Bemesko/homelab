@@ -2,6 +2,7 @@
 
 - **Status:** accepted (issue #44); merged **inactive**: nothing is created until someone runs `make oracle-apply`
 - **Date:** 2026-11-30
+- **Topic:** Cluster and GitOps
 
 ## Context
 

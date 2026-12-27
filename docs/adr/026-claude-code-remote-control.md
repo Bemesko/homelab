@@ -2,6 +2,7 @@
 
 - **Status:** accepted; running on the laptop (what was never checked there is in "What is verified")
 - **Date:** 2026-11-28
+- **Topic:** Claude Code
 - **Amended by:** [040](040-claude-operates-the-homelab.md) (the session investigates and adjusts the homelab; telemetry and the journal are open to it, and `sudo` runs one command); [038](038-second-way-in-and-nas.md) (the `no-lockout` hook is now an architecture test)
 - **Issue:** #98 (guardrails: #48)
 - **Relates to:** [007](007-external-apps.md) (app repositories), [010](010-notebook-os-updates.md) (idle I/O class), [015](015-ci-flow-and-required-checks.md), [016](016-control-node-raspberry-pi.md) (playbooks run from the Pi), [020](020-github-rules-as-code.md) (branch rules), [021](021-dependency-updates-renovate.md) (pins)

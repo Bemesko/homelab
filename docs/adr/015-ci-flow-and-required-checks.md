@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-22
+- **Topic:** CI, versions and rules (start here)
 - **Issue:** #45 (relates to #39 branch protection, #40 pipeline library, #42 Renovate)
 
 ## Context

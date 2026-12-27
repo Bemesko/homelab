@@ -2,6 +2,7 @@
 
 - **Status:** proposed
 - **Date:** 2026-12-25
+- **Topic:** Storage and backups
 - **Would update:** [006](006-obsidian-nas-nfs.md), [022](022-second-obsidian-instance.md) and [034](034-keepassxc-in-the-browser.md), where the vaults and the KeePass database are mounted from the NAS
 
 ## Context

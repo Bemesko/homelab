@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-26
+- **Topic:** Control node, access and hosts
 - **Issue:** #299 (rules C1, C2 and C4)
 - **Enforced by:** `tests/architecture/test_access.py`
 - **Updates:** [003](003-remote-control-node.md), [016](016-control-node-raspberry-pi.md) and [017](017-notebook-wired-network.md) (the `no-lockout` hook), [011](011-syncthing-nas-ansible.md) and [012](012-power-management.md) (what Ansible may change on the NAS)

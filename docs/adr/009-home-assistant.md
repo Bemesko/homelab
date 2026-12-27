@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-08
+- **Topic:** Household services
 
 ## Context
 

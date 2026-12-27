@@ -2,6 +2,7 @@
 
 - **Status:** accepted (issue #38). In use by Grafana, ArgoCD, Nextcloud, Immich, Home Assistant, both Obsidian vaults, KeePass and the apps of the catalog; bernats-finances is still to do
 - **Date:** 2026-12-02
+- **Topic:** Secrets and sign-in
 - **Amended by:** [033](033-app-platform-contract.md) (the sign-in proxy of an app from another repo comes from the platform chart, lets `/readyz` through and is switched on by default; it replaces the `ssoApps` list and the `workloads/<app>-sso` directories below)
 
 ## Context

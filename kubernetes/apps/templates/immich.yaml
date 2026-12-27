@@ -10,6 +10,9 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
+  info:
+    - name: Description
+      value: Photos and videos
   project: default
   sources:
     # OCI chart: ArgoCD wants the registry without the oci:// prefix (repository in kubernetes/values/argocd.yaml).

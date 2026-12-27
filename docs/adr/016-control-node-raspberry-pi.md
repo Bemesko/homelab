@@ -2,6 +2,7 @@
 
 - **Status:** accepted. On 2026-11-23 the PC's age key left every recipient list; the rebuild of the Pi has not been tested yet (#64)
 - **Date:** 2026-11-22
+- **Topic:** Control node, access and hosts (start here)
 - **Amended by:** [035](035-scheduled-restore-drill.md) (a weekly restore drill runs on the Pi by a timer); [038](038-second-way-in-and-nas.md) (the `no-lockout` hook and its `# lockout-safe` comment became an architecture test with a closed list of exceptions)
 - **Issue:** #32 (relates to #23 Wake-on-LAN, which the Pi will also serve)
 - **Updates:** [002](002-sops-age-secrets.md) (who holds the age key), [003](003-remote-control-node.md) (where Ansible runs), [004](004-ksops.md) (recipients of the app secrets)

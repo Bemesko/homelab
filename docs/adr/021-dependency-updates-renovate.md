@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-24
+- **Topic:** CI, versions and rules
 - **Issue:** #42 (amends [ADR 015](015-ci-flow-and-required-checks.md) and [ADR 007](007-external-apps.md); relates to #19 image promotion and #40 pipeline library)
 
 ## Context

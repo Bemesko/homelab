@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-17
+- **Topic:** Observability
 - **Updates:** [008](008-observability-otel-lgtm.md), in the decision to use only native OTel metrics for Kubernetes
 
 ## Context

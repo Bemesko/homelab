@@ -22,7 +22,7 @@ scene: !include scenes.yaml
 # ignores the YAML; changes only take effect after being confirmed in the UI within 5 min of
 # the restart. The Tailscale proxy ("casa" Ingress) comes through the pod network, so in
 # Settings > System > Network > HTTP server: "Trust X-Forwarded-For" on and
-# "Trusted proxies" = 10.42.0.0/16 (step by step in the README).
+# "Trusted proxies" = 10.42.0.0/16 (step by step in docs/runbooks/home-assistant.md).
 
 # History in Postgres (CNPG); DB_URL comes from the home-assistant-database-app Secret.
 recorder:

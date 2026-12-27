@@ -8,6 +8,9 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
+  info:
+    - name: Description
+      value: "Test page: proves that the GitOps path and the secrets work"
   project: default
   source:
     repoURL: {{ .Values.repoURL }}

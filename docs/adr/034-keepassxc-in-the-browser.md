@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-10
+- **Topic:** Secrets and sign-in
 
 ## Context
 

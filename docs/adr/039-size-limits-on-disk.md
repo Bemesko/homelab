@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-26
+- **Topic:** Control node, access and hosts
 - **Issue:** #299 (rule C19)
 - **Enforced by:** `tests/architecture/test_limits.py`, `tests/architecture/rendered_limits.py`
 

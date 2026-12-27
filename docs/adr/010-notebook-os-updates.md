@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-11
+- **Topic:** Control node, access and hosts
 
 ## Context
 

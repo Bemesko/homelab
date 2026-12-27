@@ -2,6 +2,7 @@
 
 - **Status:** accepted. Tested on the hardware on 2026-11-23: a cold start of each host, and a full power cut with the NAS battery removed; and on 2026-12-25 with the NAS running when its mains was pulled
 - **Date:** 2026-11-23
+- **Topic:** Network and power
 - **Updates:** [012](012-power-management.md) (the RTC cannot power the hosts on, so this replaces the manual recovery), [016](016-control-node-raspberry-pi.md) (the Pi gains a second role: the Wake-on-LAN sender)
 - **Issue:** #23
 

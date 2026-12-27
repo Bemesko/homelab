@@ -1,112 +1,151 @@
 # homelab
 
-Bootstrap and configuration of a **single-node k3s** cluster on a personal laptop (Ubuntu 26.04).
-Everything is applied **remotely**: Ansible runs on the **control node**, a Raspberry Pi ([ADR 016](docs/adr/016-control-node-raspberry-pi.md)), and connects to the laptop over SSH through the tailnet.
+A home server on an old laptop: photos, files, notes, passwords and a few apps of our own, on a single-node k3s cluster. A Raspberry Pi configures the machines with Ansible, and ArgoCD installs from this repository everything that runs in the cluster. Nothing is open to the internet: people reach it through Tailscale. The reasons are in [the decisions](docs/README.md), and what comes next is in [PRODUCT.md](PRODUCT.md).
 
+## Architecture
+
+<!-- generated:architecture -->
+```mermaid
+flowchart LR
+  git["This repository"]
+  people(["Devices on the tailnet"])
+  home(["Devices at home"])
+  k3s_agent["Cloud workers<br>optional"]
+  control_node["Control node<br>Raspberry Pi"]
+  subgraph k3s_server["Laptop: k3s server"]
+    stored["<b>Files on the NAS</b><br>home-assistant<br>immich<br>keepass<br>natsidian<br>nextcloud<br>obsidian"]
+    apps["<b>Apps with only a database</b><br>bernats-finances<br>grocery-ops<br>notes-demo"]
+    tools["<b>Other pages</b><br>argocd<br>grafana<br>hello-world<br>opencost"]
+    platform["<b>Platform</b><br>barman-cloud-plugin<br>cert-manager<br>cloudnative-pg<br>coredns-custom<br>lan-proxy<br>loki<br>observability<br>otel-agent<br>otel-gateway<br>prometheus<br>reloader<br>rustfs<br>tailscale-operator<br>tempo<br>tsidp"]
+    postgres[("Postgres")]
+  end
+  nas[("NAS<br>openmediavault")]
+  control_node -- Ansible --> k3s_server
+  control_node -- Ansible --> k3s_agent
+  control_node -- Ansible --> nas
+  git -- ArgoCD --> k3s_server
+  people --> stored
+  people --> apps
+  people --> tools
+  home -- lan-proxy --> stored
+  stored --> postgres
+  apps --> postgres
+  stored -- NFS --> nas
+  postgres -- backups --> nas
 ```
-Pi (control)   ──ssh over Tailscale──▶  laptop (Ubuntu 26.04)
-  ansible + sops/age                      k3s
-                                           └─ ArgoCD (app-of-apps, GitOps from this repo)
-                                               ├─ tailscale-operator  → Ingress on the tailnet
-                                               ├─ argocd (self-managed) → https://argocd.<your-tailnet>
-                                               ├─ tsidp                 → sign-in with Tailscale (https://idp.<your-tailnet>)
-                                               ├─ observability         → https://grafana.<your-tailnet> (OpenTelemetry, Prometheus, Loki, Tempo)
-                                               ├─ cloudnative-pg        → every Postgres, backed up to RustFS on the NAS
-                                               ├─ immich                → https://fotos.<your-tailnet>
-                                               │    └─ NFS (tailnet) ──▶ openmediavault NAS (photos ro, immich-data rw)
-                                               ├─ home-assistant        → https://casa.<your-tailnet> (/config on the NAS, recorder on CNPG)
-                                               ├─ nextcloud             → https://nextcloud.<your-tailnet> (files on the NAS)
-                                               ├─ obsidian, natsidian, keepass → one browser app each (files on the NAS)
-                                               ├─ lan-proxy             → the vaults, KeePass and Nextcloud on the home network
-                                               └─ catalog (other repos from the org/Bemesko, one AppProject each)
-                                                    └─ <owner>/<app> @ vX.Y.Z → deploy/base + the platform → https://<app>.<your-tailnet>
-```
+<!-- /generated -->
 
-## Where to find things
+## Services
 
-| You want to | Go to |
-|---|---|
-| Set it up for the first time | [First setup](docs/runbooks/first-setup.md), then [Control node](docs/runbooks/control-node.md) |
-| Run, use or fix a service | [the runbooks](docs/README.md#runbooks), one per service |
-| Fix a known problem | [Troubleshooting](docs/runbooks/troubleshooting.md) |
-| Restore a database | [Restore a Postgres database](docs/runbooks/restore-postgres.md) |
-| Add an app | [Apps from other repos](docs/runbooks/external-apps.md) |
-| Know why something is the way it is | [the decisions by topic](docs/README.md#decisions) (ADRs) |
-| Know what comes next | [PRODUCT.md](PRODUCT.md) |
+<!-- generated:services -->
+| Service | What it is | Name on the tailnet | Data on the NAS and in Postgres |
+| --- | --- | --- | --- |
+| argocd | Installs and keeps in sync everything in the cluster | `argocd` | — |
+| bernats-finances | App from [bernats-homelab/bernats-finances-v4](https://github.com/bernats-homelab/bernats-finances-v4) | `bernats-finances` | Postgres |
+| grafana | Dashboards, logs, traces and alerts | `grafana` | — |
+| grocery-ops | App from [Bemesko/grocery-ops](https://github.com/Bemesko/grocery-ops) | `grocery-ops` | Postgres |
+| hello-world | Test page: proves that the GitOps path and the secrets work | `hello` | — |
+| home-assistant | Home automation, and the bridge to the Alexa shopping list | `casa` | NAS: `home_assistant`; Postgres |
+| immich | Photos and videos | `fotos` | NAS: `photos` (read-only), `data`; Postgres |
+| keepass | Password database, in the browser | `keepass`, also at home | NAS: `keepass` |
+| natsidian | Notes (Obsidian), the second vault | `natsidian`, also at home | NAS: `natsidian` |
+| nextcloud | Files, calendar and contacts | `nextcloud`, also at home | NAS: `nextcloud`, `photos` (read-only); Postgres |
+| notes-demo | App from [Bemesko/notes-demo](https://github.com/Bemesko/notes-demo) | `notes-demo` | Postgres |
+| obsidian | Notes (Obsidian), the first vault | `borbsidian`, also at home | NAS: `obsidian` |
+| opencost | Cost of each app and namespace | `opencost` | — |
+<!-- /generated -->
 
-## Safety guarantees
+The versions are in [`kubernetes/apps/values.yaml`](kubernetes/apps/values.yaml).
 
-- **No lockout.** A role changes Tailscale, SSH, the firewall or the network of a host only after `lan_guard` logs in to it over the home network, without the tailnet, and with a timer that undoes the change. An architecture test checks both ([ADR 038](docs/adr/038-second-way-in-and-nas.md)). Today only `host_network` does it ([ADR 017](docs/adr/017-notebook-wired-network.md)).
-- **Nothing identifiable in the repo.** The real inventory lives in `ansible/inventory/local.yaml` (ignored by git and blocked by a hook). The tailnet name (`*.ts.net`) is discovered at runtime and blocked by gitleaks. Kubeconfigs live in `~/.kube/`.
-- **Secrets with SOPS + age.** The control node holds its own age key, and a separate recovery key lives only in the password manager (see [ADR 016](docs/adr/016-control-node-raspberry-pi.md)). Ansible decrypts on the controller and creates the bootstrap Secrets with `no_log` (see [ADR 002](docs/adr/002-sops-age-secrets.md)). App secrets are committed encrypted next to the app, and ArgoCD decrypts them with KSOPS using the cluster's own age key (see [ADR 004](docs/adr/004-ksops.md)).
-- **The laptops never suspend, and a power outage never takes anything down without warning.** The `power` role (cluster laptop and NAS; see [ADR 012](docs/adr/012-power-management.md)):
-  - ignores the lid in `systemd-logind` and masks the sleep targets;
-  - locks GNOME so it does not suspend on inactivity;
-  - runs a guard that, without external power, warns (alert `host-on-battery`) and shuts down at 10% battery;
-  - powering back on: both BIOSes ignore the RTC alarm, so the control node sends Wake-on-LAN packets after its own boot (see [Wake-on-LAN](docs/runbooks/wake-on-lan.md), ADR 018). If a host still stays off, open the Acer lid or press the NAS button by hand.
-  - Charge limit: neither firmware supports one (the ADR records what was tried).
-- **Ubuntu updates without surprises.** The `os_updates` role runs unattended-upgrades at 05:15 with idle CPU and I/O priority, and takes the kernel (`linux-*`) out of the automatic run: kernels only through `make kernel-upgrade`, which reboots and validates the cluster. See [ADR 010](docs/adr/010-notebook-os-updates.md).
-- **Versions pinned with sha256** for k3s (installer), helm, kubectl, k9s, sops, age, Tailscale, the OpenTelemetry collector, kubeconform, kube-linter and kustomize (one sha256 per architecture, x86_64 and aarch64). The hello-world image is pinned by digest.
-- **One source per version.** Chart versions live only in [kubernetes/apps/values.yaml](kubernetes/apps/values.yaml), which Ansible also reads during the bootstrap.
+## Commands
 
-## Usage
-
+<!-- generated:commands -->
 | Command | What it does |
-|---|---|
-| `make plan` | Dry-run (`--check --diff`) against the laptop |
-| `make apply` | Runs `lint`, then applies |
-| `make idempotency` | Re-applies and fails if anything changes |
-| `make kernel-upgrade` | Installs the new kernel, reboots the laptop and only removes the old one if the node, Applications, Postgres and AppArmor are OK ([ADR 010](docs/adr/010-notebook-os-updates.md)) |
-| `make kubeconfig` | Writes `~/.kube/notebook.yaml` pointing at `https://<host>.<tailnet>:6443` |
-| `make reset` | Removes k3s (asks for confirmation; does not touch Tailscale or SSH) |
-| `make control-node` | Configures the control node (Pi) with Ansible; on the Pi itself it runs locally ([ADR 016](docs/adr/016-control-node-raspberry-pi.md)) |
-| `make control-access` | Authorizes the Pi's SSH key on the laptop and the NAS (add only) |
-| `make restore-drill`, `make restore`, `make restore-clean` | Rehearse, do and clean up a Postgres restore ([runbook](docs/runbooks/restore-postgres.md)) |
-| `make move-app`, `make move-app-finish`, `make move-app-undo` | Move an app with data to the catalog ([runbook](docs/runbooks/move-app-to-catalog.md)) |
-| `make tofu-plan`, `make tofu-apply`, `make backup-secret` | The off-site backup box ([steps](docs/runbooks/offsite-backup.md)) |
-| `make oracle-plan`, `make oracle-apply` | The cloud worker node ([steps](docs/runbooks/cloud-nodes.md)) |
-| `make github-plan`, `make github-apply` | The [branch rules](docs/runbooks/github-rules.md) on GitHub |
-| `make test` | lint + helm unittest + render/kubeconform/kube-linter |
-| `make test-changed` | Only the pre-commit hooks that match the files the branch changed vs `origin/main` (quick check before pushing) |
-
-Normal flow: `make plan` → review the diff → `make apply`.
-
-By default the targets ask for the sudo password (`--ask-become-pass`). If sudo on the laptop does not ask for a password (`NOPASSWD`), pass `ASK_BECOME_PASS=0`, for example `make apply ASK_BECOME_PASS=0`.
-
-```bash
-export KUBECONFIG=~/.kube/notebook.yaml
-kubectl -n argocd get applications
-kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
-```
-
-After the bootstrap, everything inside the cluster is **GitOps**: change `kubernetes/` and push. ArgoCD syncs on its own.
+| --- | --- |
+| `make help` | List the targets |
+| `make deps` | Install the control machine tools (pinned versions; runtime tools only on aarch64) |
+| `make docs` | Write again the parts of the documentation that come from the code |
+| `make lint` | All pre-commit hooks on all files |
+| `make test-changed` | pre-commit only on the files this branch changed (quick check before pushing) |
+| `make test-unit` | helm lint + helm unittest of the app-of-apps, platform and restore charts |
+| `make test-render` | Render the repo manifests and upstream charts, validate them (kubeconform/kube-linter, architecture rules) and check chart images |
+| `make test` | Everything that runs without a cluster |
+| `make plan` | Dry run (--check --diff) against the laptop |
+| `make apply` | Apply to the laptop (runs lint first when pre-commit is installed) |
+| `make idempotency` | Re-apply and fail if anything changes |
+| `make kernel-upgrade` | Upgrade the kernel, reboot the laptop and validate the cluster ([ADR 010](docs/adr/010-notebook-os-updates.md)) |
+| `make restore` | Restore APP's database into &lt;APP>-restore and keep it (TARGET_TIME=... for a point in time) |
+| `make restore-drill` | Rehearse a point-in-time restore of APP: verify, report RPO/RTO, clean up (writes marker rows) |
+| `make restore-clean` | Delete the database restored from APP |
+| `make move-app` | Stop APP, prove its backup and let go of it, ready to merge pull request PR (moves it to the catalog) |
+| `make move-app-finish` | After the merge: check APP's data in the new database, back it up, put the old one to sleep |
+| `make move-app-undo` | Instead of the merge: start APP again on the old database |
+| `make kubeconfig` | Update ~/.kube/notebook.yaml |
+| `make control-access` | Authorize the control node's SSH keys on the hosts (add only; issue #32) |
+| `make control-node` | Configure the control node (Raspberry Pi; base, Tailscale, keys, toolchain; issue #32) |
+| `make reset` | Remove k3s from the laptop (asks for confirmation) |
+| `make tofu-plan` | OpenTofu: show what changes on the Hetzner Storage Box |
+| `make tofu-apply` | OpenTofu: apply to the Storage Box (bills the Hetzner account; asks for confirmation) |
+| `make backup-secret` | Fill in the restic repository and known_hosts from the OpenTofu state |
+| `make github-plan` | OpenTofu: show what changes in the GitHub rulesets (read-only) |
+| `make github-apply` | OpenTofu: apply the GitHub rulesets (changes who can push to main; asks for confirmation) |
+| `make oracle-plan` | OpenTofu: show what changes on the Oracle Cloud node (read-only) |
+| `make oracle-apply` | OpenTofu: create/update the Oracle Cloud node (Always Free; asks for confirmation) |
+<!-- /generated -->
 
 ## Checks
 
-- **Before a commit:** the hooks of [`.pre-commit-config.yaml`](.pre-commit-config.yaml), which include the rules of this repository as tests ([ADR 037](docs/adr/037-architecture-tests.md)). `make test-changed` runs them on what the branch changed. Without a key, `scripts/ksops-stub.py` stands in for KSOPS.
-- **On a pull request:** `lint`, `render`, `checksums`, and an e2e on a real k3s when the change can affect the cluster. `ci-ok` is the one required check ([ADR 015](docs/adr/015-ci-flow-and-required-checks.md), [branch rules](docs/runbooks/github-rules.md)). The full e2e also runs every night.
-- **Version updates:** Renovate opens grouped pull requests, and most merge by themselves on a green `ci-ok`. The **Dependency Dashboard** issue lists what is pending; ticking a checkbox opens that update at once ([ADR 021](docs/adr/021-dependency-updates-renovate.md)).
+<!-- generated:checks -->
+A pull request needs `ci-ok`, which waits for `changes`, `lint`, `render`, `checksums`, `e2e`, `pipelines`. The job `lint` runs the hooks of pre-commit:
+
+| Hook | What it checks |
+| --- | --- |
+| `gitleaks` | gitleaks on every versioned file (secrets and personal data) |
+| `no-local-inventory` | real inventory (hostname/user) must not be committed |
+| `no-kubeconfig` | kubeconfig must not be committed |
+| `sops-encrypted` | *.sops.yaml files are encrypted |
+| `ansible-lint` | ansible-lint (profile production) |
+| `vendor-dashboards-check` | Grafana dashboards match the lock (sha256, uids, size) |
+| `alert-rules-check` | Grafana alert rules (unique uid, severity, datasource) |
+| `slo-rules-check` | SLO recording rules match the specs (Sloth) |
+| `slo-rules-test` | SLO recording rules (promtool check + unit tests) |
+| `catalog-update-test` | catalog-update.sh (new app, bump, refusals) |
+| `homelab-ops-test` | homelab-ops (what runs as root for the claude user, [ADR 040](docs/adr/040-claude-operates-the-homelab.md)) |
+| `homelab-health-test` | homelab-health.py (what the laptop session reads every day, [ADR 040](docs/adr/040-claude-operates-the-homelab.md)) |
+| `generated-docs` | documentation that comes from the code is up to date (make docs) |
+| `generated-docs-test` | generate-docs.py (what it refuses) |
+| `architecture-tests` | architecture tests (rules of the repository, [ADR 037](docs/adr/037-architecture-tests.md)) |
+| `tofu-validate` | tofu fmt + validate (infra/) |
+| `helm-lint` | helm lint --strict (charts app-of-apps, platform and restore) |
+| `helm-unittest` | helm unittest (charts app-of-apps, platform and restore) |
+| `validate-manifests` | kubeconform + kube-linter on the repo manifests |
+
+Hooks from other projects: `trailing-whitespace`, `end-of-file-fixer`, `mixed-line-ending`, `check-merge-conflict`, `check-executables-have-shebangs`, `check-yaml`, `check-json`, `detect-private-key`, `yamllint`, `shellcheck`, `shfmt`, `actionlint`, `renovate-config-validator`.
+<!-- /generated -->
 
 ## Layout
 
-```
-ansible/              playbooks (site, reset, control-node, kernel-upgrade, restore-postgres, move-app), roles, example/CI inventory, SOPS secrets
-kubernetes/apps/      app-of-apps Helm chart (ArgoCD Applications, the ApplicationSets of the apps) + tests; catalog/ has one file per app (ADR 033)
-kubernetes/platform/  charts the platform applies per app (Postgres with backup, Ingress, sign-in, telemetry) and for a restore
-kubernetes/values/    values for the upstream charts
-kubernetes/workloads/ workload manifests (kustomize)
-kubernetes/bootstrap/ root Application (template rendered by Ansible)
-hosts/nas/            files applied by hand on the NAS through the OMV UI (OTel collector)
-infra/hetzner/        OpenTofu for the off-site backup Storage Box (state encrypted in git)
-infra/oracle/         OpenTofu for the cloud worker node (Oracle Always Free, ADR 029); infra/cloud-init/ is its first-boot template
-infra/github/         OpenTofu for the GitHub rulesets of the homelab repositories (state encrypted in git)
-pipelines/            actions and scripts the app repositories use by reference
-renovate/             Renovate preset shared with the app repositories
-scripts/              control-node setup and checks used by pre-commit/CI (includes the KSOPS stub)
-tests/ci-age.key      PUBLIC age test key for CI (only the hello-world demo)
-tests/architecture/   the rules of the repository as tests (ADR 037)
-docs/adr/             architecture decisions
-docs/README.md        index of the runbooks and the decisions
-docs/runbooks/        step by step procedures
-docs/post-mortem/     incidents and what they taught
-```
+<!-- generated:layout -->
+| Directory | What is in it |
+| --- | --- |
+| [`.claude`](.claude) | skills of the Claude session on the laptop |
+| [`.github`](.github) | workflows and their local actions |
+| [`ansible`](ansible) | playbooks and roles that configure the machines |
+| [`docs/adr`](docs/adr) | the decisions and their reasons |
+| [`docs/post-mortem`](docs/post-mortem) | incidents and what they taught |
+| [`docs/runbooks`](docs/runbooks) | procedures done by hand |
+| [`hosts`](hosts) | files applied by hand on the NAS |
+| [`infra/cloud-init`](infra/cloud-init) | first boot of the cloud workers |
+| [`infra/github`](infra/github) | branch rules (OpenTofu) |
+| [`infra/hetzner`](infra/hetzner) | off-site backup box (OpenTofu) |
+| [`infra/oracle`](infra/oracle) | cloud worker (OpenTofu) |
+| [`kubernetes/apps`](kubernetes/apps) | what ArgoCD installs (app-of-apps chart), with the chart versions and the app catalog |
+| [`kubernetes/bootstrap`](kubernetes/bootstrap) | the first ArgoCD Application |
+| [`kubernetes/platform`](kubernetes/platform) | what an app from another repo gets: database, address, sign-in, telemetry |
+| [`kubernetes/values`](kubernetes/values) | settings of the upstream charts |
+| [`kubernetes/workloads`](kubernetes/workloads) | our own manifests (kustomize) |
+| [`pipelines`](pipelines) | CI pieces that the app repositories use by reference |
+| [`renovate`](renovate) | update rules shared with the app repositories |
+| [`scripts`](scripts) | generators, checks and secret tools |
+| [`tests`](tests) | the rules of the repository as tests, and unit tests of the scripts |
+<!-- /generated -->

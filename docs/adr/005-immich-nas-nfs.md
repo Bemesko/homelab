@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-01
+- **Topic:** Storage and backups
 
 ## Context
 

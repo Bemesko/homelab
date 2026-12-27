@@ -1,5 +1,5 @@
-"""Rules of the documentation: H1 and H2 (format), H8 (which files exist), H9 (ADRs name their checks), H10 (links work)
-and H11 (the index is complete)."""
+"""Rules of the documentation: H1 and H2 (format), H8 (which files exist), H9 (ADRs name their checks) and H10 (links
+work)."""
 
 import datetime
 import pathlib
@@ -20,8 +20,9 @@ CHECK_PATH = re.compile(
     r"\.pre-commit-config\.yaml|\.github/workflows/[^/]+\.yaml|scripts/.+|(.+/)?tests/.+|.+/values\.schema\.json|infra/.+\.tf"
 )
 # Lower a limit when text leaves the file; never raise it to fit new prose.
-MAX_WORDS = {"AGENTS.md": 1023, "README.md": 1300}
-INDEX = "docs/README.md"
+MAX_WORDS = {"AGENTS.md": 350, "README.md": 150}
+# What scripts/generate-docs.py writes does not count: nobody has to keep it up to date.
+GENERATED = re.compile(r"<!-- generated:.*?<!-- /generated -->", re.DOTALL)
 
 
 def is_date(text: str) -> bool:
@@ -77,6 +78,10 @@ def markdown_places(paths: list[str]) -> list[Violation]:
         for path in paths
         if not path.startswith((ADR_DIR, POST_MORTEM_DIR)) and not RUNBOOK.fullmatch(path)
     ]
+
+
+def written_words(text: str) -> int:
+    return len(GENERATED.sub("", text).split())
 
 
 def word_limits(words: dict[str, int], limits: dict[str, int]) -> list[Violation]:
@@ -153,11 +158,6 @@ def broken_links(documents: dict[str, str], exists) -> list[Violation]:
     return violations
 
 
-def missing_from_index(index: str, paths: list[str]) -> list[Violation]:
-    linked = {target for target, _ in link_targets(INDEX, index)}
-    return [Violation(path, f"is not in {INDEX}") for path in paths if path not in linked]
-
-
 def documents_in(directory: str) -> dict[str, str]:
     return {path: read(path) for path in tracked_files() if path.startswith(directory) and path.endswith(MARKDOWN)}
 
@@ -218,15 +218,17 @@ class PlacesTest(RuleTest):
         self.assertBreaks(markdown_places(paths), "docs/notes.md", "docs/runbooks/a/b.md", "PLAN.MD")
 
     def test_h8_size(self):
-        words = {path: len(read(path).split()) for path in MAX_WORDS}
+        words = {path: written_words(read(path)) for path in MAX_WORDS}
         self.check(
             "H8-size",
             words,
             word_limits(words, MAX_WORDS),
-            "a rule belongs in a test and its explanation in an ADR: shorten the file, do not raise the limit (docs/adr/037)",
+            "a rule belongs in a test, its explanation in an ADR, and a description of the code in scripts/generate-docs.py: "
+            "shorten the file, do not raise the limit (docs/adr/037)",
         )
 
     def test_h8_size_bad_case(self):
+        self.assertEqual(written_words("one\n<!-- generated:a -->\ntwo\n<!-- /generated -->\nthree <!-- generated:b -->\nfour\n<!-- /generated -->"), 2)
         self.assertBreaks(word_limits({"A.md": 11, "B.md": 10}, {"A.md": 10, "B.md": 10}), "A.md")
 
 
@@ -255,13 +257,6 @@ class LinksTest(RuleTest):
         for text in ("[b](gone.md)", "[b](Makefile)", "[b](b.md#gone)", "[b](b.md#not-a-heading)", "[here](#gone)"):
             with self.subTest(text):
                 self.assertTrue(broken(text))
-
-    def test_h11_index(self):
-        paths = [path for directory in (ADR_DIR, POST_MORTEM_DIR, "docs/runbooks/") for path in documents_in(directory)]
-        self.check("H11", paths, missing_from_index(read(INDEX), paths), f"add it to its topic in {INDEX}")
-
-    def test_h11_bad_case(self):
-        self.assertBreaks(missing_from_index("[a](adr/001-a.md)", ["docs/adr/001-a.md", "docs/adr/002-b.md"]), "docs/adr/002-b.md")
 
 
 class EnforcedByTest(RuleTest):

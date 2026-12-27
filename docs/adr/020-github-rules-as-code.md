@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-24
+- **Topic:** CI, versions and rules
 - **Issue:** #39 (follows [ADR 015](015-ci-flow-and-required-checks.md), which chose `ci-ok` as the one required check)
 
 ## Context

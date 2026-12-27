@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-28
+- **Topic:** Observability (start here)
 - **Amends:** [008](008-observability-otel-lgtm.md) (Prometheus now evaluates recording rules)
 
 ## Context

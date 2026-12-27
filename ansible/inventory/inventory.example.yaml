@@ -7,7 +7,7 @@ all:
         notebook:
           ansible_host: <magicdns-hostname>
           ansible_user: <user>
-          # NAS (openmediavault) with the Immich NFS exports; see the README.
+          # NAS (openmediavault) with the Immich NFS exports; see docs/runbooks/immich.md.
           # They live on the host, not in the group `vars:`: inventory group variables
           # lose to ansible/group_vars/all (where the default is false).
           nas_storage_enabled: true

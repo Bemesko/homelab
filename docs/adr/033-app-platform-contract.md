@@ -2,6 +2,7 @@
 
 - **Status:** accepted. The platform side is built (the chart `kubernetes/platform/app`, the ApplicationSets and the catalog, the secrets script, the probes and the SLOs derived from it); the shared pipelines and the new template are in use; the move of `bernats-finances` is still to do (roadmap below)
 - **Date:** 2026-12-05
+- **Topic:** Apps from other repos (start here)
 - **Amends:** [007](007-external-apps.md) (what an app repo holds, and where its version and image digest live), [014](014-postgres-backups-barman-rustfs.md) (the backup comes from the platform, not from the app's overlay) and [031](031-sso-tsidp.md) (the sign-in proxy of an app comes from the platform)
 
 ## Context
