@@ -42,6 +42,14 @@ config:
     jaeger: null
     zipkin: null
     prometheus: null
+    # The gateway sends its own metrics to this receiver every 60s, the same as the default
+    # idle_timeout (1m): the server closes the connection as the client reuses it, and the
+    # export fails with EOF, connection reset or broken pipe. Keep it above that interval.
+    otlp:
+      protocols:
+        http:
+          keepalive:
+            idle_timeout: 2m
   processors:
     resource:
       attributes:
