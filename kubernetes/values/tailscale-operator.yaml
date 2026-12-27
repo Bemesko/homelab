@@ -3,6 +3,8 @@
 # The image tags match the chart's appVersion: Renovate bumps them together (docs/adr/021).
 operatorConfig:
   hostname: k3s-notebook-operator
+  resources:
+    requests: {memory: 64Mi}
   image:
     # renovate: image=tailscale/k8s-operator
     tag: v1.104.7

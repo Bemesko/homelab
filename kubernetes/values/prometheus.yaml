@@ -66,6 +66,9 @@ server:
 
 configmapReload:
   prometheus:
+    resources:
+      requests: {memory: 32Mi}
+      limits: {memory: 128Mi}
     image:
       # renovate: image=quay.io/prometheus-operator/prometheus-config-reloader
       tag: v0.95.2

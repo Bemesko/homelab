@@ -260,6 +260,6 @@ config:
 resources:
   requests:
     cpu: 50m
-    memory: 128Mi
+    memory: 176Mi
   limits:
-    memory: 256Mi
+    memory: 384Mi
