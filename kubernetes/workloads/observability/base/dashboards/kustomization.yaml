@@ -60,6 +60,14 @@ configMapGenerator:
         grafana_dashboard: "1"
       annotations:
         grafana_folder: Delivery
+  - name: grafana-dashboard-pipelines
+    files:
+      - Delivery/pipelines.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      annotations:
+        grafana_folder: Delivery
   - name: grafana-dashboard-host
     files:
       - Hosts/host.json
