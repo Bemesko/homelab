@@ -29,7 +29,7 @@ That choice was already expensive:
 - **Placement:** namespace `opencost`, sync-wave 3, reading `prometheus-server.observability.svc`.
 - **UI:** on the tailnet as `opencost`, no login (only whoever is already on the tailnet), and not exposed in CI.
 - **Prices:** `customPricing` on, with the values from OpenCost's own `default.json` (GCP us-central1 reference, in USD per hour). Without it the exporter only emits the PV cost and no `node_*_hourly_cost` (the log shows `No pricing found for key=default`); CI caught that on the first push. The chart ships other example values (CPU 1.25, storage 0.25), which are not the OpenCost defaults. The absolute values are a cloud reference, not the laptop's real cost, but the proportion between apps holds. **Disk costs 0** (2026-12-27): OpenCost charges a volume's declared size, which reserves nothing on NFS, and the same NAS export mounted by several volumes is charged once per volume. That was about half of the total and hid the CPU and memory of the apps. Disk space is followed in the disk metrics, not in cost.
-- **`emitKsmV1MetricsOnly`:** emits only the v1 metrics that kube-state-metrics 2 does not have, so `kube_*` is not duplicated.
+- **`emitKsmV1MetricsOnly`:** emits only the v1 metrics that kube-state-metrics 2 does not have. It only works with `emitKsmV1Metrics: false`; until 2026-12-27 that was `true`, so OpenCost exported its own `kube_*` too and sums counted them twice. The node, namespace and pod label series it still repeats are dropped in its scrape job.
 
 **Migrating the consumers:**
 - **Alerts:** the 8 in `kubernetes.yaml`, the restarts one and the `pipeline-dead` sentinel go back to the kubernetes-mixin expressions, keeping their `uid`s. The `info` alert `kube-state-metrics-missing` is added.

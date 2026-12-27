@@ -103,6 +103,12 @@ config:
             static_configs:
               - targets: [opencost.opencost.svc:9003]
                 labels: {cluster: homelab}
+            # Also exported by kube-state-metrics: a second copy doubles every sum (docs/adr/013).
+            metric_relabel_configs:
+              - source_labels: [__name__]
+                # yamllint disable-line rule:line-length
+                regex: kube_(node_status_(capacity|allocatable)|namespace_labels|node_labels|pod_labels|pod_owner)
+                action: drop
           # Replaces the collector's own scrape (chart default).
           # Job names match the ones in the official ArgoCD dashboard.
           - job_name: argocd-application-controller-metrics

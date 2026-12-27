@@ -52,8 +52,10 @@ opencost:
       port: 80
   metrics:
     kubeStateMetrics:
-      # Only the v1 metrics that kube-state-metrics 2 does not have (the rest already exists).
-      emitKsmV1Metrics: true
+      # Only the v1 metrics that kube-state-metrics 2 does not have (the rest already exists). The first key has to be
+      # false: true (also the default) emits everything and ignores the second. What still comes twice is dropped by
+      # the opencost job in otel-agent.yaml.
+      emitKsmV1Metrics: false
       emitKsmV1MetricsOnly: true
   ui:
     enabled: true
