@@ -11,6 +11,9 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
+  info:
+    - name: Description
+      value: Cost of each app and namespace
   project: default
   sources:
     - repoURL: {{ .Values.charts.opencost.repoURL }}

@@ -1,5 +1,8 @@
 # OpenTelemetry Collector of the NAS (openmediavault). It is NOT applied by Ansible:
-# paste this whole file into the OMV compose plugin (Services -> Compose -> Files).
+# paste this whole file into the OMV compose plugin (Services -> Compose -> Files), whose folders are on the SSD, not on the
+# USB stick of the system. In its .env: NAS_PRIMARY_MOUNT and NAS_REPLICA_MOUNT (the paths in Storage -> File Systems), and
+# OTEL_GATEWAY=otel.<tailnet>:4317 if the NAS does not use MagicDNS. Then send the syslog of OMV
+# (Diagnostics -> System Logs -> Remote) to 127.0.0.1, port 5140, TCP.
 # The configuration is embedded (configs.content): nothing to copy over SMB.
 # Host metrics (via /hostfs), disk SMART (smartctl-exporter), the OMV syslog
 # and the OMV Rsync task log -> the cluster OTLP gateway on the tailnet ("otel",

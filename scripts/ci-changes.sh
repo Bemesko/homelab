@@ -46,6 +46,10 @@ profile_for() {
     scripts/app-secrets.sh | scripts/sso-clients.sh | scripts/lib/*) echo none ;;
     # Run by the Claude session on the laptop, read-only (docs/adr/040). Its test is a hook in lint.
     scripts/homelab-health.py | tests/homelab_health/*) echo none ;;
+    # Whether a fix names its release: the CI and a hook in lint (docs/adr/041).
+    scripts/check-fixes-release.py | tests/delivery/*) echo none ;;
+    # The generator of the documentation: a hook in lint (docs/adr/037).
+    scripts/generate-docs.py | tests/generate_docs/*) echo none ;;
     # Everything else (ansible/, kubernetes/apps/, kubernetes/bootstrap/, tests/, the e2e scripts, the
     # CI definition, unknown paths) runs the bootstrap.
     *) echo lite ;;

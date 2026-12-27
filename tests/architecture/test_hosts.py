@@ -1,9 +1,9 @@
-"""Rules about the machines (Ansible, OpenTofu, runners): B14, C7, C10, C12, C13, C16, C17, C18 and F9."""
+"""Rules about the machines (Ansible, OpenTofu, runners): B14, C7, C10, C12, C13, C16, C17, C18, C20 and F9."""
 
 import re
 
 import yaml
-from arch import RuleTest, Violation, ansible_files, read, tasks, tracked_files, without_comments
+from arch import ROOT, RuleTest, Violation, ansible_files, read, tasks, tracked_files, without_comments
 
 GROUP_VARS = "ansible/group_vars/"
 OTEL_DEFAULTS = "ansible/roles/otel_host_agent/defaults/main.yaml"
@@ -75,6 +75,22 @@ def unattended_runs(files: dict[str, str]) -> list[Violation]:
         if "ansible.builtin.cron" in text or "/etc/cron" in text:
             scheduled += without_comments(text).splitlines()
         violations += [Violation(path, f"runs `{line.strip()}`") for line in scheduled if UNATTENDED.search(line)]
+    return violations
+
+
+def undeclared_keys(value, option: dict, path: str) -> list[Violation]:
+    """The keys of a role default that its argument spec does not declare, also inside lists and dictionaries."""
+    if isinstance(value, list):
+        return [violation for item in value for violation in undeclared_keys(item, option, path)]
+    options = option.get("options")
+    if not isinstance(value, dict) or not options:
+        return []
+    violations = []
+    for key, item in value.items():
+        if key in options:
+            violations += undeclared_keys(item, options[key], f"{path}.{key}")
+        else:
+            violations.append(Violation(f"{path}.{key}", "is in the defaults but not in meta/argument_specs.yaml"))
     return violations
 
 
@@ -213,6 +229,31 @@ class HostsTest(RuleTest):
             "cron": "ansible.builtin.cron:\n  job: cd homelab && make control-node\n",
         }
         self.assertBreaks(unattended_runs(files), "make", "playbook", "cron")
+
+    def test_c20_defaults_match_the_argument_spec(self):
+        checked, violations = [], []
+        for path in tracked_files():
+            match = re.fullmatch(r"ansible/roles/(\w+)/meta/argument_specs\.yaml", path)
+            defaults = f"ansible/roles/{match.group(1)}/defaults/main.yaml" if match else ""
+            if not match or not (ROOT / defaults).is_file():
+                continue
+            checked.append(path)
+            options = yaml.safe_load(read(path))["argument_specs"]["main"].get("options") or {}
+            for name, value in (yaml.safe_load(read(defaults)) or {}).items():
+                violations += undeclared_keys(value, options.get(name, {}), name)
+        self.check(
+            "C20",
+            checked,
+            violations,
+            "declare the key in the argument spec of the role: Ansible refuses it there and stops `make apply` in the middle, "
+            "and the e2e does not run the roles that need the NAS",
+        )
+
+    def test_c20_bad_cases(self):
+        option = {"options": {"name": {}, "nested": {"options": {"a": {}}}, "free": {"type": "dict"}}}
+        good = {"name": "x", "nested": {"a": 1}, "free": {"anything": 1}}
+        self.assertEqual(undeclared_keys([good], option, "v"), [])
+        self.assertBreaks(undeclared_keys([good, {"owner": 33, "nested": {"b": 1}}], option, "v"), "v.owner", "v.nested.b")
 
     def test_f9_one_service_name_per_kind_of_host(self):
         names = {OTEL_DEFAULTS: yaml.safe_load(read(OTEL_DEFAULTS))[SERVICE_NAME]}

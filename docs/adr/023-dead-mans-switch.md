@@ -2,7 +2,8 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-28
-- **Extends:** [008](008-observability-otel-lgtm.md) (alerts gain a second contact point, outside the house)
+- **Topic:** Observability
+- **Updates:** [008](008-observability-otel-lgtm.md) (alerts gain a second contact point, outside the house)
 - **Issue:** #101
 
 ## Context
@@ -32,5 +33,5 @@ Grafana and Prometheus run on the single node. When the laptop, its network or G
 - **A power cut shows up late** if the modem and the laptop battery hold: the pings stop when either gives out.
 - **A restart or an upgrade of Grafana** pauses the pings. The grace time absorbs a short one.
 - **One alert is always firing** in the Grafana UI.
-- **A new URL needs a Grafana restart:** the value reaches Grafana as an environment variable.
+- **A new URL needs a Grafana restart:** the value reaches Grafana as an environment variable. Reloader does it since [ADR 032](032-reloader.md).
 - **CI cannot test it.** After a Grafana upgrade, the service is what notices a heartbeat that stopped working.

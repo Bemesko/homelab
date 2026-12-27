@@ -1,4 +1,4 @@
-"""Rules about versions (docs/adr/021): B3, B4, B7 (what the CI never installs outside Kubernetes), B10, B11 and D20."""
+"""Rules about versions (docs/adr/021): B3, B4, B7 (what the CI never installs outside Kubernetes), B10, B11, B12 and D20."""
 
 import fnmatch
 import json
@@ -10,6 +10,8 @@ from arch import RuleTest, Violation, read, tracked_files
 CHECKSUMS = "scripts/update-checksums.sh"
 VALUES = re.compile(r"kubernetes/(values/.+|platform/[^/]+/values)\.yaml$")
 DIGEST = r"sha256:[0-9a-f]{64}"
+# processor of the otel-gateway -> (app whose bug it hides, the only minor version that has it)
+LOG_WORKAROUNDS = {"filter/tempo_idle": ("Tempo", "3.1."), "filter/grafana_manifests": ("Grafana", "13.3.")}
 SHA_PIN = re.compile(r"^(?:readonly )?(\w*sha256\w*)(?:: |=)\"?[0-9a-f]{64}\"?$", re.IGNORECASE)
 RENOVATE_PIN = re.compile(r"^# renovate: datasource=\S+ depName=(\S+)")
 
@@ -101,6 +103,15 @@ def differing(versions: dict[str, str]) -> list[Violation]:
     values = list(versions.values())
     common = max(values, key=values.count)
     return [Violation(place, f"is at {value}, the others at {common}") for place, value in versions.items() if value != common]
+
+
+def outlived_workarounds(gateway: dict, tags: dict[str, str]) -> list[Violation]:
+    """Log filters for a bug of one minor version, still there with another one."""
+    violations = []
+    for processor, (app, minor) in LOG_WORKAROUNDS.items():
+        if processor in gateway["config"]["processors"] and not tags[app].startswith(minor):
+            violations.append(Violation(processor, f"was only for {app} {minor}*, and {app} is at {tags[app].split('@')[0]}"))
+    return violations
 
 
 def pipelines_at_main(files: dict[str, str]) -> list[Violation]:
@@ -201,6 +212,29 @@ class VersionsTest(RuleTest):
 
     def test_b10_b11_bad_cases(self):
         self.assertBreaks(differing({"a": "1.37", "b": "1.37", "c": "1.36"}), "c")
+
+    def test_b12_log_workarounds(self):
+        gateway = yaml.safe_load(read("kubernetes/values/otel-gateway.yaml"))
+        tags = {
+            "Tempo": str(yaml.safe_load(read("kubernetes/values/tempo.yaml"))["tempo"]["tag"]),
+            "Grafana": str(yaml.safe_load(read("kubernetes/values/grafana.yaml"))["image"]["tag"]),
+        }
+        self.check(
+            "B12",
+            list(tags),
+            outlived_workarounds(gateway, tags),
+            "remove the processor and its entry in the logs pipeline of kubernetes/values/otel-gateway.yaml, in the pull "
+            "request that moves the app. Then look in its logs for the lines it dropped: after Tempo 3.1 the warn may "
+            "still be there (docs/adr/008)",
+        )
+
+    def test_b12_bad_cases(self):
+        filtered = {"config": {"processors": {"filter/tempo_idle": {}, "filter/grafana_manifests": {}}}}
+        current = {"Tempo": "3.1.2@sha256:x", "Grafana": "13.3.4-distroless@sha256:x"}
+        self.assertBreaks(outlived_workarounds(filtered, current | {"Tempo": "3.2.0@sha256:x"}), "filter/tempo_idle")
+        self.assertBreaks(outlived_workarounds(filtered, current | {"Grafana": "13.4.0@sha256:x"}), "filter/grafana_manifests")
+        self.assertBreaks(outlived_workarounds(filtered, current))
+        self.assertBreaks(outlived_workarounds({"config": {"processors": {}}}, {"Tempo": "3.2.0", "Grafana": "13.4.0"}))
 
     def test_d20_pipelines_by_major(self):
         files = {path: read(path) for path in tracked_files() if path.endswith((".md", ".yaml", ".yml"))}

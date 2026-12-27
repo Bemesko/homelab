@@ -1,7 +1,9 @@
 # 008 — Observability: OpenTelemetry Collector + a lean LGTM stack
 
-- **Status:** accepted. The semantics of the Kubernetes metrics (native OTel only) were replaced by the Prometheus format in [013](013-kubernetes-metrics-prometheus-semantics.md); the OTLP transport still stands.
+- **Status:** accepted
 - **Date:** 2026-11-07
+- **Topic:** Observability
+- **Amended by:** [013](013-kubernetes-metrics-prometheus-semantics.md) (the Kubernetes metrics use the Prometheus format; the OTLP transport stands); [011](011-syncthing-nas-ansible.md) (Ansible reaches the NAS, for Syncthing); [023](023-dead-mans-switch.md) (the alerts have a second contact point, outside the house); [024](024-slo-based-alerting.md) (Prometheus evaluates recording rules)
 
 ## Context
 
@@ -53,5 +55,6 @@ Dashboards and alert rules come from community projects, **without** installing 
 - **Alerts converted to Grafana**, not to Prometheus: a single path to email, with no Alertmanager. Each rule cites its origin (kubernetes-mixin, awesome-prometheus-alerts, CloudNativePG rules) and was rewritten for our names. The set is curated for a single node: HA, replicas, lag, PVC disk and backups were left out.
 - **New scrapes, all over OTLP.** The `otel-agent` now scrapes Loki, Tempo, Prometheus and CoreDNS (with a series allowlist and `cluster=homelab`) and sends the collectors' own telemetry. That leaves out, for now, Grafana and Tailscale: the proxies need a `ProxyClass` with metrics, which is left for a later step.
 - **Since [ADR 024](024-slo-based-alerting.md)** email is mostly SLO burn rate, and Prometheus evaluates the SLO recording rules.
+- **Temporary log filters.** `otel-gateway` drops the two lines an idle Tempo 3.1 logs on every poll (grafana/tempo#7403). The B12 test ([ADR 037](037-architecture-tests.md)) fails once Tempo leaves 3.1. It also drops the two warnings Grafana 13.3 logs on every manifest poll (grafana/grafana#137058); B12 fails once Grafana leaves 13.3.
 - **Routing by `severity`:** `critical` and `warning` arrive by email; `info` only shows in the UI.
 - **Verification.** `make test` checks the lock (`--check`) and the rules (`scripts/check-alert-rules.py`); the e2e checks that the Grafana sidecar loaded every file. `scripts/check-dashboard-metrics.py` runs by hand against the laptop's Prometheus and lists the missing metrics.

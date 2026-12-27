@@ -8,15 +8,15 @@ controllers:
         image:
           # The chart does not follow the Immich releases: version pinned here, by digest.
           # renovate: image=ghcr.io/immich-app/immich-server
-          tag: v3.4.3@sha256:28d427a66d98fd2812211fb596639eab213d3450472b458601cf8de8d2e81440
+          tag: v4.0.1@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
 
 immich:
   persistence:
     # /data: thumbnails, previews, transcodes and database backups (rw export on the NAS).
     library:
       existingClaim: immich-data
-  # Config file managed by git: the matching settings screens in the UI become
-  # read-only, and everything not set here uses the Immich default.
+  # Config file managed by git: the settings in it become read-only in the UI. The ones not set
+  # here can be changed in the UI, and otherwise use the Immich default.
   configuration:
     machineLearning:
       # No face recognition/semantic search for now (laptop CPU).
@@ -56,8 +56,8 @@ server:
         # Its readiness does not look at the NAS: issue #283 decides that (docs/adr/025).
         homelab/nas-dependency: partial
         secret.reloader.stakater.com/reload: immich-sso
-      # Sign-in with Tailscale (docs/adr/031). Immich takes ONE config file and, with it, locks every setting in the
-      # UI, so the plain settings above (a ConfigMap, in Git) and the `oauth` block (a SOPS Secret, with the client
+      # Sign-in with Tailscale (docs/adr/031). Immich takes ONE config file and locks in the UI the settings that are
+      # in it, so the plain settings above (a ConfigMap, in Git) and the `oauth` block (a SOPS Secret, with the client
       # secret) are joined into one file before it starts. Without the Secret (CI, or before the script ran) the
       # file is the plain settings and there is no OAuth button.
       initContainers:
@@ -146,7 +146,8 @@ server:
           main:
             - path: /merged
               readOnly: true
-    # NAS photos as an External Library (import path /mnt/nas/fotos in the UI).
+    # NAS photos as an External Library, created in the UI (Administration > External Libraries). When the export is the
+    # root of the disk, use one import path per folder (/mnt/nas/fotos/<folder>), or Immich indexes its own thumbnails.
     nas-photos:
       enabled: true
       type: persistentVolumeClaim

@@ -135,6 +135,28 @@ repos:
         pass_filenames: false
         files: ^(scripts/homelab-health\.py|tests/homelab_health/)
 
+      - id: delivery-test
+        name: telemetry of the releases (what counts as a release and as a failure, docs/adr/041)
+        language: system
+        entry: python3 -m unittest discover -s tests/delivery
+        pass_filenames: false
+        files: ^(kubernetes/workloads/observability/base/delivery/|kubernetes/apps/(values\.yaml|catalog/)|scripts/check-fixes-release\.py|tests/delivery/)
+
+      - id: generated-docs
+        name: documentation that comes from the code is up to date (make docs)
+        language: system
+        entry: scripts/generate-docs.py --check
+        pass_filenames: false
+        # Its sources are all over the repository.
+        always_run: true
+
+      - id: generated-docs-test
+        name: generate-docs.py (what it refuses)
+        language: system
+        entry: python3 -m unittest discover -s tests/generate_docs
+        pass_filenames: false
+        files: ^(scripts/generate-docs\.py|tests/generate_docs/|tests/architecture/arch\.py)
+
       - id: architecture-tests
         name: architecture tests (rules of the repository, docs/adr/037)
         language: system

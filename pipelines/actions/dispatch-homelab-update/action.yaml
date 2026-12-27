@@ -1,3 +1,7 @@
+# The App (bemesko-homelab-dispatch), created once with only "Actions: write" and "Metadata: read", without a webhook, and
+# installed only on Bemesko/homelab. Each app repository holds its credentials:
+#   gh variable set HOMELAB_DISPATCH_CLIENT_ID --repo <owner>/<app> --body '<client id>'
+#   gh secret set HOMELAB_DISPATCH_PRIVATE_KEY --repo <owner>/<app> < <key>.pem
 name: dispatch-homelab-update
 description: >-
   Asks the homelab to pick up the release just published, instead of waiting for the daily run. With `tag` and

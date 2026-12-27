@@ -3,6 +3,10 @@ name: publish-docs
 # Starts a deploy of the portfolio site (Bemesko/bemesko.github.io) when the ADRs or post mortems change,
 # so /homelab there follows this repository (docs/adr/028). The site pulls the files itself at build time.
 # Never add a pull_request trigger: this repository is public and the job holds the GitHub App key.
+#
+# The App (bemesko-site-dispatch), created once with only "Actions: write" and installed only on bemesko.github.io:
+#   gh variable set SITE_DISPATCH_CLIENT_ID --repo Bemesko/homelab --body '<client id>'
+#   gh secret set SITE_DISPATCH_PRIVATE_KEY --repo Bemesko/homelab --env github-apps < <key>.pem
 on:
   push:
     branches: [main]

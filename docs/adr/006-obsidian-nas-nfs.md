@@ -1,7 +1,9 @@
 # 006 — Obsidian in the browser with the NAS vault over NFS
 
-- **Status:** accepted. A second instance, with its own vault and user, is in [022](022-second-obsidian-instance.md)
+- **Status:** accepted
 - **Date:** 2026-11-05
+- **Topic:** Household services
+- **Amended by:** [022](022-second-obsidian-instance.md) (a second instance, with its own vault and user)
 
 ## Context
 

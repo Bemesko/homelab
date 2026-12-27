@@ -10,6 +10,9 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
+  info:
+    - name: Description
+      value: Dashboards, logs, traces and alerts
   project: default
   sources:
     - repoURL: {{ .Values.charts.grafana.repoURL }}

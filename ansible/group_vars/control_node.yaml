@@ -17,7 +17,7 @@ otel_host_agent_memory_limit_mib: 100
 # The probes of the apps of the catalog (docs/adr/033) come from kubernetes/apps/catalog, on top of the inventory's.
 otel_host_agent_catalog_probes: true
 # The weekly restore drill of the database backups (docs/adr/035). Turning it on also means unpausing its alert in
-# kubernetes/workloads/observability/base/alerts/restore.yaml: see docs/runbooks/restore-postgres.md.
+# kubernetes/workloads/observability/base/alerts/restore.yaml.
 control_node_restore_drill_enabled: true
 # homelab-ops for the Claude session of the laptop (docs/adr/040).
 homelab_ops_public_key_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/homelab/homelab-ops.pub"

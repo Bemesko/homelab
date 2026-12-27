@@ -1,10 +1,11 @@
 # 016 — Control node on a Raspberry Pi
 
-- **Status:** accepted. On 2026-11-23 the PC's age key left every recipient list; the restore test below is still open
+- **Status:** accepted
 - **Date:** 2026-11-22
-- **Amended by:** [035](035-scheduled-restore-drill.md) (a weekly restore drill runs on the Pi by a timer); [038](038-second-way-in-and-nas.md)
-- **Issue:** #32 (relates to #23 Wake-on-LAN, which the Pi will also serve)
+- **Topic:** Control node, access and hosts (start here)
+- **Amended by:** [035](035-scheduled-restore-drill.md) (a weekly restore drill runs on the Pi by a timer); [038](038-second-way-in-and-nas.md) (the `no-lockout` hook and its `# lockout-safe` comment became an architecture test with a closed list of exceptions); [018](018-wake-on-lan-from-control-node.md) (the Pi also sends Wake-on-LAN)
 - **Updates:** [002](002-sops-age-secrets.md) (who holds the age key), [003](003-remote-control-node.md) (where Ansible runs), [004](004-ksops.md) (recipients of the app secrets)
+- **Issue:** #32 (relates to #23 Wake-on-LAN, which the Pi will also serve)
 
 ## Context
 
@@ -15,7 +16,7 @@ A Raspberry Pi 3B (Debian 13 trixie, aarch64, wired to the modem, powered over U
 ## Decision
 
 - **Where it runs.** `make plan` and `make apply` run by hand, over SSH, on the Pi, against the laptop and the NAS. No scheduled plan, no self-hosted runner, no automatic apply. The one thing on a schedule is the restore drill, added later ([035](035-scheduled-restore-drill.md)).
-- **Everything on the Pi is Ansible.** `ansible/control-node.yaml` (`make control-node`) configures it: `control_node_base` (system updates, unattended-upgrades, log2ram, no swap), `control_node_tailscale`, `control_node_ssh`, `control_node_keys`, `control_node_toolchain`, `control_node_logging` and `otel_host_agent`. The first run comes from a machine that still has access; afterwards the Pi runs it on itself (`--connection local`, the Makefile's default on aarch64).
+- **Everything on the Pi is Ansible.** `ansible/control-node.yaml` (`make control-node`) configures it. The first run comes from a machine that still has access; afterwards the Pi runs it on itself (`--connection local`, the Makefile's default on aarch64).
 - **Tailscale.** A pinned arm64 binary (sha256) joins the tailnet with a **tagged pre-auth key** kept in `ansible/secrets/secrets.sops.yaml`. The key is only used while the node is not logged in.
 - **Keys.** The Pi's SSH key (ed25519) and age identity are created by Ansible and stay **in clear on the SD card**, owned by the connection user. A separate **recovery** age key exists only in the password manager. The PC keeps no key once it is discarded; secrets are edited on the Pi.
 - **Operator login.** The person who runs `make` logs in to the Pi with a **password** from the tailnet or the home network (`control_node_ssh`); from anywhere else the server stays key-only. This replaces carrying a key to every device. Public keys keep working everywhere, including the one the Pi was flashed with.
@@ -34,7 +35,7 @@ The hook still blocks any task that changes Tailscale, SSH, the firewall or the 
 
 ## Consequences
 
-- **The Pi is now the single point of failure**, as the PC was. What changes is that it can be rebuilt from the repo and the password manager (runbook in the README), and that its failures are visible: the collector reports metrics, and `control-node-silent` fires when it stops.
+- **The Pi is now the single point of failure**, as the PC was. What changes is that it can be rebuilt from the repo and the password manager ([runbook](../runbooks/rebuild-control-node.md)), and that its failures are visible: the collector reports metrics, and `control-node-silent` fires when it stops.
 - **The age private key is in clear on an SD card.** Anyone with the card can decrypt every secret that lists the Pi, and that includes `ansible/secrets/secrets.sops.yaml`: the cluster's age private key, the Tailscale OAuth client, the GitHub App key and the GHCR token are all readable from the Pi. Only the recovery key stays off it. Accepted for a device in the house; a passphrase or a hardware key is out of scope.
 - **A rebuilt Pi is a new identity.** It generates a new SSH key and age identity, so rebuilding means adding its age public key to `.sops.yaml`, running `sops updatekeys` with the recovery key, running `make control-access` and removing the old Pi by hand.
 - **Pre-auth key lifetime.** A single tagged key is used at the first login; a rebuild needs a valid key (or a new one in `secrets.sops.yaml`).
@@ -42,5 +43,4 @@ The hook still blocks any task that changes Tailscale, SSH, the firewall or the 
 - **log2ram keeps `/var/log` in RAM**, including the persistent journal (capped at 32 MB). The local journal copy survives a cluster outage but **not a power cut**; the copy in Loki covers that when the cluster is up. Accepted.
 - **log2ram comes from the Debian archive**, pinned by version and verified by apt's signature, not by a sha256 in the repo like the downloaded binaries. The Debian package was already installed, and a third-party repository would have added a trust root for no gain.
 - **Everything the Pi does is visible through the same stack** as the other hosts, with its own `service.name` so that `host-silent` (keyed on `homelab-host`) cannot be masked by the Pi's series.
-- **Not tested yet:** rebuilding the Pi on a clean SD card from the repo and the password manager, as the runbook describes. Until someone does, treat the runbook as unverified; the issue keeps that item open.
 - **Wake-on-LAN (#23)** reuses this Pi: it is wired, boots when power returns and already has an Ansible role set. The `wol_sender` role adds the boot-time sender ([ADR 018](018-wake-on-lan-from-control-node.md)).

@@ -1,0 +1,12 @@
+# Telemetry of the releases and the pipelines, from GitHub (docs/adr/041). A directory of its own: the ConfigMaps of ../ are all alert rules.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - cronjob.yaml
+configMapGenerator:
+  - name: delivery-scripts
+    files:
+      - collect.py
+      - delivery.py
+      - pipelines.py
+      - suspects.py

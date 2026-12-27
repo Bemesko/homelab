@@ -78,7 +78,7 @@ class RenderedLimitsTest(RuleTest):
             "C19-volumes",
             claims_of(deployed()),
             endless_volumes(deployed(), storage_class, set(nas_volumes())),
-            f"logs, telemetry and backups go on a disk of a fixed size ({DISKS}, docs/runbooks/move-to-fixed-disk.md)",
+            f"logs, telemetry and backups go on a disk of a fixed size ({DISKS}, docs/adr/039)",
         )
 
     def test_c19_volumes_bad_cases(self):

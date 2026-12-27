@@ -88,6 +88,10 @@ for own in "${own_secrets[@]}"; do
       echo "ERROR: ${own_file#"${REPO_ROOT}"/} is missing: catalog/${app}.yaml lists the secret '${own}'."
       echo "Write it as a Secret named ${app}-${own} (type Opaque, stringData) and encrypt it in place:"
       echo "  sops encrypt --in-place ${own_file#"${REPO_ROOT}"/}"
+      echo "If the cluster already has it, copy it without a plain-text file:"
+      echo "  kubectl -n ${app} get secret ${app}-${own} -o json |"
+      echo "    jq '{apiVersion, kind, metadata: {name: .metadata.name}, type, stringData: (.data | map_values(@base64d))}' |"
+      echo "    sops encrypt --filename-override ${own_file#"${REPO_ROOT}"/} --input-type json --output-type yaml /dev/stdin >${own_file#"${REPO_ROOT}"/}"
     } >&2
     exit 1
   fi

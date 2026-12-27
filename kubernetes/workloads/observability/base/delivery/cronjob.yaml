@@ -1,0 +1,77 @@
+# Reads the pull requests, the releases and the runs of Actions from GitHub and sends them to the otel-gateway (docs/adr/041).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: delivery
+  labels:
+    app.kubernetes.io/name: delivery
+  annotations:
+    ignore-check.kube-linter.io/no-liveness-probe: "Batch Job, no port to probe"
+    ignore-check.kube-linter.io/no-readiness-probe: "Batch Job, receives no traffic"
+    ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "the 2h TTL is intentional: the failed Job alert clears by itself"
+spec:
+  # Until its Secret exists, and always in CI, which has no token.
+  suspend: true
+  schedule: "23 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 1800
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 600
+      ttlSecondsAfterFinished: 7200
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: delivery
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: collect
+              image: python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+              command: [python3, -B, /scripts/collect.py]
+              env:
+                - name: HOMELAB_REPO
+                  value: Bemesko/homelab
+                # The gateway, not the agent: the agent adds the name of the pod, which would make new series every hour.
+                - name: OTLP_ENDPOINT
+                  value: http://otel-gateway.observability.svc:4318
+                # Only asked which runs it already has.
+                - name: LOKI_URL
+                  value: http://loki.observability.svc:3100
+                # Only asked what was bad after each release.
+                - name: PROMETHEUS_URL
+                  value: http://prometheus-server.observability.svc
+                - name: GITHUB_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: github-delivery
+                      key: GITHUB_TOKEN
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+          volumes:
+            - name: scripts
+              configMap:
+                name: delivery-scripts

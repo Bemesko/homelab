@@ -21,7 +21,7 @@ nasStorage:
   enabled: true
 
 # Off-site NAS backup (restic -> Hetzner Storage Box, docs/adr/019). false until the box exists and the
-# restic Secret is filled in (README, "NAS off-site backup"): the `backup` Application is not rendered.
+# restic Secret is filled in (docs/runbooks/offsite-backup.md): the `backup` Application is not rendered.
 # To activate, in one PR: set true here and remove `isPaused` from observability/base/alerts/backup.yaml.
 offsiteBackup:
   enabled: false
@@ -40,7 +40,7 @@ apps:
   # Household finances PWA (Nuxt 4 + Postgres by CloudNativePG) → https://bernats-finances.<your-tailnet>
   bernats-finances:
     repoURL: https://github.com/bernats-homelab/bernats-finances-v4
-    targetRevision: v2.7.0
+    targetRevision: v2.8.0
 
 # Apps above whose tailnet Ingress sits behind the Tailscale sign-in (docs/adr/031): each name needs an entry in `apps`
 # and a directory `kubernetes/workloads/<name>-sso`; the app's repo points its Ingress at the Service `<name>-sso`.
@@ -90,7 +90,7 @@ charts:
     # OCI only: the immich-charts HTTP repo was discontinued.
     repoURL: oci://ghcr.io/immich-app/immich-charts
     chart: immich
-    version: 0.13.4
+    version: 0.14.0
   # Restarts a Deployment when a Secret it uses changes (docs/adr/032).
   reloader:
     repoURL: https://stakater.github.io/stakater-charts

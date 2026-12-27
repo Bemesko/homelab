@@ -2,6 +2,8 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-01
+- **Topic:** Storage and backups
+- **Amended by:** [011](011-syncthing-nas-ansible.md) (Ansible reaches the NAS, for Syncthing); [014](014-postgres-backups-barman-rustfs.md) (the backup of the database goes to RustFS, and Immich's own dump is retired)
 
 ## Context
 

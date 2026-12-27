@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-10-31
+- **Topic:** Cluster and GitOps (start here)
 
 ## Context
 

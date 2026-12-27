@@ -7,6 +7,9 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
   # No finalizer on purpose: deleting this Application must not delete ArgoCD itself.
 spec:
+  info:
+    - name: Description
+      value: Installs and keeps in sync everything in the cluster
   project: default
   sources:
     - repoURL: {{ .Values.charts.argocd.repoURL }}

@@ -2,7 +2,9 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-24
-- **Issue:** #42 (amends [ADR 015](015-ci-flow-and-required-checks.md) and [ADR 007](007-external-apps.md); relates to #19 image promotion and #40 pipeline library)
+- **Topic:** CI, versions and rules
+- **Updates:** [007](007-external-apps.md) (who opens the pull request of a new version) and [015](015-ci-flow-and-required-checks.md) (which changes run the `full` e2e)
+- **Issue:** #42 (relates to #19 image promotion and #40 pipeline library)
 
 ## Context
 
@@ -49,7 +51,7 @@ The principle: **what passes the CI may be applied to the cluster.** ArgoCD foll
 | Syncthing (NAS) and the OpenTelemetry Python packages (control node) | The CI has neither host |
 | A new Kubernetes minor (k3s, kubectl, manifest schemas) | Planned work; patches merge by themselves |
 
-A new Postgres major is not proposed at all: it needs `pg_upgrade` and a VectorChord image built for it. The Immich chart is held below 0.14, the first one made for Immich 4, until that upgrade.
+A new Postgres major is not proposed at all: it needs `pg_upgrade` and a VectorChord image built for it.
 
 **Open pull requests.** Automerged updates have no limit. The ones that wait for a person are not opened while 5 update pull requests are already open, and are rebased only on conflict: update the branch before merging. With Renovate's default limit of 10, those alone filled it and held back every other update (#270). The `stale-updates` job of the workflow fails on the second Monday run when an update pull request is older than 30 days.
 
@@ -84,7 +86,6 @@ helm_sha256: ...
 
 - After a bump, Renovate runs `scripts/update-checksums.sh <depName>` (`postUpgradeTasks`), the only command its allow list accepts. The script downloads each artifact, never executes it, compares the hash with the checksum file the project publishes, and rewrites the pins. `age`, `kube-linter`, the Syncthing `.deb` and the k3s installer publish none: their hash is only computed.
 - **The `checksums` job of the CI** runs the script for every version a pull request changes and fails if it rewrites anything. It covers what the e2e does not install (arm64, the NAS and control node packages), a failed task (GitHub auto-merge would not notice it) and a version edited by hand.
-- **After a manual edit:** `scripts/update-checksums.sh <depName>` (or `--changed origin/main`). A new pinned download needs the comment, an entry in `VERSION_PINS` and a case in the script, and its name in the rule of `renovate.json`.
 - Not tracked: `log2ram`, a Debian package version.
 
 ### Our own apps: their owners deploy
@@ -101,7 +102,7 @@ The apps under `apps:` in `kubernetes/apps/values.yaml` are ours, and publishing
 - **The template too.** A release of `repotpl-k8s-app` (`smokeApp`) is proposed and automerged like our apps', majors included, but its PR runs the `full` e2e: that is where the new version is tested, and nothing is deployed to the cluster.
 - **The release starts the run.** The app's release job ends with the composite action [`pipelines/actions/dispatch-homelab-update`](../../pipelines/README.md), which starts `renovate.yaml` here. Renovate finds the tag, opens the PR and GitHub merges it when `ci-ok` is green. If the dispatch fails, the release still succeeds and the daily run picks it up. Apps of the catalog ([ADR 033](033-app-platform-contract.md)) do not use this: the same action, given the tag and the digest, starts `catalog-update.yaml` instead, and Renovate leaves the catalog alone.
 - **The trade-off:** whoever can push to an app repository can deploy it with no one else looking, and a broken release reaches the cluster. The AppProject of the app keeps the damage inside its namespace, the nightly `e2e-full` and the alerts show it, and the revert is a PR (reverting alone is not enough while the broken tag is the newest: publish a fixed release).
-- **Private apps** (`bernats-finances-v4`): the Renovate App is also installed on the organization, for that repository only. The workflow mints a second, read-only token and gives it to Renovate as a `hostRules` entry for that repository's tags. A new private app needs its name in `.github/workflows/renovate.yaml` (twice) and a `fetchChangeLogs: off` rule in `renovate.json`, or its release notes are copied into a public pull request.
+- **Private apps** (`bernats-finances-v4`): the Renovate App is also installed on the organization, for that repository only. The workflow mints a second, read-only token and gives it to Renovate as a `hostRules` entry for that repository's tags. Its release notes are not fetched (`fetchChangeLogs: off`): they would be copied into a public pull request.
 
 ### Shared preset
 
@@ -112,7 +113,6 @@ The apps under `apps:` in `kubernetes/apps/values.yaml` are ours, and publishing
 **Renovate, for the ones that opted in** (`grocery-ops`, 2026-12-26). The same run updates their dependencies (packages, base images, Actions). What Dependabot could not do there: keep the image and the npm package of Playwright on the same version, and follow the images in the Makefile.
 
 - Its `renovate.json` extends the shared preset, without automerge: a person merges each update.
-- To add a repository: put a `renovate.json` in it, install the App on it, add its name twice in `.github/workflows/renovate.yaml` (the token and `RENOVATE_REPOSITORIES`), and remove its `dependabot.yml` once the first run worked.
 - A box ticked on the Dashboard of an app repository waits for the next run (daily): only the Dashboard of this repository starts one.
 
 **Dependabot, for the others** (`bernats-finances-v4` and the template), which already proposes their updates weekly.
@@ -121,38 +121,13 @@ The apps under `apps:` in `kubernetes/apps/values.yaml` are ours, and publishing
 
 - The vendored dashboards (`dashboards.lock`), left to #96.
 
-## Setting up the GitHub Apps
+## The two GitHub Apps
 
-Once, by the repository owner. Both are created in GitHub → Settings → Developer settings → GitHub Apps → New, with the webhook off.
-
-### The Renovate App (`bemesko-homelab-renovate`)
-
-1. Repository permissions: **Read and write** on Checks, Commit statuses, Contents, Issues, Pull requests and Workflows; **Read** on Administration, Dependabot alerts and Metadata.
-2. "Where can this GitHub App be installed?": **Any account**, so the organization can install it.
-3. Install it on `Bemesko/homelab` and `Bemesko/grocery-ops`, and on the `bernats-homelab` organization for `bernats-finances-v4` only.
-4. Generate a private key, keep it in KeePass, and store the credentials:
-
-```bash
-gh variable set RENOVATE_APP_CLIENT_ID --repo Bemesko/homelab --body '<client id>'
-gh secret set RENOVATE_APP_PRIVATE_KEY --repo Bemesko/homelab --env github-apps < bemesko-homelab-renovate.<date>.private-key.pem
-```
-
-The environment `github-apps` only accepts `main` ([ADR 020](020-github-rules-as-code.md)). Then delete the downloaded `.pem`. Until the variable exists, the workflow is skipped. To check the setup without changing anything: `gh workflow run renovate.yaml -f dry_run=true`.
+How to create them is in the files that use them: `.github/workflows/renovate.yaml` and `pipelines/actions/dispatch-homelab-update/action.yaml`.
 
 ### The dispatch App (`bemesko-homelab-dispatch`)
 
-A separate App, because its key is copied into the app repositories: the Renovate key there would give every one of them write access to this repository's code and workflows.
-
-1. Repository permissions: **Read and write** on Actions; **Read** on Metadata. Nothing else.
-2. Install it on `Bemesko/homelab` only.
-3. Generate a private key, keep it in KeePass, and store it in **each app repository**:
-
-```bash
-for repo in Bemesko/grocery-ops bernats-homelab/bernats-finances-v4 bernats-homelab/repotpl-k8s-app; do
-  gh variable set HOMELAB_DISPATCH_CLIENT_ID --repo "$repo" --body '<client id>'
-  gh secret set HOMELAB_DISPATCH_PRIVATE_KEY --repo "$repo" < bemesko-homelab-dispatch.<date>.private-key.pem
-done
-```
+It is separate from the Renovate App because its key is copied into the app repositories: the Renovate key there would give every one of them write access to this repository's code and workflows.
 
 With "Actions: write" the key can start, cancel and re-run workflows here, and disable them. It cannot change code or merge: a disabled `ci` workflow blocks merges, it does not bypass them.
 
@@ -162,4 +137,4 @@ With "Actions: write" the key can start, cancel and re-run workflows here, and d
 - A PR that changes charts, images or workloads takes the time of the `full` e2e (7 to 10 minutes) instead of about 2.
 - What the e2e does not exercise (the NAS, Tailscale, an upgrade of existing data) can still break after an automerge. The alerts show it and the revert is a PR; widen the exceptions when that happens.
 - Updates of Ansible variables and control-node tools only reach the hosts at the next `make apply` or `make control-node`, even when they merged by themselves.
-- The repository now holds one credential in Actions secrets, and the app repositories hold the dispatch one. Revoking an App or deleting its key stops it.
+- The repository holds the Renovate credential in the environment `github-apps`, next to the one of the site ([ADR 028](028-docs-on-portfolio-site.md)), and the app repositories hold the dispatch one. Revoking an App or deleting its key stops it.

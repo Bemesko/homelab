@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-30
+- **Topic:** Documentation (start here)
 - **Amended by:** [037](037-architecture-tests.md) (the format of the documents is checked in this repository too)
 
 ## Context
@@ -28,9 +29,8 @@ Both repositories are public and the documents hold no secrets (gitleaks runs he
 
 ## Consequences
 
-- **The ADR and post mortem formats are now a contract with the site.** An ADR needs `# NNN — Title` as its first heading plus the `Status` and `Date` lines, and its file name must start with `NNN-`; a post mortem needs an H1 and is named `YYYY-MM-DD-slug.md`. A document that breaks this makes the site deploy fail until it is fixed here. `AGENTS.md` says so.
+- **The ADR and post mortem formats are now a contract with the site.** An ADR needs `# NNN — Title` as its first heading plus the `Status` and `Date` lines, and its file name must start with `NNN-`; a post mortem needs an H1 and is named `YYYY-MM-DD-slug.md`. A document that breaks this makes the site deploy fail until it is fixed here. The architecture tests check it here first.
 - **Renaming a file changes its public URL.** ADRs are rarely renamed, so this is accepted.
 - **A second credential in this repository's Actions secrets:** the `bemesko-site-dispatch` App key, next to the Renovate one. It can only start workflows on the site, and the workflow has no `pull_request` trigger and no `contents` write permission.
 - **Images in a post mortem are linked from `github.com/user-attachments`**, so they only show while GitHub serves them. Documents that must outlive that should keep their images in the repository.
 - The site depends on this repository being public. If it goes private, the fetch needs a read token.
-- Setting up the App is manual: create it with *Actions: write*, install it on `bemesko.github.io` only, then `gh variable set SITE_DISPATCH_CLIENT_ID --repo Bemesko/homelab --body '<client id>'` and `gh secret set SITE_DISPATCH_PRIVATE_KEY --repo Bemesko/homelab --env github-apps < <key file>.pem`.

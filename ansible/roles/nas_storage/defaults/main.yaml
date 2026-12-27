@@ -5,7 +5,8 @@ nas_storage_kubeconfig: /etc/rancher/k3s/k3s.yaml
 nas_storage_mount_options: [hard, nfsvers=3]
 # One PV per volume, pre-bound (claimRef) to the PVC with the same name in the app's namespace.
 # `export` is the key in nas_storage_exports (inventory); `capacity` is informational
-# (NFS enforces no quota). `write_test` writes and deletes a file in the test mount.
+# (NFS enforces no quota). `owner` is the uid and gid the files must have on the NAS when the app cannot use the ones of
+# the person who owns the files. `write_test` writes and deletes a file in the test mount.
 nas_storage_volumes:
   - name: immich-photos
     export: photos
@@ -54,6 +55,7 @@ nas_storage_volumes:
   # Nextcloud (docs/adr/030): the users' files, and the SSD root read-only for the External Storage.
   - name: nextcloud-data
     export: nextcloud
+    owner: 33 # www-data
     namespace: nextcloud
     access_mode: ReadWriteOnce
     read_only: false

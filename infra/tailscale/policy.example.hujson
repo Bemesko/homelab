@@ -1,0 +1,48 @@
+// What the homelab needs in the policy of the tailnet. Nothing applies this file: paste it in the admin console
+// (Access controls), next to the rules you have. Managing it as code is issue #164.
+//
+// Also in the console:
+//   DNS: MagicDNS and HTTPS Certificates on.
+//   Trust credentials: an OAuth client with the scopes Devices Core and Auth Keys (write) and the tag `tag:k8s-operator`.
+//   Keys: the tagged keys that ansible/secrets/secrets.example.yaml asks for.
+{
+  "tagOwners": {
+    "tag:control-node": ["autogroup:admin"],
+    // The operator, and the names it creates for the apps.
+    "tag:k8s-operator": ["autogroup:admin"],
+    "tag:k8s": ["tag:k8s-operator"],
+    // The sign-in (docs/adr/031).
+    "tag:idp": ["autogroup:admin"],
+    // The cloud workers (docs/adr/029). They may reach only the laptop (tcp 6443 and 10250, udp 8472) and the
+    // telemetry gateway, and the control node reaches them over SSH.
+    "tag:homelab-cloud": ["autogroup:admin"],
+  },
+  "grants": [
+    // Every device that signs in to an app has to reach tag:idp on port 443. Only an owner opens its admin UI.
+    {
+      "src": ["autogroup:admin"],
+      "dst": ["tag:idp"],
+      "app": {"tailscale.com/cap/tsidp": [{"allow_admin_ui": true, "allow_dcr": true}]},
+    },
+    // The groups are names the apps agree on: everybody gets the default role.
+    {
+      "src": ["autogroup:member"],
+      "dst": ["tag:idp"],
+      "app": {"tailscale.com/cap/tsidp": [{
+        "users": ["*"],
+        "resources": ["*"],
+        "extraClaims": {"groups": ["homelab-users"], "email_verified": true},
+      }]},
+    },
+    // The owners are administrators in the apps.
+    {
+      "src": ["you@example.com"],
+      "dst": ["tag:idp"],
+      "app": {"tailscale.com/cap/tsidp": [{
+        "users": ["*"],
+        "resources": ["*"],
+        "extraClaims": {"groups": ["homelab-admins"]},
+      }]},
+    },
+  ],
+}

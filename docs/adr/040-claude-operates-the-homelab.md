@@ -1,10 +1,11 @@
 # 040 — The Claude session on the laptop investigates and adjusts the homelab
 
-- **Status:** accepted; delivered in steps, see "Steps"
+- **Status:** accepted
 - **Date:** 2026-12-26
+- **Topic:** Claude Code (start here)
+- **Updates:** [026](026-claude-code-remote-control.md) (what the `claude` user can see and do)
 - **Issue:** #321 (answers part of #166)
 - **Enforced by:** `scripts/e2e-assert.sh`, `scripts/e2e-assert-claude.sh`, `scripts/e2e-assert-apps.sh`, `tests/homelab_ops/test_homelab_ops.py`, `tests/homelab_health/test_homelab_health.py`
-- **Updates:** [026](026-claude-code-remote-control.md) (what the `claude` user can see and do)
 
 ## Context
 
@@ -74,17 +75,6 @@ Most alert rules have severity `info` and notify nobody. `scripts/homelab-health
 - **Every morning,** a scheduled task on claude.ai starts a session on the laptop with a small model. It runs the script and follows the skill `homelab-triage`, both from `origin/main`, so a pull request changes what is worth a message. The script does the queries and the arithmetic, so the model reads a few lines. The schedule lives in the owner's account, not in this repository.
 - **After a merge,** `scripts/homelab-health.py --pr <number>` does the same from the moment of the merge.
 - **It changes nothing on its own.** Nobody is watching that session, and it reads text that others write.
-
-### Steps
-
-Each one is a pull request, and extends this record:
-
-1. **Done:** telemetry, the journal and the new instructions of the session.
-2. **Done:** in the cluster, CPU and memory, the pause with its alert, and the `ask` rules for merges.
-3. **Done:** `homelab-ops` on the laptop.
-4. **Done:** the same script on the Raspberry Pi.
-5. **Done:** the same on the NAS.
-6. The cloud nodes, only if it is missed.
 
 ## Accepted risks
 

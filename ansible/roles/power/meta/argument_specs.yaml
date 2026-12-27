@@ -1,6 +1,6 @@
 argument_specs:
   main:
-    short_description: Laptop as a server (ADR 012) — never suspends, shuts down on low battery and powers back on through the RTC
+    short_description: Laptop as a server (ADR 012) — never suspends, and shuts down on low battery
     options:
       power_lid_switch:
         type: str

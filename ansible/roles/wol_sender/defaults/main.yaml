@@ -1,6 +1,8 @@
 # Wake-on-LAN from the control node (issue #23, ADR 018). The control node is the only host that sends
 # packets: its boot means the power came back. Hosts are listed in the inventory with
 # wol_sender_mac and wol_sender_address (host vars), so the list follows the inventory.
+# To test it, switch a host off with `systemctl poweroff`, never with the button (that leaves its network card unarmed), and
+# run wol_sender_script on the Pi. `journalctl -t homelab-wol` shows the packets.
 # How long the boot waits for the hosts to answer, and how often it sends a packet.
 wol_sender_window_seconds: 900
 wol_sender_interval_seconds: 60

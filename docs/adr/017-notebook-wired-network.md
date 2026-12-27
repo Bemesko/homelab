@@ -2,9 +2,10 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-23
-- **Amended by:** [038](038-second-way-in-and-nas.md)
+- **Topic:** Network and power (start here)
+- **Amended by:** [038](038-second-way-in-and-nas.md) (the `no-lockout` hook is now an architecture test: a role may change the way in after a check over the home network, with a rollback)
 - **Updates:** [003](003-remote-control-node.md), which gains a second exception to "Ansible does not touch the host network"
-- **Issue:** #24 (stays open until the failover test passes)
+- **Issue:** #24
 
 ## Context
 
@@ -35,19 +36,7 @@ Wi-Fi power saving was on (`wifi.powersave = 3`).
 - **Cluster networking depends on `tailscaled`.** Flannel runs over `tailscale0`, whose MTU is 1280. Pod traffic that leaves the node goes through the tailnet.
 - **A new exception to `no-lockout`:** `ansible/roles/host_network/` is excluded from the hook, like the control node's Tailscale and SSH roles ([016](016-control-node-raspberry-pi.md)). The role only adds the wired profile and the Wi-Fi setting. It never removes the Wi-Fi profile, never touches Tailscale or sshd, and always arms the rollback.
 - **A fixed address is optional ([ADR 018](018-wake-on-lan-from-control-node.md)).** When `host_network_static_address` is set, the wired profile carries that IPv4 address instead of DHCP, under the same rollback. IPv6 stays on DHCP, and the Wi-Fi profile is never touched.
-- **Turning the role off does not undo it.** Setting `host_network_enabled: false` only stops Ansible from managing the files. To undo the change by hand, see the README.
+- **Turning the role off does not undo it.** Setting `host_network_enabled: false` only stops Ansible from managing the files. How to undo it by hand is in the [defaults of the role](../../ansible/roles/host_network/defaults/main.yaml).
 - **The first apply restarts k3s once,** because the node IP and the unit ordering change.
 - **The rollback protects the network, not k3s.** A wrong `node-ip` is not rolled back. If the node misbehaves, revert the two lines in `config.yaml.j2` and run `make apply`.
 - **Wi-Fi power saving takes effect when the radio next associates.** To apply it at once, toggle the radio with the cable connected. That is the failover test.
-
-## Follow-ups (not in this change)
-
-- **External visibility (issue #4):** the `host-silent` alert sends mail, and mail needs the network. A check from the NAS would cover that case.
-- **Cable and port:** the link negotiated 100 Mbps, although the port supports gigabit. Replace the cable or check the router port. The role warns while the speed stays below 1000 Mbps.
-- **Wi-Fi watchdog:** see decision 5.
-- **Unexplained `python3` in state D:** on 2026-11-18 a process stayed blocked in `Blocked by coredump` for more than 20 minutes. It has not come back. Keep watching for it.
-
-## Verification
-
-- `make test` (pre-commit, helm unittest, render, kubeconform, kube-linter) in WSL.
-- On the device, with someone at home: `make plan`, review the diff, then `make apply` from `main`. The failover test in the README decides whether issue #24 closes.
