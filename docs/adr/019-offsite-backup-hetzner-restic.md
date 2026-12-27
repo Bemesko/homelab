@@ -37,7 +37,7 @@ Prices checked on 2026-11-08, before taxes, for 600 GB:
   - restic: 7 daily, 4 weekly, 6 monthly. `forget` runs every day; `prune` and `check --read-data-subset=5%` run on Sundays.
   - Storage Box automatic snapshots: 7 daily at 06:00 UTC (03:00 in Brasília), before the backup. They are out of reach of the cluster's SSH key: if that key is used to delete the repository, you can go back up to a week. No extra charge, but they use the quota.
 
-- **Rollout:** merged **inactive**. `offsiteBackup.enabled` is `false` in `kubernetes/apps/values.yaml`, so the `backup` Application is not rendered, and the two alert rules carry `isPaused: true`. The OpenTofu scaffolding, the workload manifests and the tooling are all in the repo (and still validated by CI: the chart is rendered with the flag on, and the workload kustomizations are linted either way), but nothing runs and nothing is billed until someone applies OpenTofu and fills in the restic Secret. Activation is one PR: flag on, `isPaused` removed (README).
+- **Rollout:** merged **inactive**. `offsiteBackup.enabled` is `false` in `kubernetes/apps/values.yaml`, so the `backup` Application is not rendered, and the two alert rules carry `isPaused: true`. The OpenTofu scaffolding, the workload manifests and the tooling are all in the repo (and still validated by CI: the chart is rendered with the flag on, and the workload kustomizations are linted either way), but nothing runs and nothing is billed until someone applies OpenTofu and fills in the restic Secret. Activation is one PR: flag on, `isPaused` removed ([runbook](../runbooks/offsite-backup.md)).
 
 ## Consequences and risks
 
@@ -46,4 +46,4 @@ Prices checked on 2026-11-08, before taxes, for 600 GB:
 - **Quota:** with NAS growth, old snapshots and the box snapshots, 1 TB can fill up. Follow the NAS upgrade triggers; the next step is the BX21. There is no quota alert yet: the used space shows in the Hetzner console and in `restic stats`.
 - **Unreadable files:** with the export's `all_squash` 1000:100, a file this user cannot read makes restic exit with code 3. The Job fails and fires `backup-offsite-failed`, even though the snapshot was created.
 - **Cache:** the restic cache is an `emptyDir`. Each run downloads indexes and trees again, which is acceptable with free traffic. A local-path PVC would leave the Application `Progressing` until the first run.
-- **Restore:** done from the control node with restic and the same key/password (README). Outbound traffic from the Storage Box is not billed.
+- **Restore:** done from the control node with restic and the same key/password ([runbook](../runbooks/offsite-backup.md)). Outbound traffic from the Storage Box is not billed.

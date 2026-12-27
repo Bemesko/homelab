@@ -26,7 +26,7 @@
         - /etc/rancher/k3s
 
 # The cloud worker nodes: only the agent. The Node object stays in the cluster until
-# `kubectl delete node` (README, "Removing a cloud node").
+# `kubectl delete node` (docs/runbooks/cloud-nodes.md).
 - name: Remove the k3s agent from the cloud nodes (does not touch Tailscale or SSH)
   hosts: k3s_agent
   become: true

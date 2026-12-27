@@ -15,7 +15,7 @@
 - Apps from other repos in the org or the personal `Bemesko` account, public only (template `bernats-homelab/repotpl-k8s-app`): one file `kubernetes/apps/catalog/<app>.yaml` (platform contract v1, ADR 033: the platform gives Postgres with a mandatory backup, Ingress, sign-in, probe and SLO; the app repo only has `deploy/base` with the placeholder image `app-image`). `bernats-finances` stays under `apps:` in `kubernetes/apps/values.yaml` until ADR 033 phase 4 (the chart refuses any other name). Their secrets: `scripts/app-secrets.sh <app>` on the Pi
 - `infra/`: OpenTofu run from the control node, state encrypted and committed (`hetzner`, `github`, and `oracle` for the cloud worker node, ADR 029; `cloud-init/` is their shared first-boot template)
 - `pipelines/`: pipeline pieces the app repositories use by reference (composite actions and reusable workflows). Never copy them into an app repo
-- `docs/adr/NNN-*.md`: architecture decisions and `docs/post-mortem/YYYY-MM-DD-slug.md`: post mortems. Both are published on the portfolio site (ADR 028)
+- `docs/README.md`: indexes `docs/adr/NNN-*.md`, `docs/post-mortem/YYYY-MM-DD-slug.md` and `docs/runbooks/`. The portfolio site publishes the first two (ADR 028)
 
 # Constraints
 

@@ -1,7 +1,9 @@
-"""Rules of the documentation: H1 and H2 (format), H8 (which files exist) and H9 (ADRs name their checks)."""
+"""Rules of the documentation: H1 and H2 (format), H8 (which files exist), H9 (ADRs name their checks), H10 (links work)
+and H11 (the index is complete)."""
 
 import datetime
 import pathlib
+import posixpath
 import re
 import unittest
 
@@ -17,8 +19,9 @@ FIRST_ENFORCED_ADR = 37
 CHECK_PATH = re.compile(
     r"\.pre-commit-config\.yaml|\.github/workflows/[^/]+\.yaml|scripts/.+|(.+/)?tests/.+|.+/values\.schema\.json|infra/.+\.tf"
 )
-# Lower a limit when text leaves the file; never raise it to fit new prose. The README gets one after issue #234.
-MAX_WORDS = {"AGENTS.md": 1023}
+# Lower a limit when text leaves the file; never raise it to fit new prose.
+MAX_WORDS = {"AGENTS.md": 1023, "README.md": 1300}
+INDEX = "docs/README.md"
 
 
 def is_date(text: str) -> bool:
@@ -108,6 +111,53 @@ def adr_enforcement(documents: dict[str, str], exists) -> list[Violation]:
     return violations
 
 
+def prose(text: str) -> str:
+    """Without the code blocks and the code between backticks, whose brackets and `#` are not links or headings."""
+    text = re.sub(r"^ *```.*?^ *```", "", text, flags=re.MULTILINE | re.DOTALL)
+    return re.sub(r"(`+)(?!`).*?(?<!`)\1(?!`)", "", text)
+
+
+def link_targets(path: str, text: str) -> list[tuple[str, str]]:
+    """(file, anchor) of each relative link. The file is a path of the repository."""
+    found = []
+    for link in re.findall(r"\]\(([^)\s]+)\)", prose(text)):
+        if re.match(r"[a-z]+:", link):
+            continue
+        target, _, anchor = link.partition("#")
+        found.append((posixpath.normpath(posixpath.join(posixpath.dirname(path), target)) if target else path, anchor))
+    return found
+
+
+def anchors(text: str) -> set[str]:
+    """The anchors GitHub gives to the headings."""
+    found, times = set(), {}
+    text = re.sub(r"^ *```.*?^ *```", "", text, flags=re.MULTILINE | re.DOTALL)
+    for heading in re.findall(r"^#+ (.+)$", text, re.MULTILINE):
+        heading = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading).strip().lower()
+        anchor = re.sub(r"[^\w\- ]", "", heading).replace(" ", "-")
+        repeated = times.get(anchor, 0)
+        times[anchor] = repeated + 1
+        found.add(f"{anchor}-{repeated}" if repeated else anchor)
+    return found
+
+
+def broken_links(documents: dict[str, str], exists) -> list[Violation]:
+    known = {path: anchors(text) for path, text in documents.items()}
+    violations = []
+    for path, text in documents.items():
+        for target, anchor in link_targets(path, text):
+            if not exists(target):
+                violations.append(Violation(path, f"links to '{target}', which does not exist"))
+            elif anchor and target in known and anchor not in known[target]:
+                violations.append(Violation(path, f"links to '#{anchor}', which is not a heading of {target}"))
+    return violations
+
+
+def missing_from_index(index: str, paths: list[str]) -> list[Violation]:
+    linked = {target for target, _ in link_targets(INDEX, index)}
+    return [Violation(path, f"is not in {INDEX}") for path in paths if path not in linked]
+
+
 def documents_in(directory: str) -> dict[str, str]:
     return {path: read(path) for path in tracked_files() if path.startswith(directory) and path.endswith(MARKDOWN)}
 
@@ -178,6 +228,40 @@ class PlacesTest(RuleTest):
 
     def test_h8_size_bad_case(self):
         self.assertBreaks(word_limits({"A.md": 11, "B.md": 10}, {"A.md": 10, "B.md": 10}), "A.md")
+
+
+class LinksTest(RuleTest):
+    def test_h10_links(self):
+        documents = {path: read(path) for path in tracked_files() if path.endswith(MARKDOWN)}
+        self.check(
+            "H10",
+            documents,
+            broken_links(documents, lambda target: (ROOT / target).exists()),
+            "point the link to where the file or the heading is now",
+        )
+
+    def test_h10_bad_cases(self):
+        def broken(text: str) -> bool:
+            documents = {"docs/a.md": text, "docs/b.md": "# B\n\n## The `x`: *one*, two\n\n```\n# not a heading\n```\n## Same\n## Same\n"}
+            return bool(broken_links(documents, lambda target: target in (*documents, "Makefile")))
+
+        for text in (
+            "[b](b.md#the-x-one-two) [b](b.md#same-1) [m](../Makefile) [site](https://example.com/x#y)",
+            "# Here\n[here](#here)",
+            "`[code](gone.md)`\n```\n[code](gone.md)\n```\n",
+        ):
+            with self.subTest(text):
+                self.assertFalse(broken(text))
+        for text in ("[b](gone.md)", "[b](Makefile)", "[b](b.md#gone)", "[b](b.md#not-a-heading)", "[here](#gone)"):
+            with self.subTest(text):
+                self.assertTrue(broken(text))
+
+    def test_h11_index(self):
+        paths = [path for directory in (ADR_DIR, POST_MORTEM_DIR, "docs/runbooks/") for path in documents_in(directory)]
+        self.check("H11", paths, missing_from_index(read(INDEX), paths), f"add it to its topic in {INDEX}")
+
+    def test_h11_bad_case(self):
+        self.assertBreaks(missing_from_index("[a](adr/001-a.md)", ["docs/adr/001-a.md", "docs/adr/002-b.md"]), "docs/adr/002-b.md")
 
 
 class EnforcedByTest(RuleTest):

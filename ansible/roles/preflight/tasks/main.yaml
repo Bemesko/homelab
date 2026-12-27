@@ -33,5 +33,5 @@
   ansible.builtin.debug:
     msg: >-
       The host firewall is active. The playbook does NOT change it; if pods cannot reach the API,
-      allow 10.42.0.0/16 and 10.43.0.0/16 manually (see the README).
+      allow 10.42.0.0/16 and 10.43.0.0/16 manually (see docs/runbooks/troubleshooting.md).
   when: "'Status: active' in preflight_firewall.stdout"

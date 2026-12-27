@@ -30,7 +30,8 @@ Prose does not stop anyone, and often nobody is there to read it: Renovate autom
 ### Keeping prose from coming back
 
 - **A new document needs a place.** ADRs, post mortems and runbooks have their directories. Any other Markdown file needs an approved exception.
-- **`AGENTS.md` has a word limit** that only goes down. The README gets one when #234 splits it.
+- **`AGENTS.md` has a word limit** that only goes down. The README has one too since #234 split it into [runbooks and an index](../README.md).
+- **Every relative link has to work, and every ADR, runbook and post mortem is in the [index](../README.md)** (added on 2026-12-27, #234).
 - **Every ADR from this one on says what enforces it**, in the `Enforced by` line: paths of checks that exist, or `none (reason)`. The older ones are exempt.
 
 ## Rejected alternatives

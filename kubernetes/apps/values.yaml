@@ -21,7 +21,7 @@ nasStorage:
   enabled: true
 
 # Off-site NAS backup (restic -> Hetzner Storage Box, docs/adr/019). false until the box exists and the
-# restic Secret is filled in (README, "NAS off-site backup"): the `backup` Application is not rendered.
+# restic Secret is filled in (docs/runbooks/offsite-backup.md): the `backup` Application is not rendered.
 # To activate, in one PR: set true here and remove `isPaused` from observability/base/alerts/backup.yaml.
 offsiteBackup:
   enabled: false

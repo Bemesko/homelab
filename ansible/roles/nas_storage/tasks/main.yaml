@@ -38,7 +38,7 @@
       Missing NFS exports on {{ nas_storage_host }}
       (found: {{ nas_storage_exported | default([]) }};
       error: {{ nas_storage_showmount.stderr | default('', true) or nas_storage_showmount.msg | default('') }}).
-      Create them in the OpenMediaVault UI as described in the README (section "NAS: NFS exports in OMV").
+      Create them in the OpenMediaVault UI as described in docs/runbooks/immich.md.
   when: nas_storage_nfs_client.stat.exists
 
 # Temporary mount with the same options as the PVs: catches a wrong squash/permission
