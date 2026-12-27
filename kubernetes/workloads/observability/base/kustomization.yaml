@@ -11,6 +11,8 @@ resources:
   - dashboards
   # SLO recording rules for Prometheus (scripts/generate-slos.sh, docs/adr/024).
   - slos
+  # Numbers about the releases, from GitHub (docs/adr/041).
+  - delivery
 generatorOptions:
   disableNameSuffixHash: true
   labels:
@@ -46,3 +48,6 @@ configMapGenerator:
   - name: grafana-alert-rules-slo
     files:
       - alerts/slo.yaml
+  - name: grafana-alert-rules-delivery
+    files:
+      - alerts/delivery.yaml

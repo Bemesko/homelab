@@ -135,6 +135,13 @@ repos:
         pass_filenames: false
         files: ^(scripts/homelab-health\.py|tests/homelab_health/)
 
+      - id: delivery-test
+        name: telemetry of the releases (what counts as a release and as a failure, docs/adr/041)
+        language: system
+        entry: python3 -m unittest discover -s tests/delivery
+        pass_filenames: false
+        files: ^(kubernetes/workloads/observability/base/delivery/|kubernetes/apps/(values\.yaml|catalog/)|scripts/check-fixes-release\.py|tests/delivery/)
+
       - id: generated-docs
         name: documentation that comes from the code is up to date (make docs)
         language: system

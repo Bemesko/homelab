@@ -1,0 +1,177 @@
+"""The numbers about the releases (docs/adr/041). The pull requests are real ones of this repository, shortened."""
+
+import pathlib
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).parents[2] / "kubernetes/workloads/observability/base/delivery"))
+import collect  # noqa: E402
+import delivery  # noqa: E402
+
+APPS = {"grocery-ops": "Bemesko/grocery-ops", "bernats-finances": "bernats-homelab/bernats-finances-v4"}
+VALUES = "kubernetes/apps/values.yaml"
+OBSIDIAN = "kubernetes/workloads/obsidian/base/deployment.yaml"
+NOW = datetime(2026, 12, 27, 12, tzinfo=timezone.utc)
+HOUR = timedelta(hours=1)
+
+
+def pull(number: int, merged: datetime, title="Change it", body="", branch="claude/x", files=(OBSIDIAN,), hours=1, oid="") -> dict:
+    return {
+        "number": number, "title": title, "body": body, "branch": branch, "merged": merged,
+        "first_commit": merged - hours * HOUR, "oid": oid, "files": list(files),
+    }  # fmt: skip
+
+
+def measured(pulls, apps=None) -> dict:
+    return {(name, *labels.values()): value for name, labels, value in delivery.measure(pulls, apps or {}, NOW)}
+
+
+class KindTest(unittest.TestCase):
+    def kind(self, title, files, branch="claude/x"):
+        return delivery.kind_of(title, branch, files, APPS)
+
+    def test_a_version_of_our_app(self):
+        for title in (
+            "Update grocery-ops to v1.1.1",
+            "chore(deps): update dependency bemesko/grocery-ops to v0.13.0",
+            "chore(deps): update dependency bernats-homelab/bernats-finances-v4 to v2",
+            "chore(bernats-finances): update to v2.8.0",
+        ):
+            self.assertEqual(self.kind(title, [VALUES], "renovate/x"), "app", title)
+        self.assertEqual(self.kind("Move grocery-ops to the app catalog", [VALUES]), "platform")
+
+    def test_the_other_kinds(self):
+        self.assertEqual(self.kind("chore(deps): update helm release argo-cd to v10.20.4", [VALUES], "renovate/argo-cd-10.x"), "dependency")
+        self.assertEqual(self.kind("Limit the logs", ["ansible/site.yaml", "docs/adr/039-x.md"]), "host")
+        self.assertEqual(self.kind("Both", ["ansible/site.yaml", OBSIDIAN]), "platform")
+
+    def test_what_is_not_a_release(self):
+        files = ["README.md", ".github/workflows/ci.yaml", "infra/github/main.tf", "kubernetes/apps/tests/a_test.yaml", "kubernetes/apps/catalog/README.md"]
+        self.assertIsNone(self.kind("Update grocery-ops to v1.1.1", files))
+
+
+class DeclarationTest(unittest.TestCase):
+    def test_reads_the_line(self):
+        self.assertEqual(delivery.declaration("Why.\n\nFixes-release: #221, Bemesko/homelab#180\n"), ({221, 180}, []))
+        self.assertEqual(delivery.declaration("fixes-release: None\r\n"), (set(), []))
+        self.assertEqual(delivery.declaration("Fixes-release: 221"), (set(), ["221"]))
+
+    def test_ignores_the_rest(self):
+        self.assertIsNone(delivery.declaration("Fixes #221. <!-- Fixes-release: #1 -->"))
+        self.assertEqual(delivery.declaration("Fixes-release: Bemesko/grocery-ops#3")[0], set())
+
+    def test_what_the_ci_refuses(self):
+        def refused(title="Change it", branch="claude/x", body="", files=(OBSIDIAN,)):
+            return delivery.problem_with(title, branch, body, list(files)) is not None
+
+        for title in ("Roll obsidian back to v1.15.1-ls155", "fix(k3s): wait for the API", "Fix make plan", 'Revert "Put it"'):
+            self.assertTrue(refused(title), title)
+        self.assertTrue(refused(branch="fix/rustfs-writable-tmp"))
+        self.assertTrue(refused(body="Fixes-release: 221"))
+        self.assertFalse(refused("Fix it", body="Fixes-release: none"))
+        self.assertFalse(refused("Fix it", body="Fixes-release: #221"))
+        self.assertFalse(refused("Fix a typo", files=["docs/adr/001-x.md"]))
+        self.assertFalse(refused("fix(deps): update helm", branch="renovate/helm"))
+        self.assertFalse(refused("Fixed disks for Loki"))
+
+
+class FailuresTest(unittest.TestCase):
+    def test_declared_and_reverted(self):
+        start = NOW - 48 * HOUR
+        pulls = [
+            pull(180, start, oid="d92e7996d9c58b77"),
+            pull(181, start + HOUR, body="This reverts commit d92e7996d9c58b77."),
+            pull(221, start),
+            pull(226, start + 2 * HOUR, body="Fixes-release: #221"),
+            pull(230, start),
+            pull(231, start + HOUR, body="Reverts Bemesko/homelab#230"),
+        ]
+        self.assertEqual(delivery.failures(pulls), {180: start + HOUR, 221: start + 2 * HOUR, 230: start + HOUR})
+
+    def test_repaired_only_with_the_last_fix(self):
+        start = NOW - 48 * HOUR
+        pulls = [pull(1, start), pull(3, start + 5 * HOUR, body="Fixes-release: #1"), pull(2, start + HOUR, body="Fixes-release: #1")]
+        self.assertEqual(delivery.failures(pulls), {1: start + 5 * HOUR})
+
+    def test_not_a_failure(self):
+        pulls = [
+            pull(1, NOW - 9 * HOUR),
+            pull(2, NOW - 8 * HOUR, body="Reverts Bemesko/homelab#1\n\nFixes-release: none"),  # undone on purpose
+            pull(3, NOW - 7 * HOUR, body="Fixes-release: #4"),  # merged later
+            pull(4, NOW - 6 * HOUR, body="Fixes-release: #999"),  # unknown
+        ]
+        self.assertEqual(delivery.failures(pulls), {})
+
+
+class MeasureTest(unittest.TestCase):
+    def test_the_month_is_the_one_of_the_release(self):
+        broken = datetime(2026, 10, 31, 23, tzinfo=timezone.utc)
+        found = measured([pull(1, broken), pull(2, broken + 2 * HOUR, body="Fixes-release: #1")])
+        self.assertEqual(found["releases", "platform", "2026-10"], 1)
+        self.assertEqual(found["failed_releases", "platform", "2026-10"], 1)
+        self.assertEqual(found["recovery_time", "2026-10", "0.5"], 7200)
+        self.assertEqual(found["failed_releases", "platform", "2026-11"], 0)
+
+    def test_without_releases_there_are_zeros(self):
+        found = measured([])
+        self.assertEqual({key[2] for key in found}, {"30d", "2026-12"})
+        self.assertEqual(set(found.values()), {0})
+
+    def test_a_fix_that_is_not_a_release_still_repairs(self):
+        found = measured([pull(1, NOW - 3 * HOUR), pull(2, NOW - HOUR, body="Fixes-release: #1", files=["scripts/x.sh"])])
+        self.assertEqual((found["releases", "platform", "30d"], found["failed_releases", "platform", "30d"]), (1, 1))
+
+    def test_an_app_counts_from_its_own_repository(self):
+        start = NOW - 48 * HOUR
+        app = {
+            "repo": APPS["grocery-ops"],
+            "pulls": [pull(7, start, hours=2), pull(8, NOW - HOUR)],  # the second waits for a release
+            "releases": [((1, 1, 0), start + HOUR), ((1, 1, 1), start + 2 * HOUR)],
+        }
+        # v1.1.0 never came here: v1.1.1 brought it.
+        found = measured([pull(345, start + 4 * HOUR, "Update grocery-ops to v1.1.1", files=[VALUES])], {"grocery-ops": app})
+        self.assertEqual(found["releases", "app", "30d"], 1)
+        self.assertEqual(found["lead_time", "app", "30d", "0.5"], 6 * 3600)
+        self.assertEqual(found["promotion_time", "grocery-ops", "30d", "0.5"], 2.5 * 3600)
+
+    def test_quantile(self):
+        self.assertEqual(delivery.quantile([4], 0.9), 4)
+        self.assertEqual(delivery.quantile([30, 10, 20], 0.5), 20)
+        self.assertAlmostEqual(delivery.quantile([0, 10], 0.9), 9)
+
+
+class CollectTest(unittest.TestCase):
+    def test_the_apps_come_from_the_repository(self):
+        values = pathlib.Path(__file__).parents[2] / VALUES
+        catalog = {path.name: path.read_text() for path in (values.parent / "catalog").iterdir()}
+        apps = collect.apps_in(values.read_text(), catalog)
+        self.assertEqual(set(apps), {path.removesuffix(".yaml") for path in catalog if path.endswith(".yaml")} | {"bernats-finances"})
+        self.assertEqual(apps["bernats-finances"], "bernats-homelab/bernats-finances-v4")
+        self.assertEqual(collect.apps_in("apps: {}\n\nsmokeApp:\n  a:\n    repoURL: https://github.com/a/b\n", {}), {})
+
+    def test_stops_at_the_first_old_one(self):
+        def page(dates, more):
+            return {"page": {"nodes": [{"updatedAt": date} for date in dates], "pageInfo": {"hasNextPage": more, "endCursor": "x"}}}
+
+        answers = [page(["2026-12-20T00:00:00Z"], True), page(["2026-12-10T00:00:00Z", "2026-11-01T00:00:00Z"], True)]
+        with mock.patch.object(collect, "ask", side_effect=answers) as ask:
+            found = list(collect.pages("query", "a/b", "updatedAt", datetime(2026, 12, 1, tzinfo=timezone.utc)))
+        self.assertEqual((len(found), ask.call_count), (2, 2))
+
+    def test_an_answer_with_errors_is_a_failure(self):
+        partial = {"data": {"repository": {"page": {}}}, "errors": [{"type": "FORBIDDEN", "message": "secret"}]}
+        with mock.patch.object(collect, "post", return_value=partial), mock.patch.dict("os.environ", GITHUB_TOKEN="x"):
+            with self.assertRaisesRegex(RuntimeError, "a/b: FORBIDDEN$"):
+                collect.ask("query", "a/b")
+
+    def test_otlp(self):
+        points = [("releases", {"kind": "app", "period": "30d"}, 3), ("lead_time", {"kind": "app"}, 60.0), ("releases", {"kind": "host"}, 0)]
+        metrics = collect.otlp(points, 5)["resourceMetrics"][0]["scopeMetrics"][0]["metrics"]
+        self.assertEqual([(metric["name"], metric.get("unit")) for metric in metrics], [("homelab.delivery.releases", None), ("homelab.delivery.lead_time", "s")])
+        self.assertEqual(metrics[0]["gauge"]["dataPoints"][1]["asDouble"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
