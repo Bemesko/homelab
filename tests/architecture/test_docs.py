@@ -15,6 +15,8 @@ RUNBOOK = re.compile(r"docs/runbooks/[a-z0-9-]+\.md")
 MARKDOWN = (".md", ".mdx", ".markdown")
 # First ADR that has to name what enforces it: the older ones predate the rule.
 FIRST_ENFORCED_ADR = 37
+# The whole value of the Status line. What changed later goes in an "Amended by" line, and progress in an issue.
+ADR_STATUS = re.compile(r"proposed|accepted|rejected|superseded by \[(\d{3})\]\(\1-[a-z0-9-]+\.md\)")
 # Where a check can live. A document is not one.
 CHECK_PATH = re.compile(
     r"\.pre-commit-config\.yaml|\.github/workflows/[^/]+\.yaml|scripts/.+|(.+/)?tests/.+|.+/values\.schema\.json|infra/.+\.tf"
@@ -54,8 +56,12 @@ def adr_format(documents: dict[str, str]) -> list[Violation]:
         header = header_of(text)
         if not re.match(rf"# {number} — \S", text):
             violations.append(Violation(path, f"the first line is not '# {number} — Title'"))
-        if not re.search(r"^- \*\*Status:\*\* \S", header, re.MULTILINE):
+        status = re.search(r"^- \*\*Status:\*\* (.*)$", header, re.MULTILINE)
+        if not status:
             violations.append(Violation(path, "has no '- **Status:** ...' line in the header"))
+        elif not ADR_STATUS.fullmatch(status.group(1)):
+            allowed = "'proposed', 'accepted', 'rejected' or 'superseded by [NNN](NNN-slug.md)'"
+            violations.append(Violation(path, f"has the status '{status.group(1)}', which is not {allowed}"))
         date = re.search(r"^- \*\*Date:\*\* (.*)$", header, re.MULTILINE)
         if not date or not is_date(date.group(1)):
             violations.append(Violation(path, "has no '- **Date:** YYYY-MM-DD' line in the header"))
@@ -176,7 +182,12 @@ class FormatTest(RuleTest):
 
     def test_h1_bad_cases(self):
         good = ADR.format(extra="")
-        self.assertBreaks(adr_format({"docs/adr/040-a.md": good}))
+        for status in ("proposed", "accepted", "rejected", "superseded by [041](041-b.md)"):
+            with self.subTest(status):
+                self.assertBreaks(adr_format({"docs/adr/040-a.md": good.replace("accepted", status)}))
+        for status in ("Accepted", "accepted; to do", "done", "superseded", "superseded by 041", "superseded by [041](042-b.md)"):
+            with self.subTest(status):
+                self.assertBreaks(adr_format({"docs/adr/040-a.md": good.replace("accepted", status)}), "docs/adr/040-a.md")
         for path, text in {
             "docs/adr/40-a.md": good,
             "docs/adr/sub/040-a.md": good,
