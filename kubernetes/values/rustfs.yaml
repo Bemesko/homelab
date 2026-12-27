@@ -74,6 +74,16 @@ livenessProbe:
 ingress:
   enabled: false
 
+# The root file system is read-only, and the usage scanner spools caches over 1 MiB to a
+# temporary file (rustfs/rustfs#9672). The kubelet evicts the pod above sizeLimit.
+extraVolumes:
+  - name: tmp
+    emptyDir:
+      sizeLimit: 256Mi
+extraVolumeMounts:
+  - name: tmp
+    mountPath: /tmp
+
 resources:
   requests: {cpu: 20m, memory: 128Mi}
   limits: {memory: 512Mi}
