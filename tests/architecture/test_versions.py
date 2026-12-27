@@ -1,4 +1,4 @@
-"""Rules about versions (docs/adr/021): B3, B4, B7 (what the CI never installs outside Kubernetes), B10, B11 and D20."""
+"""Rules about versions (docs/adr/021): B3, B4, B7 (what the CI never installs outside Kubernetes), B10, B11, B12 and D20."""
 
 import fnmatch
 import json
@@ -103,6 +103,13 @@ def differing(versions: dict[str, str]) -> list[Violation]:
     return [Violation(place, f"is at {value}, the others at {common}") for place, value in versions.items() if value != common]
 
 
+def outlived_workarounds(gateway: dict, tempo_tag: str) -> list[Violation]:
+    """The log filter for the idle Tempo 3.1 (grafana/tempo#8015), still there with another Tempo."""
+    if "filter/tempo_idle" not in gateway["config"]["processors"] or tempo_tag.startswith("3.1."):
+        return []
+    return [Violation("filter/tempo_idle", f"was only for Tempo 3.1.*, and Tempo is at {tempo_tag.split('@')[0]}")]
+
+
 def pipelines_at_main(files: dict[str, str]) -> list[Violation]:
     pattern = re.compile(r"Bemesko/homelab/\S+@main\b", re.IGNORECASE)
     return [
@@ -201,6 +208,23 @@ class VersionsTest(RuleTest):
 
     def test_b10_b11_bad_cases(self):
         self.assertBreaks(differing({"a": "1.37", "b": "1.37", "c": "1.36"}), "c")
+
+    def test_b12_tempo_log_filter(self):
+        gateway = yaml.safe_load(read("kubernetes/values/otel-gateway.yaml"))
+        tag = str(yaml.safe_load(read("kubernetes/values/tempo.yaml"))["tempo"]["tag"])
+        self.check(
+            "B12",
+            [tag],
+            outlived_workarounds(gateway, tag),
+            "remove the processor and its entry in the logs pipeline of kubernetes/values/otel-gateway.yaml, in the pull "
+            "request that moves Tempo. Then look for `no jobs found` in the logs: the warn may still be there (docs/adr/008)",
+        )
+
+    def test_b12_bad_cases(self):
+        filtered = {"config": {"processors": {"filter/tempo_idle": {}}}}
+        self.assertBreaks(outlived_workarounds(filtered, "3.2.0@sha256:x"), "filter/tempo_idle")
+        self.assertBreaks(outlived_workarounds(filtered, "3.1.2@sha256:x"))
+        self.assertBreaks(outlived_workarounds({"config": {"processors": {}}}, "3.2.0"))
 
     def test_d20_pipelines_by_major(self):
         files = {path: read(path) for path in tracked_files() if path.endswith((".md", ".yaml", ".yml"))}
