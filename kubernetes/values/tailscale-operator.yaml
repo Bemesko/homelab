@@ -11,6 +11,8 @@ operatorConfig:
     digest: sha256:51ba104ff02afcc39f93189415c8b2f44fb6037e8592d626bfa52c3c8afc02f6
 # The proxy pod the operator creates for each Ingress.
 proxyConfig:
+  # The ProxyClass in kubernetes/workloads/tailscale-operator.
+  defaultProxyClass: homelab
   image:
     # renovate: image=tailscale/tailscale
     tag: v1.104.7

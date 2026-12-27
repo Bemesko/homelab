@@ -1,0 +1,17 @@
+# The proxy pods that the operator creates, one per Ingress. The operator's default request is 1Mi, far below the
+# 19 to 37Mi they use, which puts them first in line when the node runs out of memory.
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyClass
+metadata:
+  name: homelab
+  annotations:
+    # The CRD comes from the chart of the same Application.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  statefulSet:
+    pod:
+      tailscaleContainer:
+        resources:
+          requests:
+            cpu: 1m
+            memory: 32Mi
