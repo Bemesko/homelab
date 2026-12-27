@@ -23,6 +23,16 @@
     path: "{{ claude_code_home }}/.claude/.credentials.json"
   register: claude_code_credentials
 
+- name: Say how to sign in to Claude Code
+  ansible.builtin.debug:
+    msg:
+      - "Claude Code is installed but not signed in, so it does not start. Once, on this host:"
+      - "1. `sudo machinectl shell {{ claude_code_user }}@`, `cd ~/workspace`, `claude auth login`."
+      - "2. `claude remote-control`: accept the prompts and stop it with Ctrl+C. Then `systemctl --user start claude-remote-control`."
+      - "3. One fine-grained GitHub token per owner, with only Contents, Pull requests and Issues: set up `gh` and git with them."
+      - "4. Clone the repositories in ~/workspace. In this one: `SETUP_SKIP_APT=1 ./scripts/setup-control-node.sh --full`."
+  when: not claude_code_credentials.stat.exists
+
 - name: Check which user services are running
   ansible.builtin.command: "systemctl --user --machine={{ claude_code_user }}@.host is-active {{ item }}" # noqa: command-instead-of-module
   environment:

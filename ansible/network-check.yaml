@@ -1,0 +1,40 @@
+# Read-only check of the wired-first network of the laptop (ADR 017). Usage: make network-check.
+- name: Check the network of the laptop
+  hosts: k3s_server
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Read the default route
+      ansible.builtin.command: ip -4 route show default
+      register: network_check_route
+      changed_when: false
+      check_mode: false
+
+    - name: Read the address of the node
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/k3s
+          - kubectl
+          - get
+          - nodes
+          - --selector=node-role.kubernetes.io/control-plane
+          - --output=jsonpath={.items[0].status.addresses[?(@.type=="InternalIP")].address}
+      register: network_check_node
+      changed_when: false
+      check_mode: false
+
+    - name: Read the addresses of Tailscale
+      ansible.builtin.command: tailscale ip -4
+      register: network_check_tailscale
+      changed_when: false
+      check_mode: false
+
+    - name: The cable first, and the node on its tailnet address
+      vars:
+        network_check_defaults: "{{ lookup('ansible.builtin.file', 'roles/host_network/defaults/main.yaml') | from_yaml }}"
+        network_check_wired: "{{ host_network_wired_interface | default(network_check_defaults.host_network_wired_interface) }}"
+      ansible.builtin.assert:
+        that:
+          - ("dev " ~ network_check_wired ~ " ") in (network_check_route.stdout_lines | first) ~ " "
+          - network_check_node.stdout == network_check_tailscale.stdout
+        fail_msg: "Route: {{ network_check_route.stdout }}. Node: {{ network_check_node.stdout }}. Tailscale: {{ network_check_tailscale.stdout }}."

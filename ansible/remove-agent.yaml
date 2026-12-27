@@ -1,0 +1,42 @@
+# The cloud worker nodes: only the agent. `make cloud-remove NODE=<host>` runs this with reset_agent_drain, which takes the
+# node out of the cluster first. The VM goes with OpenTofu (drop `prevent_destroy` in infra/oracle/main.tf, then `tofu destroy`).
+- name: Remove the k3s agent from the cloud nodes (does not touch Tailscale or SSH)
+  hosts: k3s_agent
+  become: true
+  gather_facts: false
+  vars_prompt:
+    - name: reset_agent_confirm
+      prompt: "This removes the k3s agent from the cloud nodes. Type 'yes' to continue"
+      private: false
+  tasks:
+    - name: Require explicit confirmation
+      ansible.builtin.assert:
+        that: reset_agent_confirm == 'yes'
+        fail_msg: Reset cancelled.
+
+    - name: Take the node out of the cluster
+      when: reset_agent_drain | default(false) | bool
+      block:
+        - name: Read the name of the node
+          ansible.builtin.command: hostname
+          register: reset_agent_node
+          changed_when: false
+
+        - name: Move its pods and delete it
+          ansible.builtin.command: "kubectl --kubeconfig {{ kubeconfig_local_path }} {{ item }}"
+          loop:
+            - "drain {{ reset_agent_node.stdout | lower }} --ignore-daemonsets --delete-emptydir-data --timeout=5m"
+            - "delete node {{ reset_agent_node.stdout | lower }}"
+          delegate_to: localhost
+          become: false
+          changed_when: true
+
+    - name: Uninstall the k3s agent
+      ansible.builtin.command: /usr/local/bin/k3s-agent-uninstall.sh
+      args:
+        removes: /usr/local/bin/k3s-agent-uninstall.sh
+
+    - name: Remove the agent configuration
+      ansible.builtin.file:
+        path: /etc/rancher/k3s
+        state: absent

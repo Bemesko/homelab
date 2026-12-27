@@ -1,6 +1,7 @@
 # Binds the PVCs to the NFS PVs created by Ansible (nas_storage role), which
 # keep the NAS hostname and paths out of the repo. PVCs are immutable: switch from
-# base to nas before the first sync (see docs/runbooks/immich.md).
+# base to nas before the first sync, with
+# nas_storage_enabled on.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: immich

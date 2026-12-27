@@ -1,5 +1,9 @@
 # Wired-first network for the cluster laptop (issue #24, ADR 017). The installer's netplan leaves the
-# Ethernet port without DHCP, so the default route stays on Wi-Fi.
+# Ethernet port without DHCP, so the default route stays on Wi-Fi. `make network-check` checks the result.
+# To test the cable alone, at home: `sudo nmcli radio wifi off` on the laptop, try SSH and `kubectl get nodes` from another
+# device, then `sudo nmcli radio wifi on`.
+# Turning the role off undoes nothing. By hand: remove host_network_netplan_file and host_network_wifi_conf_file, then
+# `netplan apply` and `nmcli general reload conf`.
 host_network_wired_interface: enp2s0f1
 # The netplan ID the installer uses for that port. This role extends it with DHCP, so the two files
 # must share the ID. The first task checks it and stops before any change if it is missing.

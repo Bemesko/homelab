@@ -8,7 +8,7 @@
 
 ## Context
 
-A backup that was never restored is a hope. `make restore-drill` rehearses a point-in-time restore next to the original and reports how much data would be lost and how long it took ([runbook](../runbooks/restore-postgres.md)). Run only by hand, it stops being run, and a change that breaks the restore (a chart or operator update, a new extension, the S3 store) shows up on the day the backup is needed.
+A backup that was never restored is a hope. `make restore-drill` rehearses a point-in-time restore next to the original and reports how much data would be lost and how long it took ([runbook](../runbooks/restore-postgres.md)). The first run on the cluster passed on 2026-12-24 with `grocery-ops`: 17 tables identical, 362 s to restore, 305 s of delay in the archive. Run only by hand, it stops being run, and a change that breaks the restore (a chart or operator update, a new extension, the S3 store) shows up on the day the backup is needed.
 
 [ADR 016](016-control-node-raspberry-pi.md) says the Pi runs no scheduled plan and no automatic apply.
 

@@ -65,7 +65,8 @@ kubeconfig_local_path: "{{ lookup('ansible.builtin.env', 'HOME') }}/.kube/notebo
 
 # true only on the laptop (host var in ansible/inventory/local.yaml; CI sets it too): Claude Code in Remote
 # Control mode as a service of a dedicated user, with rootless Docker (docs/adr/026). Setting it to false does
-# not uninstall anything nor stop the service: see docs/runbooks/claude-code.md.
+# not uninstall anything nor stop the service: `systemctl --user -M claude@ disable --now claude-remote-control`, and revoke
+# the GitHub tokens. Never run anything from /srv/claude-shared: the claude user can write there.
 claude_code_enabled: false
 # Claude Code: the npm dist-tag `stable`, a release at a time (auto-update is off). The binary is the
 # one published at downloads.claude.ai; its sha256 is the one in that release's manifest.json.

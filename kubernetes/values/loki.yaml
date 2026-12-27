@@ -52,7 +52,7 @@ singleBinary:
   persistence:
     enabled: true
     # A filesystem of this size, from the role fixed_disks (docs/adr/039). A StatefulSet cannot change its storage: a
-    # change here needs docs/runbooks/move-to-fixed-disk.md.
+    # change here needs the data moved by hand (docs/adr/039).
     size: 6Gi
     storageClass: fixed-disk
   resources:

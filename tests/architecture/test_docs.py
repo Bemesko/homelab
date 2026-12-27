@@ -21,6 +21,8 @@ CHECK_PATH = re.compile(
 )
 # Lower a limit when text leaves the file; never raise it to fit new prose.
 MAX_WORDS = {"AGENTS.md": 350, "README.md": 150}
+# A runbook is for an emergency; what can be a command or a message of the tool that fails is not one.
+MAX_WORDS_RUNBOOK = 500
 # What scripts/generate-docs.py writes does not count: nobody has to keep it up to date.
 GENERATED = re.compile(r"<!-- generated:.*?<!-- /generated -->", re.DOTALL)
 
@@ -218,11 +220,12 @@ class PlacesTest(RuleTest):
         self.assertBreaks(markdown_places(paths), "docs/notes.md", "docs/runbooks/a/b.md", "PLAN.MD")
 
     def test_h8_size(self):
-        words = {path: written_words(read(path)) for path in MAX_WORDS}
+        limits = MAX_WORDS | {path: MAX_WORDS_RUNBOOK for path in tracked_files() if RUNBOOK.fullmatch(path)}
+        words = {path: written_words(read(path)) for path in limits}
         self.check(
             "H8-size",
             words,
-            word_limits(words, MAX_WORDS),
+            word_limits(words, limits),
             "a rule belongs in a test, its explanation in an ADR, and a description of the code in scripts/generate-docs.py: "
             "shorten the file, do not raise the limit (docs/adr/037)",
         )

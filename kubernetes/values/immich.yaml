@@ -146,7 +146,8 @@ server:
           main:
             - path: /merged
               readOnly: true
-    # NAS photos as an External Library (import path /mnt/nas/fotos in the UI).
+    # NAS photos as an External Library, created in the UI (Administration > External Libraries). When the export is the
+    # root of the disk, use one import path per folder (/mnt/nas/fotos/<folder>), or Immich indexes its own thumbnails.
     nas-photos:
       enabled: true
       type: persistentVolumeClaim

@@ -18,7 +18,9 @@ groups:
         execErrState: Error
         labels: {severity: warning}
         annotations:
-          summary: "grocery-ops: no restore drill has passed in 8 days; check `systemctl status homelab-restore-drill` on the control node"
+          summary: >-
+            grocery-ops: no restore drill has passed in 8 days; check `systemctl status homelab-restore-drill` on the control
+            node. A drill that failed keeps its copy, and the next ones do not start until `make restore-clean APP=grocery-ops`
         data:
           - refId: A
             relativeTimeRange: {from: 691200, to: 0}

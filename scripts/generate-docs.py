@@ -11,6 +11,7 @@ the documents old.
 
 import argparse
 import functools
+import json
 import pathlib
 import posixpath
 import re
@@ -23,7 +24,7 @@ sys.path.insert(0, str(ROOT / "tests/architecture"))
 
 import arch  # noqa: E402
 
-DOCUMENTS = ("README.md", "docs/README.md")
+DOCUMENTS = ("README.md", "docs/README.md", "kubernetes/apps/catalog/README.md", "pipelines/README.md")
 BLOCK = re.compile(r"(<!-- generated:([a-z-]+) -->\n).*?(<!-- /generated -->)", re.DOTALL)
 
 # The machines, by the group of the inventory that the playbooks run on.
@@ -35,6 +36,8 @@ MACHINES = {
 }
 PLAYBOOKS = ("ansible/site.yaml", "ansible/control-node.yaml")
 
+CATALOG_SCHEMA = "kubernetes/platform/app/values.schema.json"
+
 # What each directory is for. When one directory of a parent is here, all of its versioned directories have to be.
 LAYOUT = {
     ".claude": "skills of the Claude session on the laptop",
@@ -42,12 +45,13 @@ LAYOUT = {
     "ansible": "playbooks and roles that configure the machines",
     "docs/adr": "the decisions and their reasons",
     "docs/post-mortem": "incidents and what they taught",
-    "docs/runbooks": "procedures done by hand",
+    "docs/runbooks": "what to do when the tools are down, and moves not finished yet",
     "hosts": "files applied by hand on the NAS",
     "infra/cloud-init": "first boot of the cloud workers",
     "infra/github": "branch rules (OpenTofu)",
     "infra/hetzner": "off-site backup box (OpenTofu)",
     "infra/oracle": "cloud worker (OpenTofu)",
+    "infra/tailscale": "what the policy of the tailnet needs, applied by hand",
     "kubernetes/apps": "what ArgoCD installs (app-of-apps chart), with the chart versions and the app catalog",
     "kubernetes/bootstrap": "the first ArgoCD Application",
     "kubernetes/platform": "what an app from another repo gets: database, address, sign-in, telemetry",
@@ -355,6 +359,46 @@ def documents_list(directory: str) -> str:
     return "\n".join(f"- [{title(path)}]({path.removeprefix('docs/')})" for path in sorted(paths))
 
 
+# --- Interfaces: the catalog file and the shared pipelines ---
+
+
+def fields(schema: dict, prefix: str = "") -> list[tuple[str, str, str]]:
+    rows = []
+    for name, field in schema["properties"].items():
+        if "description" not in field:
+            raise SourceError(f"{CATALOG_SCHEMA}: `{prefix}{name}` needs a `description`")
+        rows.append((f"`{prefix}{name}`", field["description"], "yes" if name in schema.get("required", []) else ""))
+        rows += fields(field, f"{prefix}{name}.") if "properties" in field else []
+    return rows
+
+
+def catalog_fields() -> str:
+    schema = json.loads(arch.read(CATALOG_SCHEMA))["properties"]["app"]
+    return table(("Field", "What it is", "Required"), fields(schema))
+
+
+def interface(path: str) -> str:
+    """The inputs, secrets and outputs of a reusable workflow or of a composite action."""
+    definition = yaml.load(arch.read(path), Loader=yaml.BaseLoader)  # noqa: S506 (BaseLoader keeps `on` a string)
+    definition = definition["on"]["workflow_call"] if "on" in definition else definition
+    rows = [
+        (f"`{name}`", kind[:-1], entry["description"], "yes" if entry.get("required") == "true" else "")
+        for kind in ("inputs", "secrets", "outputs")
+        for name, entry in definition.get(kind, {}).items()
+    ]
+    return table(("Name", "Kind", "What it is", "Required"), rows)
+
+
+def pipelines() -> str:
+    paths = [
+        path
+        for path in arch.tracked_files()
+        if re.fullmatch(r"\.github/workflows/lib-[^/]+\.yaml|pipelines/actions/[^/]+/action\.yaml", path)
+    ]
+    names = {path: re.search(r"lib-[^/.]+|(?<=actions/)[^/]+", path).group() for path in paths}
+    return "\n\n".join(f"**[`{names[path]}`](../{path})**\n\n{interface(path)}" for path in sorted(paths))
+
+
 BLOCKS = {
     "architecture": architecture,
     "services": services_table,
@@ -363,6 +407,8 @@ BLOCKS = {
     "layout": layout,
     "plays": plays,
     "decisions": decisions,
+    "catalog-fields": catalog_fields,
+    "pipelines": pipelines,
     "runbooks": lambda: documents_list("runbooks"),
     "post-mortems": lambda: documents_list("post-mortem"),
 }

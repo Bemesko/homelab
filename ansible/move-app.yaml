@@ -1,6 +1,14 @@
 # Moves an app with data from `apps:` to the catalog (docs/adr/033): its Postgres becomes `<app>-postgres`, restored from
 # the backup of the old one. Runs on the controller against the cluster with the exported kubeconfig (`make kubeconfig`).
 # Usage: make move-app APP=<name> PR=<number> | move-app-finish | move-app-undo (docs/runbooks/move-app-to-catalog.md).
+#
+# Why in this order:
+# - `Prune=false` only holds during a sync. Deleting an Application with the resources-finalizer deletes what it manages,
+#   and only `Delete=false` prevents that. The old database needs both.
+# - The ApplicationSets read Git, not the root Application: they create `<app>` as soon as the pull request merges, so the
+#   old Application of the same name has to be gone by then, without its resources.
+# - Root comes back only when it sees the merge. On the revision from before, it would create the old Application again.
+# - The app is stopped, and the database is not made read-only: that setting would travel to the new one in the backup.
 - name: Move an app to the catalog
   hosts: localhost
   connection: local

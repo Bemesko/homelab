@@ -5,7 +5,7 @@
       - app_move_new | length == 0
     fail_msg: >-
       {{ app_move_app }} is already in the catalog: what was written to the new database does not go back by itself. Follow
-      "Undo, after the merge" in docs/runbooks/move-app-to-catalog.md. Nothing was changed.
+      "Undo after the merge" in docs/runbooks/move-app-to-catalog.md. Nothing was changed.
     quiet: true
 
 - name: Look for a restored copy
