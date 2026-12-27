@@ -10,7 +10,7 @@ metadata:
     ignore-check.kube-linter.io/no-readiness-probe: "Batch Job, receives no traffic"
     ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "the 2h TTL is intentional: the failed Job alert clears by itself"
 spec:
-  # Until its Secret exists, and always in CI, which has no token.
+  # CI has no token: overlays/tailscale, which has the Secret, turns it on.
   suspend: true
   schedule: "23 * * * *"
   concurrencyPolicy: Forbid
