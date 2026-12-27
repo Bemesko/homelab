@@ -75,19 +75,11 @@ The `e2e-full` workflow is never required. A red nightly run is something to loo
 
 ### What triggers the e2e, and with which profile
 
-The classification lives in `scripts/ci-changes.sh`. Each changed file asks for a profile and the highest one wins:
-
-| Profile | Changed paths |
-|---|---|
-| `full` | `kubernetes/values/`, `kubernetes/workloads/`, and any change to the data of `kubernetes/apps/values.yaml` (chart versions, a new or repointed app), except as below |
-| `lite` | everything else, including new or unknown paths (**fail-safe**): `ansible/`, `kubernetes/apps/templates/`, `kubernetes/bootstrap/`, `tests/`, the e2e scripts, the CI definition |
-| none | docs and repo metadata, `*.md`, `kubernetes/apps/values.yaml` when only comments or the version of our own apps (`apps.<name>.targetRevision`, ADR 021) changed, `infra/`, `pipelines/`, the Renovate configuration, the lint/render-only scripts, `Makefile`, `.pre-commit-config.yaml` |
+Each changed file asks for a profile, and the highest one wins (`scripts/ci-changes.sh`). What ArgoCD deploys asks for `full`, and what cannot affect a cluster (documents, `infra/`, the version of our own apps) for none. Everything else asks for `lite`, including a path the script does not know: it fails safe.
 
 Pushes to `main`, `schedule` and `workflow_dispatch` are not classified (the first never runs the e2e; the other two call `e2e-full` directly).
 
 ## Targets
-
-To re-measure after the first runs of the new flow:
 
 | Change | Before | Target |
 |---|---|---|

@@ -1,6 +1,6 @@
 # 025 — Readiness that reflects the NAS storage
 
-- **Status:** accepted for the two Obsidian instances; the Immich variant is documented but not implemented
+- **Status:** accepted
 - **Date:** 2026-11-28
 - **Topic:** Storage and backups
 

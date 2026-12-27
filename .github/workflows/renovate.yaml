@@ -2,6 +2,15 @@ name: renovate
 
 # Self-hosted Renovate (docs/adr/021): opens the version update pull requests configured in renovate.json.
 # Never add a pull_request trigger: this repository is public and the job holds the GitHub App key.
+#
+# The App (bemesko-homelab-renovate), created once in Settings > Developer settings > GitHub Apps, without a webhook:
+#   Read and write: Checks, Commit statuses, Contents, Issues, Pull requests, Workflows.
+#   Read: Administration, Dependabot alerts, Metadata. It can be installed on any account.
+#   gh variable set RENOVATE_APP_CLIENT_ID --repo Bemesko/homelab --body '<client id>'
+#   gh secret set RENOVATE_APP_PRIVATE_KEY --repo Bemesko/homelab --env github-apps < <key>.pem
+# To add a repository: put a renovate.json in it, install the App on it and add its name twice below (the token and
+# RENOVATE_REPOSITORIES). A private one also needs `fetchChangeLogs: off` in renovate.json, or its release notes end up in
+# a public pull request.
 on:
   schedule:
     # Third-party updates are only proposed on Mondays (renovate/default.json). The daily run is the

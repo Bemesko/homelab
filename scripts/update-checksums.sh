@@ -7,6 +7,9 @@
 #        scripts/update-checksums.sh --changed <git-rev> (versions that differ from that revision)
 #        scripts/update-checksums.sh --all
 #
+# A new pinned download needs four things: the `# renovate:` comment next to its version, an entry in VERSION_PINS, a case
+# in this script and its name in the rule of renovate.json that runs it.
+#
 # The CI runs --changed on every pull request and fails if it rewrites anything.
 #
 # Each artifact is downloaded into a temporary directory and never executed. Its hash is compared with

@@ -47,7 +47,7 @@ Rulesets are defined in **OpenTofu** in `infra/github/`, with the same scheme as
 - After the first `make github-apply`, `homelab` `main` takes only PRs with `ci-ok` green. The commit of the updated, encrypted `terraform.tfstate` goes through a PR like any other change; that is the intended flow. Commits that used to land directly on `main` ("Update targetRevision for ...") become PRs.
 - `grocery-ops` `main` also takes only PRs with a green `ci-ok`, from the owner too. The admin can still merge a PR over a red check.
 - `infra/` changes skip the `e2e` (`scripts/ci-changes.sh`): they never run in the bootstrap, and the `tofu-validate` hook covers fmt and validate.
-- A new repository **is not protected until it has the topic and `make github-apply` runs**: the template cannot carry rules or topics. The template's `scripts/init.sh` and README should add the topic (a change in `repotpl-k8s-app`, not here). The plan shows what would change, but nothing runs on a schedule: a drift check in CI would need the token and the passphrase as GitHub secrets, which was left out on purpose.
+- A new repository **is not protected until it has the topic and `make github-apply` runs**: the template cannot carry rules or topics. The plan shows what would change, but nothing runs on a schedule: a drift check in CI would need the token and the passphrase as GitHub secrets, which was left out on purpose.
 - `bernats-finances-v4` is private on a Free organization and stays unprotected (the discovery filters `is:public`, so the plan does not try). Making it public or upgrading the plan brings it in with no code change.
 - Two **fine-grained** tokens, no classic one: a fine-grained token belongs to a single owner, so one is owned by the `Bemesko` account and one has the `bernats-homelab` organization as resource owner (the organization must allow fine-grained tokens). Each has only **Administration: read and write** on the repositories in scope, with an expiration. They are the most privileged secrets in the repository; they live only in `secrets.sops.yaml` and are opened on the control node. Adding a repository in scope means adding it to the token's repository list too.
 
@@ -57,27 +57,6 @@ Added on 2026-12-26 ([ADR 037](037-architecture-tests.md), A9 and B9), in `infra
 
 - **The keys live in the environment `github-apps`, which only accepts `main`.** A secret of the repository is available to a workflow on any branch of it. GitHub refuses the environment to a job from another branch, whatever its workflow says. OpenTofu does not manage the keys themselves: they would end up in its state.
 - **GitHub refuses an action that is not pinned by its full commit SHA** (`sha_pinning_required`). A tag can be moved to other code.
-
-### Moving the keys (once)
-
-Until step 3 a job of the environment still finds the key among the secrets of the repository, so nothing stops working in between.
-
-1. On the control node: `make github-apply`.
-2. Take both keys from KeePass and store them in the environment:
-
-   ```bash
-   gh secret set RENOVATE_APP_PRIVATE_KEY --repo Bemesko/homelab --env github-apps < <renovate key>.pem
-   gh secret set SITE_DISPATCH_PRIVATE_KEY --repo Bemesko/homelab --env github-apps < <site key>.pem
-   ```
-
-3. Only when `gh secret list --repo Bemesko/homelab --env github-apps` shows both, delete the old ones:
-
-   ```bash
-   gh secret delete RENOVATE_APP_PRIVATE_KEY --repo Bemesko/homelab
-   gh secret delete SITE_DISPATCH_PRIVATE_KEY --repo Bemesko/homelab
-   ```
-
-4. Check: `gh workflow run renovate.yaml --repo Bemesko/homelab -f dry_run=true`, and the same for `publish-docs.yaml` (it deploys the site).
 
 ## Release tags
 

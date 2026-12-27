@@ -1,8 +1,8 @@
 # Move an app with data to the catalog
 
 For an app under `apps:` in `kubernetes/apps/values.yaml` with its own Postgres. The app is down for 30 to 60 minutes.
-The reasons for this order are in `ansible/move-app.yaml`. This file goes away with phase 4 of
-[ADR 033](../adr/033-app-platform-contract.md).
+The reasons for this order are in `ansible/move-app.yaml`. This file goes away
+when no app is under `apps:` ([#197](https://github.com/Bemesko/homelab/issues/197)).
 
 > **The commands have not run on the real cluster.** `grocery-ops` moved with the same steps by hand.
 

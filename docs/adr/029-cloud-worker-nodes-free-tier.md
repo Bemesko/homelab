@@ -1,8 +1,9 @@
 # 029 — Cloud worker node on the Oracle Cloud Always Free tier
 
-- **Status:** accepted (issue #44); merged **inactive**: nothing is created until someone runs `make oracle-apply`
+- **Status:** accepted
 - **Date:** 2026-11-30
 - **Topic:** Cluster and GitOps
+- **Issue:** #44
 
 ## Context
 
@@ -25,7 +26,7 @@ Free tiers checked on 2026-11-29 (confirm the terms before applying; they change
 - **Opt-in scheduling.** Cloud nodes register with the taint `node.homelab/location=cloud:NoSchedule` and the labels `node.homelab/{location,provider}`. Nothing that exists today moves: a workload goes there only with the toleration (and `nodeSelector kubernetes.io/arch` when the image is not multi-arch). The `otel-agent` DaemonSet tolerates the taint, so logs and metrics of the node reach the gateway.
 - **Workloads there must not need the NAS, the home LAN or `local-path`.** The NFS exports exist only on the LAN, and a `local-path` volume does not follow the pod. Stateless apps only.
 - **Network.** The node joins the tailnet at first boot (cloud-init); k3s uses `node-ip` = tailnet IPv4 and `flannel-iface: tailscale0`, as on the notebook. The agent reaches the server's API at `https://<notebook MagicDNS>:6443` (already in `tls-san`). No inbound port from the internet except udp 41641 (direct Tailscale connections); **no SSH from the internet**. Latency to the server only affects the kubelet's heartbeat: a lost link marks the node NotReady (an `info` alert, `k8s-node-notready`), it does not touch the notebook's workloads.
-- **Provisioning.** OpenTofu in `infra/oracle`, same pattern as `infra/hetzner` ([019](019-offsite-backup-hetzner-restic.md)): state encrypted by OpenTofu and committed, credentials in `secrets.sops.yaml` (Pi and recovery key). Validations in the variables refuse sizes outside the free tier; `prevent_destroy` and `ignore_changes` on the instance (the cloud-init auth key is one-use, so a new image or user data must never recreate it). Ansible keeps the inventory model: the VMs go in the gitignored `local.yaml`.
+- **Provisioning.** Merging this creates nothing: the VM exists only after `make oracle-apply`. OpenTofu in `infra/oracle`, same pattern as `infra/hetzner` ([019](019-offsite-backup-hetzner-restic.md)): state encrypted by OpenTofu and committed, credentials in `secrets.sops.yaml` (Pi and recovery key). Validations in the variables refuse sizes outside the free tier; `prevent_destroy` and `ignore_changes` on the instance (the cloud-init auth key is one-use, so a new image or user data must never recreate it). Ansible keeps the inventory model: the VMs go in the gitignored `local.yaml`.
 - **First boot is outside Ansible.** cloud-init creates the Ansible user (keys of the control node, no password, no root), installs Tailscale and runs `tailscale up` with a one-use, short-lived, pre-authorized key tagged `tag:homelab-cloud`. On Oracle it also opens `tailscale0` in the image's iptables. This is the same exception as the control node's Tailscale ([016](016-control-node-raspberry-pi.md)): it only happens on a VM that does not exist yet, never on the notebook, and the playbook still never changes Tailscale, SSH or the firewall (hook `no-lockout`). After that the VMs are managed by `make apply` like the notebook (`site.yaml`, play "Join the cloud worker nodes").
 - **Join token.** `k3s_agent_token` (SOPS, `ansible/secrets`) is set on the server as `agent-token` and on the agents as `token`. It admits agents only, never servers. Setting it restarts k3s on the notebook once (the API is unavailable for a few seconds; running pods are not affected).
 - **No HA control plane now.** See below.
@@ -48,7 +49,6 @@ Revisit when (a) #43 is done, (b) the NAS-free workloads justify depending on th
 - **Labels and taints are registration-time only.** To change them, delete the Node and restart the agent.
 - **Secrets on the VM:** the auth key lives in the instance metadata (readable from the VM). Use a one-use key with the shortest expiry the console offers, and revoke it once the node has joined. A pod scheduled there can read the Secrets it mounts, nothing else (NodeRestriction); pods needing sensitive Secrets should not tolerate the taint.
 - **Not exercised in CI:** the runner has one machine. CI covers lint, `tofu validate` and the server's `agent-token`; the join is verified by hand.
-- **Removing a node:** `kubectl drain` and `kubectl delete node`, `make reset` (agents play), then `tofu destroy` after removing `prevent_destroy`.
 
 ## Billing and spending limits (Oracle)
 
