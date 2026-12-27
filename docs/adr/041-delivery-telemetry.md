@@ -18,8 +18,8 @@ A green CI does not answer it: it runs before the deploy, and the new versions o
 ### What the words mean
 
 - **A release** is a pull request merged to `main` that changes something deployed (`kubernetes/` or `ansible/`, without their documents and tests). Counting the documentation too would make the rate look better than it is.
-- **A release failed** when a later pull request says so: `Fixes-release: #123` in its description, or a revert.
-- **The time to repair** goes from the merge of the bad release to the merge of its last fix.
+- **A release failed** when a later pull request says so: `Fixes-release: #123` in its description, or a revert. A fix made in the repository of an app says it there, with the pull request or the version (`Fixes-release: v1.3.0`), and the failure is of the update that brought that version here.
+- **The time to repair** goes from the merge of the bad release to the merge of its last fix; for an app, to the update that brings the fix here.
 - **The lead time** goes from the first commit to the merge. For an app it starts in the repository of the app and ends when the homelab gets the version.
 
 ### A fix has to name its release
@@ -41,7 +41,7 @@ The token only reads. It is a fine-grained token of `bernats-homelab`, because o
 
 ## Consequences
 
-- **The rate depends on what people declare.** A fix with another kind of title and no line counts as a success.
+- **The rate depends on what people declare.** A fix with another kind of title and no line counts as a success. In the repositories of the apps no check asks for the line.
 - **For what Ansible deploys the numbers end at the merge.** `make apply` runs later, by hand, and is not measured.
 - **The month is the one of the release,** so the numbers of a past month change when a late fix arrives.
 - **The apps are measured from 2026-11-24.** Before, their versions were pushed to `main` without a pull request, so the releases of that November are also too few.

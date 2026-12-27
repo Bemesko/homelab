@@ -25,7 +25,7 @@ COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 DECLARED = re.compile(r"^[ \t]*fixes-release:[ \t]*(.*?)[ \t\r]*$", re.IGNORECASE | re.MULTILINE)
 REFERENCE = re.compile(r"(?:[\w.-]+/([\w.-]+))?#(\d+)")
 # What GitHub writes when someone presses "Revert", and what `git revert` does.
-REVERTS = re.compile(r"^Reverts (?:[\w.-]+/homelab)?#(\d+)\s*$", re.IGNORECASE | re.MULTILINE)
+REVERTS = re.compile(r"^Reverts (?:[\w.-]+/([\w.-]+))?#(\d+)\s*$", re.IGNORECASE | re.MULTILINE)
 REVERTS_COMMIT = re.compile(r"This reverts commit ([0-9a-f]{7,40})")
 
 LOOKS_LIKE_FIX = re.compile(r"(fix|hotfix|revert|roll\s?back|roll \S+ back)\b", re.IGNORECASE)
@@ -62,14 +62,19 @@ def kind_of(title: str, branch: str, files: list[str], apps: dict[str, str]) -> 
     return "platform" if "platform" in touched else "host"
 
 
-def declaration(body: str) -> tuple[set[int], list[str]] | None:
-    """What the `Fixes-release:` lines say: (pull requests, lines nobody can read). None without a line."""
+def repo_is(name: str, repo: str) -> bool:
+    """A reference with no repository (`#12`) is to the one it is written in."""
+    return name.lower() in ("", repo.lower())
+
+
+def declaration(body: str, repo: str = "homelab") -> tuple[set[int], list[str]] | None:
+    """What the `Fixes-release:` lines say: (pull requests of `repo`, lines that name none). None without a line."""
     lines = DECLARED.findall(COMMENT.sub("", body))
     if not lines:
         return None
     fixed, unreadable = set(), []
     for line in lines:
-        numbers = {int(number) for repo, number in REFERENCE.findall(line) if repo.lower() in ("", "homelab")}
+        numbers = {int(number) for name, number in REFERENCE.findall(line) if repo_is(name, repo)}
         if numbers:
             fixed |= numbers
         elif line.lower() != "none":
@@ -77,11 +82,11 @@ def declaration(body: str) -> tuple[set[int], list[str]] | None:
     return fixed, unreadable
 
 
-def fixed_by(pull: dict, commits: dict[str, int]) -> set[int]:
+def fixed_by(pull: dict, commits: dict[str, int], repo: str = "homelab") -> set[int]:
     """The releases that this pull request repairs. What it declares wins over what a revert implies."""
-    if declared := declaration(pull["body"]):
+    if declared := declaration(pull["body"], repo):
         return declared[0]
-    numbers = {int(number) for number in REVERTS.findall(pull["body"])}
+    numbers = {int(number) for name, number in REVERTS.findall(pull["body"]) if repo_is(name, repo)}
     for sha in REVERTS_COMMIT.findall(pull["body"]):
         numbers |= {number for oid, number in commits.items() if oid.startswith(sha)}
     return numbers
@@ -133,13 +138,53 @@ def in_production(released: list[tuple[tuple, datetime]], deployed: list[tuple[t
     return found
 
 
+def arrival_of(change: datetime, arrivals: list[tuple[datetime, datetime]]) -> tuple[datetime, datetime] | tuple[None, None]:
+    """The (release, arrival in the homelab) that brought what was merged in the app at that moment."""
+    return next((arrival for arrival in arrivals if arrival[0] >= change), (None, None))
+
+
+def failures_of_app(app: dict, arrivals: list[tuple[datetime, datetime]]) -> dict[datetime, datetime]:
+    """{when the homelab got a version that failed: when it got the last fix}, from what the app's own fixes say.
+
+    They name a pull request of the app (#12) or a version (v1.3.0). A mistake whose fix came in the same version, or
+    in the same update of the homelab, never failed here.
+    """
+    repo = app["repo"].split("/")[1]
+    merged = {pull["number"]: pull["merged"] for pull in app["pulls"]}
+    commits = {pull["oid"]: pull["number"] for pull in app["pulls"] if pull["oid"]}
+    published, arrived = dict(app["releases"]), dict(arrivals)
+    repaired = {}
+    for pull in app["pulls"]:
+        fixed = arrival_of(pull["merged"], arrivals)[1]
+        if fixed is None:
+            continue
+        bad = {arrival_of(merged[number], arrivals)[0] for number in fixed_by(pull, commits, repo) if number in merged}
+        for line in (declaration(pull["body"], repo) or (set(), []))[1]:
+            bad |= {published.get(version_of(version)) for version in re.findall(r"\bv[\d.]*\d", line)}
+        for release in bad:
+            if release and release >= APPS_SINCE and release in arrived and arrived[release] < fixed:
+                repaired[arrived[release]] = max(fixed, repaired.get(arrived[release], fixed))
+    return repaired
+
+
 def measure(pulls: list[dict], apps: dict[str, dict], now: datetime) -> list[tuple[str, dict, float]]:
     """(metric, labels, value) of everything. `apps` is {name: {repo, pulls, releases: [(version, published)]}}."""
     repos = {name: app["repo"] for name, app in apps.items()}
     broken = failures(pulls)
     counts, failed = defaultdict(int), defaultdict(int)
     lead, recovery, promotion = defaultdict(list), defaultdict(list), defaultdict(list)
-    deployed = defaultdict(list)
+    deployed, updates = defaultdict(list), {}
+    for pull in pulls:
+        if kind_of(pull["title"], pull["branch"], pull["files"], repos) == "app":
+            name = app_of(pull["title"], repos)
+            deployed[name].append((version_of(pull["title"]), pull["merged"]))
+            updates[name, pull["merged"]] = pull["number"]
+    arrivals = {name: in_production(app["releases"], deployed[name]) for name, app in apps.items()}
+    for name, app in apps.items():
+        for arrived, fixed in failures_of_app(app, arrivals[name]).items():
+            number = updates[name, arrived]
+            broken[number] = max(fixed, broken.get(number, fixed))
+
     seen = {"30d", f"{now:%Y-%m}"}
     for pull in pulls:
         kind = kind_of(pull["title"], pull["branch"], pull["files"], repos)
@@ -153,18 +198,15 @@ def measure(pulls: list[dict], apps: dict[str, dict], now: datetime) -> list[tup
                 recovery[period].append((broken[pull["number"]] - pull["merged"]).total_seconds())
             if kind != "app":
                 lead[kind, period].append((pull["merged"] - pull["first_commit"]).total_seconds())
-        if kind == "app":
-            deployed[app_of(pull["title"], repos)].append((version_of(pull["title"]), pull["merged"]))
     for name, app in apps.items():
-        arrivals = in_production(app["releases"], deployed[name])
-        for published, arrived in arrivals:
+        for published, arrived in arrivals[name]:
             if published < APPS_SINCE:
                 continue
             for period in periods(arrived, now):
                 promotion[name, period].append((arrived - published).total_seconds())
         # The work on an app is done in its repository: the version bump here is only the end of it.
         for pull in app["pulls"]:
-            published, arrived = next((arrival for arrival in arrivals if arrival[0] >= pull["merged"]), (None, None))
+            published, arrived = arrival_of(pull["merged"], arrivals[name])
             if published and published >= APPS_SINCE:
                 for period in periods(arrived, now):
                     lead["app", period].append((arrived - pull["first_commit"]).total_seconds())

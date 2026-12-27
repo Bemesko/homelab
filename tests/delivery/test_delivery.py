@@ -143,6 +143,30 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual(found["promotion_time", "bernats-finances", "2026-11", "0.9"], 3600)
         self.assertNotIn(("lead_time", "app", "2026-11", "0.5"), found)
 
+    def app_failures(self, *fixes, bumps=((345, "v1.1.0", 0), (350, "v1.1.1", 5))):
+        """v1.1.0 brings the pull request #7 to the homelab, and v1.1.1 brings the fixes, 5 hours later."""
+        start = datetime(2026, 12, 20, tzinfo=timezone.utc)
+        app = {
+            "repo": APPS["grocery-ops"],
+            "pulls": [pull(7, start - HOUR, oid="abcdef123")] + [pull(8 + i, start + 3 * HOUR, body=body) for i, body in enumerate(fixes)],
+            "releases": [((1, 1, 0), start - HOUR / 2), ((1, 1, 1), start + 4 * HOUR)],
+        }
+        homelab = [pull(number, start + hours * HOUR, f"Update grocery-ops to {version}", files=[VALUES]) for number, version, hours in bumps]
+        found = measured(homelab, {"grocery-ops": app})
+        return found["failed_releases", "app", "2026-12"], found.get(("recovery_time", "2026-12", "0.5"))
+
+    def test_a_fix_in_the_repository_of_the_app(self):
+        for body in ("Fixes-release: #7", "Fixes-release: v1.1.0\r\n", "Fixes-release: Bemesko/grocery-ops#7", "Reverts Bemesko/grocery-ops#7", "This reverts commit abcdef1."):
+            self.assertEqual(self.app_failures(body), (1, 5 * 3600), body)
+        self.assertEqual(self.app_failures("Fixes-release: #7", "Fixes-release: v1.1.0"), (1, 5 * 3600))
+
+    def test_a_fix_in_the_app_that_is_not_a_failure_here(self):
+        for body in ("", "Fixes-release: none", "Fixes-release: v9.9.9", "Fixes-release: Bemesko/homelab#7", "Fixes-release: v1.1.1"):
+            self.assertEqual(self.app_failures(body), (0, None), body)
+        # The homelab got both versions in one update, or has only the bad one so far.
+        self.assertEqual(self.app_failures("Fixes-release: #7", bumps=((350, "v1.1.1", 5),)), (0, None))
+        self.assertEqual(self.app_failures("Fixes-release: #7", bumps=((345, "v1.1.0", 0),)), (0, None))
+
     def test_quantile(self):
         self.assertEqual(delivery.quantile([4], 0.9), 4)
         self.assertEqual(delivery.quantile([30, 10, 20], 0.5), 20)
