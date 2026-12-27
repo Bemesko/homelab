@@ -1,0 +1,716 @@
+{
+  "uid": "grocery-ops",
+  "title": "Grocery Ops",
+  "description": "What only this app has: the Alexa list, the cart and the purchases.",
+  "tags": [
+    "homelab",
+    "apps"
+  ],
+  "schemaVersion": 42,
+  "version": 1,
+  "id": null,
+  "editable": true,
+  "graphTooltip": 1,
+  "timezone": "browser",
+  "refresh": "1m",
+  "time": {
+    "from": "now-14d",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "App overview",
+      "url": "/d/app-overview?var-app=grocery-ops",
+      "icon": "external link",
+      "targetBlank": false,
+      "keepTime": true,
+      "includeVars": false,
+      "asDropdown": false,
+      "tags": [],
+      "tooltip": ""
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Purchases",
+      "description": "From the logs, which are kept for 14 days.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "sum(count_over_time({k8s_namespace_name=\"grocery-ops\", k8s_container_name=\"app\"} | json | msg=~\"compra finalizada|compra manual registrada\" [$__range]))",
+          "queryType": "instant",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0,
+          "noValue": "0",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": false,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 28
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Spent",
+      "description": "From the logs, which are kept for 14 days.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "sum(sum_over_time({k8s_namespace_name=\"grocery-ops\", k8s_container_name=\"app\"} | json | msg=~\"compra finalizada|compra manual registrada\" | unwrap total_centavos [$__range])) / 100",
+          "queryType": "instant",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0,
+          "noValue": "0",
+          "unit": "prefix:R$ "
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": false,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 28
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Items imported from Alexa",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "round(sum(sum by (job) ((increase(grocery_alexa_items_imported_total{job=\"grocery-ops/grocery-ops\"}[$__range]) and resets(grocery_alexa_items_imported_total{job=\"grocery-ops/grocery-ops\"}[$__range]) > 0) or (last_over_time(grocery_alexa_items_imported_total{job=\"grocery-ops/grocery-ops\"}[$__range]) - last_over_time(grocery_alexa_items_imported_total{job=\"grocery-ops/grocery-ops\"}[1h] offset $__range)) or last_over_time(grocery_alexa_items_imported_total{job=\"grocery-ops/grocery-ops\"}[$__range])))) or (0 * count(last_over_time(target_info{job=\"grocery-ops/grocery-ops\"}[$__range])))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0,
+          "noValue": "? NO DATA",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": false,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 28
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Failed syncs with Alexa",
+      "description": "Rounds that could not read the list from Home Assistant.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "round(sum(sum by (job) ((increase(grocery_alexa_sync_failures_total{job=\"grocery-ops/grocery-ops\"}[$__range]) and resets(grocery_alexa_sync_failures_total{job=\"grocery-ops/grocery-ops\"}[$__range]) > 0) or (last_over_time(grocery_alexa_sync_failures_total{job=\"grocery-ops/grocery-ops\"}[$__range]) - last_over_time(grocery_alexa_sync_failures_total{job=\"grocery-ops/grocery-ops\"}[1h] offset $__range)) or last_over_time(grocery_alexa_sync_failures_total{job=\"grocery-ops/grocery-ops\"}[$__range])))) or (0 * count(last_over_time(target_info{job=\"grocery-ops/grocery-ops\"}[$__range])))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "#d28e05",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0,
+          "noValue": "? NO DATA",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": false,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 28
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Failed syncs over time",
+      "description": "After a failure the app waits longer before each new try: 1, 2, 5 and then 15 minutes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (job) ((increase(grocery_alexa_sync_failures_total{job=\"grocery-ops/grocery-ops\"}[$__interval]) and resets(grocery_alexa_sync_failures_total{job=\"grocery-ops/grocery-ops\"}[$__interval]) > 0) or (last_over_time(grocery_alexa_sync_failures_total{job=\"grocery-ops/grocery-ops\"}[$__interval]) - last_over_time(grocery_alexa_sync_failures_total{job=\"grocery-ops/grocery-ops\"}[1h] offset $__interval)) or last_over_time(grocery_alexa_sync_failures_total{job=\"grocery-ops/grocery-ops\"}[$__interval]))",
+          "legendFormat": "failed",
+          "instant": false,
+          "range": true,
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#d28e05"
+          },
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 0,
+            "fillOpacity": 100,
+            "barWidthFactor": 0.7,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "2m"
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Imported items over time",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (job) ((increase(grocery_alexa_items_imported_total{job=\"grocery-ops/grocery-ops\"}[$__interval]) and resets(grocery_alexa_items_imported_total{job=\"grocery-ops/grocery-ops\"}[$__interval]) > 0) or (last_over_time(grocery_alexa_items_imported_total{job=\"grocery-ops/grocery-ops\"}[$__interval]) - last_over_time(grocery_alexa_items_imported_total{job=\"grocery-ops/grocery-ops\"}[1h] offset $__interval)) or last_over_time(grocery_alexa_items_imported_total{job=\"grocery-ops/grocery-ops\"}[$__interval]))",
+          "legendFormat": "imported",
+          "instant": false,
+          "range": true,
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 0,
+            "fillOpacity": 100,
+            "barWidthFactor": 0.7,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "2m"
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Items put in the cart",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "expr": "sum by (grocery_from_list) ((increase(grocery_cart_items_total{job=\"grocery-ops/grocery-ops\"}[$__interval]) and resets(grocery_cart_items_total{job=\"grocery-ops/grocery-ops\"}[$__interval]) > 0) or (last_over_time(grocery_cart_items_total{job=\"grocery-ops/grocery-ops\"}[$__interval]) - last_over_time(grocery_cart_items_total{job=\"grocery-ops/grocery-ops\"}[1h] offset $__interval)) or last_over_time(grocery_cart_items_total{job=\"grocery-ops/grocery-ops\"}[$__interval]))",
+          "legendFormat": "{{grocery_from_list}}",
+          "instant": false,
+          "range": true,
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 0,
+            "fillOpacity": 100,
+            "barWidthFactor": 0.7,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "true"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "On the list"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "false"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "Not on the list"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "2m"
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Purchases",
+      "description": "From the logs, which are kept for 14 days. A purchase typed by hand has no items.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "expr": "{k8s_namespace_name=\"grocery-ops\", k8s_container_name=\"app\"} | json | msg=~\"compra finalizada|compra manual registrada\"",
+          "queryType": "range",
+          "maxLines": 100,
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Total (R$)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyBRL"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "How"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "compra finalizada": {
+                        "text": "In the app",
+                        "index": 0
+                      },
+                      "compra manual registrada": {
+                        "text": "Typed by hand",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "includeByName": {
+              "Time": true,
+              "total_centavos": true,
+              "itens": true,
+              "msg": true
+            },
+            "indexByName": {
+              "Time": 0,
+              "total_centavos": 1,
+              "itens": 2,
+              "msg": 3
+            },
+            "renameByName": {
+              "total_centavos": "Total",
+              "itens": "Items",
+              "msg": "How"
+            }
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "Total",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "alias": "Total (R$)",
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Total"
+                }
+              },
+              "operator": "/",
+              "right": {
+                "fixed": "100"
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Total": true
+            },
+            "indexByName": {
+              "Time": 0,
+              "Total (R$)": 1,
+              "Items": 2,
+              "How": 3
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
