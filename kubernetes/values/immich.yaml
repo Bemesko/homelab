@@ -42,6 +42,13 @@ immich:
 
 valkey:
   enabled: true
+  controllers:
+    main:
+      containers:
+        main:
+          resources:
+            requests: {memory: 32Mi}
+            limits: {memory: 128Mi}
 
 machine-learning:
   enabled: false
@@ -108,7 +115,7 @@ server:
           resources:
             requests:
               cpu: 250m
-              memory: 512Mi
+              memory: 1152Mi
             limits:
               memory: 3Gi
   persistence:
