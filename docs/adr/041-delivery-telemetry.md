@@ -41,7 +41,7 @@ The token only reads. It is a fine-grained token of `bernats-homelab`, because o
 
 ## Consequences
 
-- **The rate depends on what people declare.** A fix with another kind of title and no line counts as a success. In the repositories of the apps no check asks for the line.
+- **The rate depends on what people declare.** A fix with another kind of title and no line counts as a success. In the repositories of the apps their own CI asks for the line, and a new app has to add that job.
 - **For what Ansible deploys the numbers end at the merge.** `make apply` runs later, by hand, and is not measured.
 - **The month is the one of the release,** so the numbers of a past month change when a late fix arrives.
 - **The apps are measured from 2026-11-24.** Before, their versions were pushed to `main` without a pull request, so the releases of that November are also too few.
