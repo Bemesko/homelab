@@ -54,6 +54,16 @@ config:
       metrics:
         metric:
           - resource.attributes["service.name"] == "RustFS" and not IsMatch(metric.name, "^rustfs_cluster_usage_buckets_(quota_)?total_bytes$")
+    # Idle Tempo: the backend worker asks its scheduler for a job, there is none, and each poll
+    # logs an error and a warn (grafana/tempo#7403). Any other scheduler error still gets through.
+    # Remove once a Tempo release stops logging it.
+    filter/tempo_idle:
+      error_mode: ignore
+      logs:
+        log_record:
+          - >-
+            resource.attributes["service.name"] == "tempo" and
+            IsMatch(log.body, "(msg=\"error calling scheduler\"|method=/tempopb\\.BackendScheduler/Next ).*code = NotFound desc = no jobs found")
     # Loki stores the OTLP ObservedTimestamp as the observed_timestamp structured metadata,
     # unique per line. Unaggregated metric queries group by structured metadata too, so
     # count_over_time({k8s_namespace_name="argocd"}[10m]) returned one series per line and
@@ -94,7 +104,7 @@ config:
     pipelines:
       logs:
         receivers: [otlp]
-        processors: [memory_limiter, resource, transform/drop_observed_time, batch]
+        processors: [memory_limiter, filter/tempo_idle, resource, transform/drop_observed_time, batch]
         exporters: [otlphttp/loki]
       metrics:
         receivers: [otlp]
