@@ -34,6 +34,10 @@ loki:
       - selector: '{service_name="nas-rsync"}'
         priority: 1
         period: 30d
+      # The runs of GitHub Actions (docs/adr/041): some hundreds of KB per day.
+      - selector: '{service_name="github-actions"}'
+        priority: 1
+        period: 30d
     reject_old_samples: true
     reject_old_samples_max_age: 168h
     max_query_lookback: 30d

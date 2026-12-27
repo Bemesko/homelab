@@ -5,7 +5,7 @@
 - **Topic:** Observability
 - **Issue:** #273
 - **Relates to:** [008](008-observability-otel-lgtm.md) (the pipeline it uses), [015](015-ci-flow-and-required-checks.md) (the CI job), [033](033-app-platform-contract.md) (how a release of an app gets here)
-- **Enforced by:** `scripts/check-fixes-release.py`, `tests/delivery/test_delivery.py`
+- **Enforced by:** `scripts/check-fixes-release.py`, `tests/delivery/test_delivery.py`, `tests/delivery/test_pipelines.py`
 
 ## Context
 
@@ -30,6 +30,8 @@ The CI job `fixes-release` refuses a pull request that looks like a fix of somet
 
 A CronJob asks the GitHub API every hour and sends metrics to the `otel-gateway`. It computes the last 12 months again each time and labels them by month. So GitHub is the history: the 30 days of Prometheus do not limit it, there is no database, and hours without a run lose nothing.
 
+The runs of GitHub Actions go another way, because there are hundreds a day and each one matters by itself. Every job is an event in Loki, kept 30 days, and every run is a trace in Tempo, kept 7. The CronJob asks Loki which runs it has and sends only the others, up to 6 days back, so it keeps no state here either.
+
 The token only reads. It is a fine-grained token of `bernats-homelab`, because one of the apps is private.
 
 ## Rejected alternatives
@@ -46,4 +48,6 @@ The token only reads. It is a fine-grained token of `bernats-homelab`, because o
 - **The month is the one of the release,** so the numbers of a past month change when a late fix arrives.
 - **The apps are measured from 2026-11-24.** Before, their versions were pushed to `main` without a pull request, so the releases of that November are also too few.
 - **After an edit of the description the job has to be run again by hand.** Starting the workflow on every edit would repeat the e2e.
+- **A pipeline event older than one hour before the newest one of its repository is never sent.** Loki would refuse it. It takes a run that ends between two readings of GitHub, and the second one failing, to lose any.
+- **A flaky job is one that failed and then passed when run again.** One that nobody runs again counts only as failed.
 - **The token expires.** Then the numbers stop, and the alert `delivery-stale` says so in Grafana, without an email.

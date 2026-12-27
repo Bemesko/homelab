@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Reads the releases of the homelab and of its apps from GitHub and sends the numbers to the collector (docs/adr/041).
+"""Reads the releases and the pipelines of the homelab and of its apps from GitHub, for the collector (docs/adr/041).
 
-It keeps nothing: every run computes the last 12 months again, so a day without a run loses nothing.
+It keeps nothing. The numbers of the releases are the last 12 months, computed again on every run. Of the pipelines it
+sends what Loki does not have yet, up to 6 days back: a day without a run loses nothing.
 
-  collect.py             sends the metrics to OTLP_ENDPOINT
-  collect.py --dry-run   prints them
+  collect.py             sends to OTLP_ENDPOINT
+  collect.py --dry-run   prints the metrics, and how many runs it would send
 
-Environment: GITHUB_TOKEN (read-only), HOMELAB_REPO (owner/name), OTLP_ENDPOINT (http://host:4318).
+Environment: GITHUB_TOKEN (read-only), HOMELAB_REPO (owner/name), OTLP_ENDPOINT (http://host:4318),
+LOKI_URL (http://host:3100; only asked which runs it has).
 Its output reaches Loki: names and counts only, nothing from inside a repository.
 """
 
@@ -16,14 +18,24 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import delivery
+import pipelines
 
+REST = "https://api.github.com/repos"
 GRAPHQL = "https://api.github.com/graphql"
 HISTORY = timedelta(days=365)
 PAGE = 50
+# Loki refuses lines older than 7 days (reject_old_samples_max_age).
+RUNS_DAYS = 6
+# Loki refuses a line that is older than the newest of its stream by more than this (half of max_chunk_age).
+LATE = timedelta(hours=1)
+# Of runs, in one request with their traces.
+BATCH = 20
 SECONDS = {"lead_time", "promotion_time", "recovery_time"}
 
 APPS_QUERY = """
@@ -72,6 +84,27 @@ def post(url: str, body: dict, headers: dict | None = None) -> dict:
     request = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", **(headers or {})})
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.loads(response.read() or b"{}")
+
+
+def get(url: str, headers: dict | None = None, **parameters) -> dict:
+    request = urllib.request.Request(f"{url}?{urllib.parse.urlencode(parameters)}", headers=headers or {})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return json.load(response)
+
+
+def github(path: str, **parameters) -> dict:
+    headers = {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "User-Agent": "homelab-delivery"}
+    return get(f"{REST}/{path}", headers, **parameters)
+
+
+def listed(path: str, field: str, **parameters) -> list[dict]:
+    found = []
+    for page in range(1, 11):  # GitHub gives at most 1000
+        items = github(path, per_page=100, page=page, **parameters)[field]
+        found += items
+        if len(items) < 100:
+            break
+    return found
 
 
 def ask(query: str, repo: str, **variables) -> dict:
@@ -133,7 +166,59 @@ def releases_of(repo: str, since: datetime) -> list[tuple]:
     return [(version, moment(node["publishedAt"])) for node in nodes if (version := delivery.version_of(node["tagName"]))]
 
 
-def collect(repo: str, now: datetime) -> list[tuple[str, dict, float]]:
+def runs_of(repo: str, now: datetime) -> list[dict]:
+    """The runs that ended, asked day by day: a week of them is over the 1000 of one search."""
+    days = [f"{now - timedelta(days=back):%Y-%m-%d}" for back in range(RUNS_DAYS + 1)]
+    found = [run for day in days for run in listed(f"{repo}/actions/runs", "workflow_runs", created=day)]
+    return [run for run in found if run["status"] == "completed"]
+
+
+def known_runs(now: datetime) -> dict[tuple[str, str, str], datetime]:
+    """{(repository, run, attempt): its end} of what Loki has."""
+    query = f'{{service_name="{pipelines.SERVICE}"}} | event="run"'
+    found = {}
+    for back in range(RUNS_DAYS + 2):
+        end = now - timedelta(days=back)
+        window = {"start": int((end - timedelta(days=1)).timestamp()) * 10**9, "end": int(end.timestamp()) * 10**9}
+        answer = get(f"{os.environ['LOKI_URL']}/loki/api/v1/query_range", query=query, limit=5000, **window)
+        for stream in answer["data"]["result"]:
+            labels = stream["stream"]
+            end = datetime.fromtimestamp(int(stream["values"][0][0]) // 10**9, timezone.utc)
+            found[labels["service_namespace"], labels["run_id"], labels["run_attempt"]] = end
+    return found
+
+
+def attempts_of(repo: str, run: dict) -> list[dict]:
+    jobs = [job for job in listed(f"{repo}/actions/runs/{run['id']}/jobs", "jobs", filter="all") if job["status"] == "completed"]
+    last = run["run_attempt"]
+    # The run has the result of its last attempt only.
+    results = {number: github(f"{repo}/actions/runs/{run['id']}/attempts/{number}")["conclusion"] for number in range(1, last)}
+    return pipelines.attempts(repo, run, jobs, {**results, last: run["conclusion"]})
+
+
+def send_pipelines(repos: list[str], now: datetime, dry_run: bool) -> None:
+    known = known_runs(now)
+    for repo in repos:
+        name = repo.split("/")[1]
+        # What is older than the newest line would be refused. It is also there already, even if the answer does not
+        # have it: Loki shows an old line only after writing it to disk, half an hour later.
+        ends = [end - LATE for (known_repo, _, _), end in known.items() if known_repo == name]
+        oldest = max([now - timedelta(days=RUNS_DAYS), *ends])
+        missing = [run for run in runs_of(repo, now) if pipelines.moment(run["updated_at"]) > oldest and (name, str(run["id"]), str(run["run_attempt"])) not in known]
+        # Up to 6 jobs at a time: the first time there are a thousand runs to ask about.
+        with ThreadPoolExecutor(6) as pool:
+            found = [attempt for attempts in pool.map(lambda run: attempts_of(repo, run), missing) for attempt in attempts]
+        new = [attempt for attempt in found if attempt["end"] > oldest and pipelines.key(attempt) not in known]
+        print(f"{name}: {len(new)} new runs", file=sys.stderr)
+        if new and not dry_run:
+            # The events last, and in one request: they are what says that the run was sent, and Loki wants them in order.
+            for start in range(0, len(new), BATCH):
+                send("traces", pipelines.traces_body(new[start : start + BATCH]), "rejectedSpans")
+            send("logs", pipelines.logs_body(new), "rejectedLogRecords")
+
+
+def collect(repo: str, now: datetime) -> tuple[list[tuple[str, dict, float]], list[str]]:
+    """The numbers of the releases, and the repositories."""
     # From the first day of a month: a month cut in the middle would show a wrong total.
     since = (now - HISTORY).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     files = ask(APPS_QUERY, repo)
@@ -144,7 +229,7 @@ def collect(repo: str, now: datetime) -> list[tuple[str, dict, float]]:
     }
     pulls = pulls_of(repo, since)
     print(f"read {len(pulls)} pull requests of the homelab and {len(apps)} apps", file=sys.stderr)
-    return delivery.measure(pulls, apps, now)
+    return delivery.measure(pulls, apps, now), [repo, *(app["repo"] for app in apps.values())]
 
 
 def otlp(points: list[tuple[str, dict, float]], now_ns: int) -> dict:
@@ -160,6 +245,13 @@ def otlp(points: list[tuple[str, dict, float]], now_ns: int) -> dict:
     return {"resourceMetrics": [{"resource": resource, "scopeMetrics": [{"scope": {"name": "delivery"}, "metrics": list(metrics.values())}]}]}
 
 
+def send(signal: str, body: dict, refused: str) -> None:
+    answer = post(f"{os.environ['OTLP_ENDPOINT']}/v1/{signal}", body)
+    # The collector answers 200 also when it refuses a part.
+    if count := int((answer.get("partialSuccess") or {}).get(refused, 0)):
+        raise RuntimeError(f"the collector refused {count} of the {signal}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dry-run", action="store_true", help="print the metrics instead of sending them")
@@ -167,17 +259,16 @@ def main() -> int:
     if not os.environ.get("GITHUB_TOKEN"):
         print("GITHUB_TOKEN is empty: the Secret github-delivery is missing (docs/adr/041)", file=sys.stderr)
         return 1
-    points = collect(os.environ.get("HOMELAB_REPO", "Bemesko/homelab"), datetime.now(timezone.utc))
+    now = datetime.now(timezone.utc)
+    points, repos = collect(os.environ.get("HOMELAB_REPO", "Bemesko/homelab"), now)
     if dry_run:
         for name, labels, value in points:
             print(f"{name}{json.dumps(labels)} {value:.0f}")
-        return 0
-    answer = post(f"{os.environ['OTLP_ENDPOINT']}/v1/metrics", otlp(points, time.time_ns()))
-    # The collector answers 200 also when it refuses a part.
-    if refused := int((answer.get("partialSuccess") or {}).get("rejectedDataPoints", 0)):
-        print(f"the collector refused {refused} points", file=sys.stderr)
-        return 1
-    print(f"sent {len(points)} points", file=sys.stderr)
+    else:
+        send("metrics", otlp(points, time.time_ns()), "rejectedDataPoints")
+        print(f"sent {len(points)} points", file=sys.stderr)
+    # After the releases: a problem here does not stop them.
+    send_pipelines(repos, now, dry_run)
     return 0
 
 

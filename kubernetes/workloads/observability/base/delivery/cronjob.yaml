@@ -1,4 +1,4 @@
-# Reads the pull requests and the releases from GitHub and sends the numbers to the otel-gateway (docs/adr/041).
+# Reads the pull requests, the releases and the runs of Actions from GitHub and sends them to the otel-gateway (docs/adr/041).
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -45,6 +45,9 @@ spec:
                 # The gateway, not the agent: the agent adds the name of the pod, which would make new series every hour.
                 - name: OTLP_ENDPOINT
                   value: http://otel-gateway.observability.svc:4318
+                # Only asked which runs it already has.
+                - name: LOKI_URL
+                  value: http://loki.observability.svc:3100
                 - name: GITHUB_TOKEN
                   valueFrom:
                     secretKeyRef:
