@@ -60,7 +60,8 @@ argument_specs:
           - {name: obsidian-vault, export: obsidian, namespace: obsidian, access_mode: ReadWriteOnce, read_only: false, write_test: true, capacity: 10Gi}
           - {name: natsidian-vault, export: natsidian, namespace: natsidian, access_mode: ReadWriteOnce, read_only: false, write_test: true, capacity: 10Gi}
           - {name: keepass-db, export: keepass, namespace: keepass, access_mode: ReadWriteOnce, read_only: false, write_test: true, capacity: 1Gi}
-          - {name: nextcloud-data, export: nextcloud, namespace: nextcloud, access_mode: ReadWriteOnce, read_only: false, write_test: true, capacity: 500Gi}
+          - {name: nextcloud-data, export: nextcloud, owner: 33, namespace: nextcloud, access_mode: ReadWriteOnce,
+             read_only: false, write_test: true, capacity: 500Gi}
           - {name: nextcloud-ssd, export: photos, namespace: nextcloud, access_mode: ReadOnlyMany, read_only: true, write_test: false, capacity: 1Ti}
           - {name: home-assistant-config, export: home_assistant, namespace: home-assistant, access_mode: ReadWriteOnce,
              read_only: false, write_test: true, capacity: 5Gi}
@@ -76,6 +77,9 @@ argument_specs:
             type: str
             required: true
             choices: [photos, data, obsidian, natsidian, keepass, nextcloud, home_assistant, backups]
+          owner:
+            description: The uid and gid the files must have on the NAS, when the app cannot use the ones of the person who owns them
+            type: int
           namespace:
             type: str
             required: true
