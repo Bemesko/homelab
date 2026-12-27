@@ -2788,7 +2788,7 @@
         "defaults": {
           "color": {
             "mode": "fixed",
-            "fixedColor": "blue"
+            "fixedColor": "red"
           },
           "min": 0,
           "decimals": 0,
@@ -2846,7 +2846,7 @@
         "defaults": {
           "color": {
             "mode": "fixed",
-            "fixedColor": "blue"
+            "fixedColor": "red"
           },
           "min": 0,
           "decimals": 0,
@@ -2905,7 +2905,7 @@
         "defaults": {
           "color": {
             "mode": "fixed",
-            "fixedColor": "blue"
+            "fixedColor": "yellow"
           },
           "min": 0,
           "decimals": 0,
@@ -2963,7 +2963,7 @@
         "defaults": {
           "color": {
             "mode": "fixed",
-            "fixedColor": "blue"
+            "fixedColor": "yellow"
           },
           "min": 0,
           "decimals": 0,
