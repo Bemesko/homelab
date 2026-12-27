@@ -28,7 +28,7 @@ The CI job `fixes-release` refuses a pull request that looks like a fix of somet
 
 ### The cluster only suggests
 
-Someone can forget to declare a failure. So the CronJob also asks Prometheus what got worse in the two hours after each release: an Application that ArgoCD calls Degraded, or a journey that burns its error budget. `is_suspect()` in `suspects.py` says when that is enough, and the dashboard lists the release. It never enters the rate: a person confirms it with `Fixes-release:`, or dismisses it with `Release-ok: <why>` in the description of the release.
+Someone can forget to declare a failure. So the CronJob also asks Prometheus what got worse in the two hours after each release: an Application that is Degraded or was not deployed, a container that cannot run, or a journey that burns its error budget. Merges come in bursts, so time alone blames the wrong one: the release also has to change what broke, or something it needs, and of two the later one is listed. When many unrelated things break together, the node stalled and nobody is blamed. The rule is `is_suspect()` in `suspects.py`. It never enters the rate: a person confirms it with `Fixes-release:`, or dismisses it with `Release-ok: <why>` in the description of the release.
 
 The suspects are computed again each time too, so a new rule also judges the last 30 days.
 

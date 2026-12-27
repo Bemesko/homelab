@@ -21,6 +21,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -40,11 +41,19 @@ LATE = timedelta(hours=1)
 BATCH = 20
 SECONDS = {"lead_time", "promotion_time", "recovery_time", "suspect"}
 
-# What was bad, minute by minute. The names of the series come from the alerts argocd-app-unhealthy and slo-fast-burn.
+# What was bad, minute by minute. The names of the series come from the alerts of the same things (base/alerts).
+# [90s]: a sample comes every 60s, and without a range Prometheus repeats the last one for 5 minutes.
 BAD = {
-    "application": 'count by (name) (argocd_app_info{health_status="Degraded"})',
+    "application": 'count by (name) (last_over_time(argocd_app_info{health_status="Degraded"}[90s]))',
+    # A paused Application is out of sync because someone wants it so.
+    "sync": 'count by (name) (last_over_time(argocd_app_info{sync_status!="Synced"}[90s])) unless on (name) (max by (name) (homelab_argocd_app_paused) == 1)',
+    # The other reasons (ContainerCreating, PodInitializing) are of any pod that starts.
+    "pod": 'max by (namespace, pod) (last_over_time(kube_pod_container_status_waiting_reason{reason=~"CrashLoopBackOff|.*Err.*|ImagePullBackOff|InvalidImageName"}[90s])) > 0',
     "journey": 'max by (sloth_service) (slo:sli_error:ratio_rate5m{tier="journey"} / on(sloth_id) group_left slo:error_budget:ratio) > 14.4',
 }
+APPLICATIONS = "count by (name) (last_over_time(argocd_app_info[30d]))"
+# What a Deployment, a StatefulSet or a Job adds to its name: another at each release.
+POD_SUFFIX = re.compile(r"-[0-9a-f]{6,10}-[a-z0-9]{5}$|-[0-9]+(-[a-z0-9]{5})?$|-[a-z0-9]{5}$")
 
 APPS_QUERY = """
 query($owner: String!, $name: String!) {
@@ -225,34 +234,59 @@ def send_pipelines(repos: list[str], now: datetime, dry_run: bool) -> None:
             send("logs", pipelines.logs_body(new), "rejectedLogRecords")
 
 
+def prometheus(path: str, **parameters) -> list[dict]:
+    return get(f"{os.environ['PROMETHEUS_URL']}/api/v1/{path}", **parameters)["data"]["result"]
+
+
+def name_in(labels: dict[str, str]) -> str:
+    if "pod" in labels:
+        return f"{labels['namespace']}/{POD_SUFFIX.sub('', labels['pod'])}"
+    return labels.get("name") or labels["sloth_service"]
+
+
 def bad_around(merged: datetime) -> dict[tuple[str, str], set[datetime]]:
     """{(source, name): the minutes in which it was bad}, from an hour before a merge until two hours after it."""
     window = {"start": int((merged - suspects.BEFORE).timestamp()), "end": int((merged + suspects.AFTER).timestamp()), "step": int(suspects.STEP.total_seconds())}
     found = {}
     for source, query in BAD.items():
-        answer = get(f"{os.environ['PROMETHEUS_URL']}/api/v1/query_range", query=query, **window)
-        for series in answer["data"]["result"]:
-            (name,) = series["metric"].values()
-            found[source, name] = {datetime.fromtimestamp(float(at), timezone.utc) for at, _ in series["values"]}
+        for series in prometheus("query_range", query=query, **window):
+            # The old pod and the new one are the same workload.
+            minutes = found.setdefault((source, name_in(series["metric"])), set())
+            minutes |= {datetime.fromtimestamp(float(at), timezone.utc) for at, _ in series["values"]}
     return found
 
 
 def suspected(pulls: list[dict], apps: dict[str, dict], now: datetime, show=lambda *_: None) -> list[tuple[str, dict, float]]:
-    """One point for each reason to suspect a release that nobody declared as failed, or as fine. Its value is how long it was bad."""
+    """One point for each suspect that nobody declared as failed, or as fine. Its value is the longest time something was bad."""
     repos = {name: app["repo"] for name, app in apps.items()}
     broken, _ = delivery.outcome(pulls, apps)
-    points = []
+    known = {series["metric"]["name"] for series in prometheus("query", query=APPLICATIONS)}
+    kinds, candidates = {}, []
     for release in pulls:
         kind = delivery.kind_of(release["title"], release["branch"], release["files"], repos)
         # Only when the two hours are over, and as far back as Prometheus goes.
         if kind not in suspects.KINDS or not suspects.AFTER <= now - release["merged"] <= delivery.WINDOW - suspects.BEFORE:
             continue
-        for signal in suspects.signals(release, bad_around(release["merged"])):
+        kinds[release["number"]] = kind
+        for signal in suspects.signals(release, bad_around(release["merged"]), known):
             suspect = suspects.is_suspect(signal)
             show(release["number"], signal, suspect)
-            if suspect and release["number"] not in broken and not suspects.dismissed(release):
-                labels = {"release": str(release["number"]), "title": release["title"], "kind": kind, "merged": f"{release['merged']:%Y-%m-%d %H:%M}", "source": signal.source, "name": signal.name}
-                points.append(("suspect", labels, signal.lasted.total_seconds()))
+            if suspect:
+                candidates.append((release, signal))
+    # The ones already judged leave only after this: they explain a problem better than their neighbours.
+    reasons = defaultdict(list)
+    for release, signal in suspects.closest(candidates):
+        reasons[release["number"]].append(signal)
+    points = []
+    for release in pulls:
+        number = release["number"]
+        if number in reasons and number not in broken and not suspects.dismissed(release):
+            found = reasons[number]
+            labels = {
+                "release": str(number), "title": release["title"], "kind": kinds[number], "merged": f"{release['merged']:%Y-%m-%d %H:%M}",
+                "what": suspects.summary(found), "relation": min((signal.relation for signal in found), key=suspects.RELATIONS.index),
+            }  # fmt: skip
+            points.append(("suspect", labels, max(signal.lasted for signal in found).total_seconds()))
     return points
 
 
@@ -316,7 +350,7 @@ def main() -> int:
         points = suspected(pulls, apps, now)
         if points:
             send("metrics", otlp(points, time.time_ns()), "rejectedDataPoints")
-        print(f"{len({labels['release'] for _, labels, _ in points})} suspects", file=sys.stderr)
+        print(f"{len(points)} suspects", file=sys.stderr)
     return 0
 
 

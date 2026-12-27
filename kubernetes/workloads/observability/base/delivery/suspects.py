@@ -11,31 +11,59 @@ from datetime import datetime, timedelta
 BEFORE = timedelta(hours=1)
 AFTER = timedelta(hours=2)
 STEP = timedelta(minutes=1)
+# A container in a crash loop runs for a moment between two waits: it is still the same problem.
+GAP = timedelta(minutes=3)
 # What `make apply` deploys changes the machine at another time, which nobody knows here.
 KINDS = ("app", "dependency", "platform")
 
-OWN_FILE = re.compile(r"kubernetes/(?:apps/templates|apps/catalog|values|workloads)/([\w-]+)")
+# From the closest relation of a release with what was bad to the farthest.
+OWN, DEPENDS, UNRELATED = "own", "depends", "unrelated"
+RELATIONS = (OWN, DEPENDS, UNRELATED)
+
+OWN_FILE = re.compile(r"kubernetes/(?:apps/templates|apps/catalog|values|workloads/apps|workloads(?!/apps/))/([\w-]+)")
 VERSIONS = "kubernetes/apps/values.yaml"
+# The chart of the root Application, which creates all the others.
+ROOT, ROOT_FILES = "root", "kubernetes/apps/"
 DISMISSED = re.compile(r"^[ \t]*release-ok:[ \t]*\S", re.IGNORECASE | re.MULTILINE)
+
+# The Applications behind each journey whose SLO has another name than its Application (base/slos/specs).
+JOURNEYS = {
+    "data-protection": {"backup", "barman-cloud-plugin", "cloudnative-pg", "rustfs"},
+    "files": {"nextcloud"},
+    "notes": {"obsidian", "natsidian"},
+    "observability": {"grafana", "prometheus", "otel-agent", "otel-gateway"},
+    "photos": {"immich"},
+    "secrets": {"keepass"},
+    "sso": {"tsidp"},
+}
+# A change in one of these can break any other: network, sign-in, databases, deploys.
+SHARED = {"app-sets", "appprojects", "argocd", "cloudnative-pg", "coredns-custom", "external-apps", "reloader", "tailscale-operator", "tsidp"}
+SHARED_FILES = "kubernetes/platform/"
+# These only break each other, and the journey of the same name.
+OBSERVABILITY = {"grafana", "loki", "observability", "opencost", "otel-agent", "otel-gateway", "prometheus", "tempo"}
 
 
 @dataclass(frozen=True)
 class Signal:
     """Something that was bad in the two hours after a release."""
 
-    source: str  # "application" (ArgoCD says Degraded) or "journey" (burns its error budget at 14.4x or more)
-    name: str  # the Application, or the service of the SLO
-    touched: bool  # the release changes this Application. A journey counts only when it has the name of one
+    source: str  # "application" (Degraded), "sync" (not deployed), "pod" (a container cannot run), "journey" (burns its error budget)
+    name: str  # the Application, namespace/workload, or the service of the SLO
+    relation: str  # of the release with it: "own" (changes it), "depends" (changes what it needs) or "unrelated"
     after: timedelta  # from the merge until it was first bad
-    lasted: timedelta  # how long it was bad in the two hours, up to 5 minutes too long
+    lasted: timedelta  # the longest time it was bad without a pause in the two hours
     before: timedelta  # how long it was bad in the hour before the merge
-    together: int  # how many others of the same source were bad at the same time: many when the whole node stalls
+    together: int  # how many others of the same source, unrelated to the release, were bad at the same time: many when the node stalls
 
 
 def is_suspect(signal: Signal) -> bool:
     """Whether this signal alone makes its release a suspect."""
-    # TODO(owner): the rule, in 5 to 10 lines.
-    return False
+    if signal.relation == UNRELATED or signal.before or signal.lasted < timedelta(minutes=10):
+        return False
+    # Almost anything depends on the shared parts: only what broke soon after them.
+    if signal.relation == DEPENDS and signal.after > timedelta(minutes=30):
+        return False
+    return signal.together < 3
 
 
 def words(name: str) -> str:
@@ -43,31 +71,82 @@ def words(name: str) -> str:
     return "".join(sorted(name.lower().split("-")))
 
 
-def touches(pull: dict, name: str) -> bool:
-    """Whether the release changes the Application, by the names of the files, and by the title when it is a version."""
+def is_or_part_of(name: str, application: str) -> bool:
+    """immich-database is part of immich, and grocery-ops-platform of grocery-ops."""
+    return name == application or name.startswith(f"{application}-")
+
+
+def changed_by(pull: dict, known: set[str]) -> set[str]:
+    """The Applications that the release changes: by its files, and by its title when it is a version. `known` are all their names."""
     changed = {match.group(1) for path in pull["files"] if (match := OWN_FILE.match(path))}
-    # kubernetes/workloads/immich has immich-database too.
-    if any(name == own or name.startswith(f"{own}-") for own in changed):
-        return True
-    return VERSIONS in pull["files"] and words(name) in {words(word) for word in re.findall(r"[\w-]+", pull["title"])}
+    if VERSIONS in pull["files"]:
+        titled = {words(word) for word in re.findall(r"[\w-]+", pull["title"])}
+        changed |= {name for name in known if words(name) in titled}
+    if any(path.startswith(ROOT_FILES) for path in pull["files"]):
+        changed.add(ROOT)
+    return changed
 
 
-def signals(pull: dict, bad: dict[tuple[str, str], set[datetime]]) -> list[Signal]:
+def relation(pull: dict, source: str, name: str, known: set[str]) -> str:
+    changed = changed_by(pull, known)
+    # The namespace of a pod is its Application, except for the ones that share one: there its own name tells.
+    names = set(name.split("/")) if source == "pod" else JOURNEYS.get(name, {name}) if source == "journey" else {name}
+    if any(is_or_part_of(one, application) for one in names for application in changed):
+        return OWN
+    if changed & SHARED or any(path.startswith(SHARED_FILES) for path in pull["files"]):
+        return DEPENDS
+    if changed & OBSERVABILITY and any(is_or_part_of(one, other) for one in names for other in OBSERVABILITY):
+        return DEPENDS
+    return UNRELATED
+
+
+def longest(minutes: set[datetime]) -> timedelta:
+    """The longest stretch. Not the sum: several short syncs of releases merged one after the other are not a long one."""
+    ordered = sorted(minutes)
+    best, start = STEP, ordered[0]
+    for previous, current in zip(ordered, ordered[1:]):
+        if current - previous > GAP:
+            start = current
+        best = max(best, current - start + STEP)
+    return best
+
+
+def signals(pull: dict, bad: dict[tuple[str, str], set[datetime]], known: set[str]) -> list[Signal]:
     """What was bad after the merge. `bad` is {(source, name): the minutes in which it was}."""
     merged = pull["merged"]
-    later = {key: {minute for minute in minutes if minute >= merged} for key, minutes in bad.items()}
+    later = {key: found for key, minutes in bad.items() if (found := {minute for minute in minutes if minute >= merged})}
+    relations = {key: relation(pull, *key, known) for key in later}
     found = []
     for (source, name), minutes in later.items():
-        if not minutes:
-            continue
+        others = [other for other in later if other[0] == source and other[1] != name and relations[other] == UNRELATED]
         found.append(Signal(
-            source, name, touches(pull, name),
+            source, name, relations[source, name],
             after=min(minutes) - merged,
-            lasted=len(minutes) * STEP,
+            lasted=longest(minutes),
             before=len(bad[source, name] - minutes) * STEP,
-            together=sum(1 for other, others in later.items() if other[0] == source and other[1] != name and others & minutes),
+            together=sum(1 for other in others if later[other] & minutes),
         ))  # fmt: skip
-    return sorted(found, key=lambda signal: (signal.after, signal.name))
+    return sorted(found, key=lambda signal: (signal.after, signal.source, signal.name))
+
+
+def closest(suspected: list[tuple[dict, Signal]]) -> list[tuple[dict, Signal]]:
+    """Without the releases that have a better one for the same problem: merged later and still before it began, and at least as related."""
+
+    def better(pull: dict, signal: Signal, other: dict, theirs: Signal) -> bool:
+        return (
+            (theirs.source, theirs.name) == (signal.source, signal.name)
+            and pull["merged"] < other["merged"] <= pull["merged"] + signal.after
+            and RELATIONS.index(theirs.relation) <= RELATIONS.index(signal.relation)
+        )
+
+    return [(pull, signal) for pull, signal in suspected if not any(better(pull, signal, *other) for other in suspected)]
+
+
+def summary(found: list[Signal]) -> str:
+    """What was bad, the closest to the release first."""
+    ordered = sorted(found, key=lambda signal: (RELATIONS.index(signal.relation), signal.after))
+    names = [f"{signal.name} ({signal.source})" for signal in ordered[:4]]
+    return ", ".join(names) + (f" and {len(ordered) - 4} more" if len(ordered) > 4 else "")
 
 
 def dismissed(pull: dict) -> bool:
