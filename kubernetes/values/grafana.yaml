@@ -29,10 +29,10 @@ initChownData:
 resources:
   requests:
     cpu: 50m
-    memory: 192Mi
+    memory: 480Mi
   # 256Mi got OOMKilled right at startup (Grafana 13 database migrations).
   limits:
-    memory: 512Mi
+    memory: 768Mi
 
 grafana.ini:
   analytics:
@@ -56,6 +56,9 @@ grafana.ini:
     prometheus_target_datasource_uid: prometheus
 
 sidecar:
+  resources:
+    requests: {memory: 96Mi}
+    limits: {memory: 256Mi}
   image:
     # renovate: image=quay.io/kiwigrid/k8s-sidecar
     tag: 2.14.3@sha256:52d311dcedd587421a236c4d6c621f05614c40a51386e955e0699dca97ec0880
