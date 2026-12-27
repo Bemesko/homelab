@@ -35,7 +35,7 @@ The hook still blocks any task that changes Tailscale, SSH, the firewall or the 
 
 ## Consequences
 
-- **The Pi is now the single point of failure**, as the PC was. What changes is that it can be rebuilt from the repo and the password manager ([runbook](../runbooks/control-node.md#rebuild-runbook)), and that its failures are visible: the collector reports metrics, and `control-node-silent` fires when it stops.
+- **The Pi is now the single point of failure**, as the PC was. What changes is that it can be rebuilt from the repo and the password manager ([runbook](../runbooks/rebuild-control-node.md)), and that its failures are visible: the collector reports metrics, and `control-node-silent` fires when it stops.
 - **The age private key is in clear on an SD card.** Anyone with the card can decrypt every secret that lists the Pi, and that includes `ansible/secrets/secrets.sops.yaml`: the cluster's age private key, the Tailscale OAuth client, the GitHub App key and the GHCR token are all readable from the Pi. Only the recovery key stays off it. Accepted for a device in the house; a passphrase or a hardware key is out of scope.
 - **A rebuilt Pi is a new identity.** It generates a new SSH key and age identity, so rebuilding means adding its age public key to `.sops.yaml`, running `sops updatekeys` with the recovery key, running `make control-access` and removing the old Pi by hand.
 - **Pre-auth key lifetime.** A single tagged key is used at the first login; a rebuild needs a valid key (or a new one in `secrets.sops.yaml`).

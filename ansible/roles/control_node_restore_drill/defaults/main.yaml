@@ -1,5 +1,5 @@
 # The weekly restore drill (docs/adr/035). Off until a drill run by hand has passed:
-# see "Scheduled drill" in docs/runbooks/restore-postgres.md.
+# `make restore-drill APP=<app>`. Turning it on or off goes with `isPaused` in alerts/restore.yaml.
 control_node_restore_drill_enabled: false
 # Namespaces of the databases to drill, one after the other. Each one needs its own alert in alerts/restore.yaml.
 control_node_restore_drill_apps: [grocery-ops]

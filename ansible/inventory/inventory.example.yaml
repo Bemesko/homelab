@@ -1,5 +1,7 @@
 # Copy to ansible/inventory/local.yaml (ignored by git) and fill it in.
 # Use the short MagicDNS name, not the *.ts.net FQDN.
+# A new machine needs a key on the hosts first: `ssh-copy-id <user>@<host>`. After that, `make control-access`.
+# The policy of the tailnet that all this needs: infra/tailscale/policy.example.hujson.
 all:
   children:
     k3s_server:
@@ -7,7 +9,8 @@ all:
         notebook:
           ansible_host: <magicdns-hostname>
           ansible_user: <user>
-          # NAS (openmediavault) with the Immich NFS exports; see docs/runbooks/immich.md.
+          # NAS (openmediavault) with the NFS exports. Fill it in before the first apply: a PVC cannot
+          # change its volume. If an export is missing, the apply says what to create in the UI.
           # They live on the host, not in the group `vars:`: inventory group variables
           # lose to ansible/group_vars/all (where the default is false).
           nas_storage_enabled: true
@@ -33,6 +36,7 @@ all:
           otel_host_agent_enabled: true
           otel_host_agent_endpoint: <gateway-magicdns-name>:4317
           # Wake-on-LAN (issue #23, ADR 018): the wired MAC and the LAN address the control node pings.
+          # Acer A515-51G: BIOS (F2) > Main > Wake on LAN. Only the cable wakes it, not Wi-Fi.
           wol_sender_mac: <wired-mac-aa:bb:cc:dd:ee:ff>
           wol_sender_address: <lan-ip>
           # Claude Code in Remote Control mode as a service of the dedicated `claude` user (ADR 026).
@@ -56,6 +60,7 @@ all:
     # Cloud worker nodes (issue #44, ADR 029): free-tier a VM created by `make oracle-apply`
     # (the cloud-init puts them on the tailnet). They join the notebook's k3s as agents; nothing runs on
     # them unless it tolerates the node.homelab/location=cloud taint. Needs k3s_agent_token in the secrets.
+    # The first apply restarts k3s on the notebook once. `make cloud-remove NODE=<host>` takes one out.
     k3s_agent:
       hosts:
         oracle-a1:
@@ -70,7 +75,8 @@ all:
         control:
           ansible_host: <control-node-magicdns-hostname>
           ansible_user: <user>
-          # Sends the Wake-on-LAN packets after a boot (issue #23, ADR 018).
+          # Sends the Wake-on-LAN packets after a boot (issue #23, ADR 018). Its own power adapter goes in the wall, not in a
+          # UPS nor in a USB port: the Pi has to lose power with the house.
           wol_sender_enabled: true
           # Probes behind the SLOs (ADR 024). Keep the names: the SLO specs select on them.
           # The apps of the catalog (kubernetes/apps/catalog, ADR 033) are not listed here: their probes (`<app>` on /readyz,
@@ -114,7 +120,9 @@ all:
           nas_syncthing_enabled: true
           # Lid, sleep and battery guard (ADR 012).
           nas_power_enabled: true
-          # Wake-on-LAN (issue #23, ADR 018): the wired MAC and the LAN address the control node pings.
+          # Wake-on-LAN (issue #23, ADR 018): the wired MAC and the LAN address the control node pings, which must not
+          # change. ThinkPad T400: BIOS (F1) > Config > Network > Wake On LAN. OMV: Network > Interfaces, static IP outside the
+          # range of the router and Wake on LAN ticked. Keep its battery in: it does not wake if it lost power while running.
           wol_sender_mac: <wired-mac-aa:bb:cc:dd:ee:ff>
           wol_sender_address: <lan-ip>
           # State (config, keys, index) on the data disk, off the USB stick.

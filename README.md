@@ -80,6 +80,11 @@ The versions are in [`kubernetes/apps/values.yaml`](kubernetes/apps/values.yaml)
 | `make move-app` | Stop APP, prove its backup and let go of it, ready to merge pull request PR (moves it to the catalog) |
 | `make move-app-finish` | After the merge: check APP's data in the new database, back it up, put the old one to sleep |
 | `make move-app-undo` | Instead of the merge: start APP again on the old database |
+| `make sso` | Make the clients of the sign-in for every app (ARGS="--owner &lt;vault>=&lt;e-mail>" the first time, --rotate for new ones) |
+| `make app-secrets` | Make the secrets of APP, from its catalog file (ARGS=--commit commits them) |
+| `make nextcloud-secrets` | Set the names Nextcloud answers for and the key of its backups (LAN_DOMAIN=&lt;name>.duckdns.org) |
+| `make network-check` | Check that the laptop uses the cable and that the node has its tailnet address (read-only) |
+| `make cloud-remove` | Take the cloud node NODE out of the cluster and remove its agent (asks for confirmation) |
 | `make kubeconfig` | Update ~/.kube/notebook.yaml |
 | `make control-access` | Authorize the control node's SSH keys on the hosts (add only; issue #32) |
 | `make control-node` | Configure the control node (Raspberry Pi; base, Tailscale, keys, toolchain; issue #32) |
@@ -133,12 +138,13 @@ Hooks from other projects: `trailing-whitespace`, `end-of-file-fixer`, `mixed-li
 | [`ansible`](ansible) | playbooks and roles that configure the machines |
 | [`docs/adr`](docs/adr) | the decisions and their reasons |
 | [`docs/post-mortem`](docs/post-mortem) | incidents and what they taught |
-| [`docs/runbooks`](docs/runbooks) | procedures done by hand |
+| [`docs/runbooks`](docs/runbooks) | what to do when the tools are down, and moves not finished yet |
 | [`hosts`](hosts) | files applied by hand on the NAS |
 | [`infra/cloud-init`](infra/cloud-init) | first boot of the cloud workers |
 | [`infra/github`](infra/github) | branch rules (OpenTofu) |
 | [`infra/hetzner`](infra/hetzner) | off-site backup box (OpenTofu) |
 | [`infra/oracle`](infra/oracle) | cloud worker (OpenTofu) |
+| [`infra/tailscale`](infra/tailscale) | what the policy of the tailnet needs, applied by hand |
 | [`kubernetes/apps`](kubernetes/apps) | what ArgoCD installs (app-of-apps chart), with the chart versions and the app catalog |
 | [`kubernetes/bootstrap`](kubernetes/bootstrap) | the first ArgoCD Application |
 | [`kubernetes/platform`](kubernetes/platform) | what an app from another repo gets: database, address, sign-in, telemetry |

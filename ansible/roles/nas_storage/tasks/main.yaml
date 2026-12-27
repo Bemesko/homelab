@@ -30,6 +30,14 @@
   vars:
     nas_storage_exported: "{{ nas_storage_showmount.stdout_lines | map('split') | map('first') | list }}"
     nas_storage_wanted: "{{ nas_storage_volumes | map(attribute='export') | map('extract', nas_storage_exports) | list }}"
+    # What to type in the UI for each missing export.
+    nas_storage_missing: |-
+      {{ '' }}
+      {% for volume in nas_storage_volumes | unique(attribute='export') if nas_storage_exports[volume.export] not in nas_storage_exported %}
+      - {{ nas_storage_exports[volume.export] }}: {{ volume.read_only | ternary('Read-only', 'Read/Write') }}, options {{ '' -}}
+        subtree_check,all_squash,anonuid={{ volume.owner | default('<uid of the owner of the files>') }},{{ '' -}}
+        anongid={{ volume.owner | default('<gid>') }}
+      {% endfor %}
   ansible.builtin.assert:
     that:
       - nas_storage_showmount.rc == 0
@@ -38,7 +46,10 @@
       Missing NFS exports on {{ nas_storage_host }}
       (found: {{ nas_storage_exported | default([]) }};
       error: {{ nas_storage_showmount.stderr | default('', true) or nas_storage_showmount.msg | default('') }}).
-      Create them in the OpenMediaVault UI as described in docs/runbooks/immich.md.
+      In the openmediavault UI, enable NFS (Services > NFS > Settings), create the shared folder (Storage > Shared Folders;
+      inside the replicated folder when it has data that exists nowhere else) and the share (Services > NFS > Shares) with
+      the client {{ tailscale_check_ips | default(['<Tailscale IP of the laptop>']) | first }}/32. Then apply the changes.
+      {{ nas_storage_missing }}
   when: nas_storage_nfs_client.stat.exists
 
 # Temporary mount with the same options as the PVs: catches a wrong squash/permission

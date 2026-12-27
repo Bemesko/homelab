@@ -82,29 +82,10 @@ Why things are the way they are, one record (ADR) per decision. The first of eac
 ## Runbooks
 
 <!-- generated:runbooks -->
-- [App secrets (KSOPS)](runbooks/app-secrets.md)
-- [Claude Code on the laptop (Remote Control)](runbooks/claude-code.md)
-- [Cloud worker nodes (free tiers)](runbooks/cloud-nodes.md)
-- [Control node (Raspberry Pi)](runbooks/control-node.md)
-- [Apps from other repos](runbooks/external-apps.md)
-- [First setup](runbooks/first-setup.md)
-- [Branch rules (GitHub)](runbooks/github-rules.md)
-- [Home Assistant (bridge for the Alexa shopping list)](runbooks/home-assistant.md)
-- [Immich (photos from the NAS)](runbooks/immich.md)
-- [KeePassXC in the browser (the database on the NAS)](runbooks/keepass.md)
 - [Move an app with data to the catalog](runbooks/move-app-to-catalog.md)
-- [Move the data of a program to its fixed disk](runbooks/move-to-fixed-disk.md)
-- [Nextcloud (files from the NAS)](runbooks/nextcloud.md)
-- [Notebook network (wired first)](runbooks/notebook-network.md)
-- [Observability (OpenTelemetry + Grafana)](runbooks/observability.md)
-- [Obsidian in the browser (vaults on the NAS)](runbooks/obsidian.md)
 - [NAS off-site backup (restic → Hetzner Storage Box)](runbooks/offsite-backup.md)
-- [Postgres backups](runbooks/postgres-backups.md)
-- [Restore a Postgres database from its backups](runbooks/restore-postgres.md)
-- [Single sign-on (tsidp)](runbooks/single-sign-on.md)
-- [Syncthing on the NAS](runbooks/syncthing.md)
-- [Troubleshooting](runbooks/troubleshooting.md)
-- [Wake-on-LAN (hosts back after a power cut)](runbooks/wake-on-lan.md)
+- [Rebuild the control node](runbooks/rebuild-control-node.md)
+- [Restore a Postgres database](runbooks/restore-postgres.md)
 <!-- /generated -->
 
 ## Post mortems

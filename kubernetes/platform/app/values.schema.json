@@ -32,28 +32,35 @@
       ],
       "properties": {
         "repoURL": {
+          "description": "Repository of the app: public, of bernats-homelab or Bemesko",
           "type": "string",
           "pattern": "^https://github\\.com/(bernats-homelab|Bemesko)/[A-Za-z0-9._-]+$"
         },
         "targetRevision": {
+          "description": "Release tag, vX.Y.Z",
           "type": "string",
           "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
         },
         "imageDigest": {
+          "description": "Digest of the image built from that tag",
           "type": "string",
           "pattern": "^sha256:[a-f0-9]{64}$"
         },
         "host": {
+          "description": "Name on the tailnet; the default is the name of the file",
           "$ref": "#/definitions/dnsLabel"
         },
         "sso": {
+          "description": "Sign-in with Tailscale in front of the app; on by default",
           "type": "boolean"
         },
         "ssoReason": {
+          "description": "Why the app has no sign-in; required with `sso: false`",
           "type": "string",
           "minLength": 10
         },
         "secrets": {
+          "description": "Secrets of the app itself: each <name> is the Secret <app>-<name>",
           "type": "array",
           "uniqueItems": true,
           "minItems": 1,
@@ -71,18 +78,22 @@
           }
         },
         "database": {
+          "description": "Postgres with a backup that cannot be turned off; `{}` takes the defaults",
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "size": {
+              "description": "Size of the volume",
               "type": "string",
               "pattern": "^[0-9]+(Mi|Gi|Ti)$"
             },
             "backupSchedule": {
+              "description": "When the daily backup runs (cron with seconds)",
               "type": "string",
               "pattern": "^([0-9*/,-]+ ){5}[0-9*/,A-Za-z?-]+$"
             },
             "restoreFrom": {
+              "description": "Old cluster whose backup this one starts from; only read when it is created",
               "$ref": "#/definitions/dnsLabel"
             }
           }

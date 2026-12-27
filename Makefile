@@ -48,7 +48,7 @@ GITHUB_DIR := infra/github
 GITHUB_TOFU := sops exec-env $(GITHUB_DIR)/secrets.sops.yaml
 
 .PHONY: help docs deps lint test-changed test-unit test-render test check-inventory plan apply idempotency kernel-upgrade kubeconfig control-access control-node reset \
-	restore restore-drill restore-clean move-app move-app-finish move-app-undo tofu-plan tofu-apply backup-secret github-plan github-apply oracle-plan oracle-apply
+	restore restore-drill restore-clean move-app move-app-finish move-app-undo sso app-secrets nextcloud-secrets network-check cloud-remove tofu-plan tofu-apply backup-secret github-plan github-apply oracle-plan oracle-apply
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -124,6 +124,25 @@ move-app-finish: ## After the merge: check APP's data in the new database, back 
 
 move-app-undo: ## Instead of the merge: start APP again on the old database
 	$(MOVE_APP) -e app_move_mode=undo $(JOURNAL)
+
+# The secrets are made on the control node, where the age key is. ARGS has the options of each script (see its header).
+TAILNET = $(shell tailscale status --json | jq -r .MagicDNSSuffix)
+
+sso: ## Make the clients of the sign-in for every app (ARGS="--owner <vault>=<e-mail>" the first time, --rotate for new ones)
+	./scripts/sso-clients.sh $(TAILNET) $(ARGS)
+
+app-secrets: ## Make the secrets of APP, from its catalog file (ARGS=--commit commits them)
+	./scripts/app-secrets.sh $(APP) $(ARGS)
+
+nextcloud-secrets: ## Set the names Nextcloud answers for and the key of its backups (LAN_DOMAIN=<name>.duckdns.org)
+	./scripts/nextcloud-secrets.sh nextcloud.$(TAILNET) nextcloud.$(LAN_DOMAIN)
+
+network-check: check-inventory ## Check that the laptop uses the cable and that the node has its tailnet address (read-only)
+	cd ansible && $(PLAYBOOK) network-check.yaml
+
+cloud-remove: check-inventory ## Take the cloud node NODE out of the cluster and remove its agent (asks for confirmation)
+	@test -n "$(NODE)" || { echo "NODE=<host of the k3s_agent group>"; exit 1; }
+	cd ansible && $(PLAYBOOK) remove-agent.yaml --limit "$(NODE)" -e reset_agent_drain=true
 
 kubeconfig: check-inventory ## Update ~/.kube/notebook.yaml
 	cd ansible && $(PLAYBOOK) site.yaml --tags kubeconfig $(JOURNAL)

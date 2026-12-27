@@ -1,3 +1,6 @@
+# A new repository: `gh repo edit <owner>/<repo> --add-topic homelab-managed`, then `make github-apply` on the control node
+# and a pull request with the new terraform.tfstate.
+#
 # Repositories in scope = public ones carrying the topic. `is:public` is deliberate: on a Free
 # organization GitHub does not enforce rulesets on private repositories (bernats-finances-v4), so
 # creating one there would fail or give a false sense of protection.

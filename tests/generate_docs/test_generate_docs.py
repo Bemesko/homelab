@@ -38,6 +38,22 @@ class BlocksTest(unittest.TestCase):
 
 
 class SourcesTest(unittest.TestCase):
+    def test_a_field_without_a_description_is_refused(self):
+        inner = {"properties": {"size": {"description": "Size"}}, "description": "Postgres"}
+        self.assertEqual(
+            docs.fields({"required": ["db"], "properties": {"db": inner}}),
+            [("`db`", "Postgres", "yes"), ("`db.size`", "Size", "")],
+        )
+        with self.assertRaises(docs.SourceError):
+            docs.fields({"properties": {"host": {"type": "string"}}})
+
+    def test_the_interface_of_a_workflow_and_of_an_action(self):
+        inputs = "inputs:\n  name: {description: Name, required: true}\n"
+        workflow = "on:\n  workflow_call:\n    inputs:\n      name: {description: Name, required: true}\n"
+        for text in (inputs, workflow):
+            with mock.patch.object(docs.arch, "read", return_value=text):
+                self.assertIn("| `name` | input | Name | yes |", docs.interface("file"))
+
     def inventory(self, *applications: dict):
         docs.inventory.cache_clear()
         self.addCleanup(docs.inventory.cache_clear)

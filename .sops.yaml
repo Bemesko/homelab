@@ -4,6 +4,8 @@
 #   cluster   age1kn09...  private in the Secret argocd/sops-age (created by Ansible from ansible/secrets)
 #   ci        age13jef...  PUBLIC private key in tests/ci-age.key; only for the hello-world demo (e2e)
 # When recipients change: `sops updatekeys <file>` on every affected *.sops.yaml.
+# A new secret: write the plain file at its final path, `sops encrypt --in-place <file>`, and add it to the KSOPS generator
+# next to it (template: kubernetes/workloads/hello-world/base/secret-generator.yaml).
 creation_rules:
   # Bootstrap secrets (Ansible): only the people/machines that run it and the recovery key.
   - path_regex: (^|/)ansible/secrets/[^/]+\.sops\.yaml$

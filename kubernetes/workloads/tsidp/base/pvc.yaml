@@ -1,5 +1,7 @@
 # The state dir (-dir): node identity, signing keys and the registered OIDC clients. Losing it means
 # re-registering every client (docs/adr/031, "Recovery").
+# The identity of the node and the keys that sign the tokens. It has no backup. If it is lost, delete the machine `idp` in the
+# Tailscale console before the pod registers again: otherwise it becomes `idp-1`, and the address of the provider changes.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

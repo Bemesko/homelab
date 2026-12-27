@@ -1,3 +1,6 @@
+# The values come from infra/oracle/secrets.sops.yaml, as TF_VAR_<name> (`sops infra/oracle/secrets.sops.yaml` on the Pi).
+# Use a Free Tier account and never upgrade it to Pay As You Go: then it cannot be billed (docs/adr/029). On "Out of host
+# capacity", try later or change availability_domain_index. After the apply, add the VM to `k3s_agent` in the inventory.
 variable "tenancy_ocid" {
   type = string
 }
