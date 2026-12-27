@@ -3,7 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-10-31
 - **Topic:** Control node, access and hosts
-- **Amended by:** [016](016-control-node-raspberry-pi.md) (the control machine is a Raspberry Pi; Ansible still reaches the hosts over SSH through the tailnet); [038](038-second-way-in-and-nas.md) (the `no-lockout` hook is now an architecture test: a role may change the way in after a check over the home network, with a rollback)
+- **Amended by:** [016](016-control-node-raspberry-pi.md) (the control machine is a Raspberry Pi; Ansible still reaches the hosts over SSH through the tailnet); [038](038-second-way-in-and-nas.md) (the `no-lockout` hook is now an architecture test: a role may change the way in after a check over the home network, with a rollback); [017](017-notebook-wired-network.md) (Ansible also configures the wired network of the laptop)
 
 ## Context
 

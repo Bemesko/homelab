@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-11-24
 - **Topic:** CI, versions and rules
+- **Amended by:** [033](033-app-platform-contract.md) (a second ruleset protects the version tags)
 - **Issue:** #39 (follows [ADR 015](015-ci-flow-and-required-checks.md), which chose `ci-ok` as the one required check)
 
 ## Context

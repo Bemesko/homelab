@@ -3,7 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-11-02
 - **Topic:** Apps from other repos
-- **Amended by:** [033](033-app-platform-contract.md) (the version and the image digest of an app live in a catalog file here, and its repo holds only `deploy/base`; the overlays and the database components of the template go away)
+- **Amended by:** [033](033-app-platform-contract.md) (the version and the image digest of an app live in a catalog file here, and its repo holds only `deploy/base`; the overlays and the database components of the template go away); [021](021-dependency-updates-renovate.md) (Renovate opens the pull request of a new version, and it merges by itself)
 
 ## Context
 

@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-11-08
 - **Topic:** Household services
+- **Amended by:** [014](014-postgres-backups-barman-rustfs.md) (the Postgres of Home Assistant has a backup)
 
 ## Context
 

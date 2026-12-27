@@ -3,7 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-12-05
 - **Topic:** Apps from other repos (start here)
-- **Amends:** [007](007-external-apps.md) (what an app repo holds, and where its version and image digest live), [014](014-postgres-backups-barman-rustfs.md) (the backup comes from the platform, not from the app's overlay) and [031](031-sso-tsidp.md) (the sign-in proxy of an app comes from the platform)
+- **Updates:** [007](007-external-apps.md) (what an app repo holds, and where its version and image digest live), [014](014-postgres-backups-barman-rustfs.md) (the backup comes from the platform, not from the app's overlay) and [031](031-sso-tsidp.md) (the sign-in proxy of an app comes from the platform); [020](020-github-rules-as-code.md) (the version tags of the apps are protected)
 
 ## Context
 

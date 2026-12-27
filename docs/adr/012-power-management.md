@@ -3,7 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-11-14
 - **Topic:** Network and power
-- **Amended by:** [038](038-second-way-in-and-nas.md) (Ansible may change anything on the NAS except what openmediavault owns)
+- **Amended by:** [038](038-second-way-in-and-nas.md) (Ansible may change anything on the NAS except what openmediavault owns); [018](018-wake-on-lan-from-control-node.md) (Wake-on-LAN powers the hosts on, instead of a person)
 - **Updates:** [011](011-syncthing-nas-ansible.md), which gains a second exception to "Ansible does not touch the NAS"
 - **Issue:** #15
 

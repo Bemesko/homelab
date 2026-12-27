@@ -29,16 +29,6 @@ The Ansible role `claude_code` (off by default: `claude_code_enabled`; first pla
 - **Two user units** in `/etc/systemd/user` (`ConditionUser=claude`), enabled system-wide: `docker.service` and `claude-remote-control.service` (`remote-control --name homelab --spawn same-dir --capacity 3 --permission-mode auto`, `Restart=always`, `RestartSec=30`, `StartLimitIntervalSec=0`; its stdout is filtered, see the journal section below). The second only starts when `~/.claude/.credentials.json` exists, so the first run needs a login by hand. `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` must never be set: it disables Remote Control.
 - **Cluster access** (`claude-access` namespace, ServiceAccount `claude`, long-lived token in `~claude/.kube/config`, mode `0600`, pointing at `https://127.0.0.1:6443`): the built-in `view` role (no Secrets) plus nodes, PVs, storage classes, CRDs, metrics and the ArgoCD, CloudNativePG, cert-manager and Tailscale custom resources; **delete pods** (a restart: patching Deployments would allow far more, so `kubectl rollout restart` does not work); **patch Applications** in `argocd`. No Secrets, no `exec`, no `nodes/proxy`, no create. A `ValidatingAdmissionPolicy` (created before the permissions) limits what that ServiceAccount may change in an Application: only the annotation `argocd.argoproj.io/refresh`, or an `operation` whose `sync` is empty or has only `prune` (plus `initiatedBy`). `spec`, `status`, labels, finalizers, owner references, other annotations and any `source`, `revision` or `syncOptions` stay as they were, so a sync always deploys what Git says.
 
-### Accepted risk
-
-The rules for `main` ([020](020-github-rules-as-code.md)) require a pull request and a green `ci-ok`, and **no approval**. Claude Code uses the owner's own GitHub token (decided, risk accepted), so it can open and **merge** a pull request; ArgoCD then applies what it merged, and the next `make apply` runs the Ansible code as root. **The kubectl and network limits above protect against accidents; they are not a security barrier.** Anyone who controls the session can reach the cluster, and the host as root, through a merged change. Mitigations:
-
-- fine-grained tokens (one per owner, `Bemesko` and `bernats-homelab`) with only **Contents**, **Pull requests** and **Issues**; never Workflows, Administration or any other permission, so it cannot edit `.github/workflows/` nor the rulesets;
-- read the diff since the last apply before every `make apply` (`git log -p origin/main` on the Pi);
-- the service can be stopped, and the tokens revoked.
-
-Not verified: whether such a token can still use the admin bypass over a red CI. `infra/github` is not changed by this decision; if the bypass is open to the token, the fix is a rule there, in its own pull request.
-
 ### What is verified
 
 The CI e2e (`scripts/e2e-assert.sh lite`, in `e2e-assert-claude.sh`) runs the role on the runner and checks, with the real `claude` user: no sudo, no privileged group, no access to `k3s.yaml` nor to the connection user's home; `kubectl auth can-i` (Secrets, `exec` and Deployment patch denied, pod delete allowed); with `--dry-run=server` a refresh and a plain sync pass and a `spec` change or an `operation.sync.source` is rejected; `docker run` works; the pod IP, the ClusterIP and an unlisted private address are unreachable from the user slice, while the public internet and the loopback API are open (tested with `systemd-run --slice=user-<uid>.slice`, since `sudo -u` escapes the filter) and from a container; and the second run reports `changed=0`.
@@ -88,3 +78,15 @@ The e2e runs the installed unit, with only the binary replaced by a fake that tr
 - **Allow-list of hostnames for the internet:** the filter works on addresses, not names, and the CDN addresses behind GitHub or the registries change.
 - **A network filter in the host firewall:** forbidden for this repository (lock-out risk). The cgroup filter is scoped to one slice.
 - **A GitHub App for Claude:** the owner chose their own token for simplicity; the mitigation is a narrow token.
+
+## Consequences
+
+### Accepted risk
+
+The rules for `main` ([020](020-github-rules-as-code.md)) require a pull request and a green `ci-ok`, and **no approval**. Claude Code uses the owner's own GitHub token (decided, risk accepted), so it can open and **merge** a pull request; ArgoCD then applies what it merged, and the next `make apply` runs the Ansible code as root. **The kubectl and network limits above protect against accidents; they are not a security barrier.** Anyone who controls the session can reach the cluster, and the host as root, through a merged change. Mitigations:
+
+- fine-grained tokens (one per owner, `Bemesko` and `bernats-homelab`) with only **Contents**, **Pull requests** and **Issues**; never Workflows, Administration or any other permission, so it cannot edit `.github/workflows/` nor the rulesets;
+- read the diff since the last apply before every `make apply` (`git log -p origin/main` on the Pi);
+- the service can be stopped, and the tokens revoked.
+
+Not verified: whether such a token can still use the admin bypass over a red CI. `infra/github` is not changed by this decision; if the bypass is open to the token, the fix is a rule there, in its own pull request.

@@ -3,7 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-11-07
 - **Topic:** Observability
-- **Amended by:** [013](013-kubernetes-metrics-prometheus-semantics.md) (the Kubernetes metrics use the Prometheus format; the OTLP transport stands)
+- **Amended by:** [013](013-kubernetes-metrics-prometheus-semantics.md) (the Kubernetes metrics use the Prometheus format; the OTLP transport stands); [011](011-syncthing-nas-ansible.md) (Ansible reaches the NAS, for Syncthing); [023](023-dead-mans-switch.md) (the alerts have a second contact point, outside the house); [024](024-slo-based-alerting.md) (Prometheus evaluates recording rules)
 
 ## Context
 

@@ -3,7 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-11-24
 - **Topic:** CI, versions and rules
-- **Issue:** #42 (amends [ADR 015](015-ci-flow-and-required-checks.md) and [ADR 007](007-external-apps.md); relates to #19 image promotion and #40 pipeline library)
+- **Updates:** [007](007-external-apps.md) (who opens the pull request of a new version) and [015](015-ci-flow-and-required-checks.md) (which changes run the `full` e2e)
+- **Issue:** #42 (relates to #19 image promotion and #40 pipeline library)
 
 ## Context
 
