@@ -68,7 +68,7 @@ Supporting changes:
 
 ### Required check
 
-Only **`ci-ok`** should be required in the branch protection (configured in #39 as code, [ADR 020](020-github-rules-as-code.md)). It runs `if: always()` after `changes`, `lint`, `render` and `e2e`, passes when each of them succeeded or was skipped and fails otherwise. A workflow-level `paths:` filter was rejected on purpose: a required check that never starts stays "pending" and blocks the PR, while a skipped job inside the workflow is reported and `ci-ok` accepts it.
+Only **`ci-ok`** should be required in the branch protection (configured in #39 as code, [ADR 020](020-github-rules-as-code.md)). It runs `if: always()` after every other job (`changes`, `lint`, `render`, `e2e` and, since then, `checksums` and `pipelines`), passes when each of them succeeded or was skipped and fails otherwise. A workflow-level `paths:` filter was rejected on purpose: a required check that never starts stays "pending" and blocks the PR, while a skipped job inside the workflow is reported and `ci-ok` accepts it.
 
 The `e2e-full` workflow is never required. A red nightly run is something to look at the next day, not something that blocks a PR. When `ci.yaml` itself picks the `full` profile, that run is part of `ci-ok`.
 

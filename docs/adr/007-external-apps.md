@@ -37,4 +37,4 @@ Until now every workload lived in this repo (`kubernetes/workloads/`). For our o
 - **Private credentials are not tested in CI.** CI has neither the GitHub App nor the PAT, so private repos and images are only exercised on the laptop.
 - **The GitHub App credential covers the whole org prefix.** If the App is not installed on a repo, ArgoCD cannot read that repo. Since 2026-11-19 this repo lives in the personal account (`Bemesko/homelab`, public) and no longer needs it.
 - **Anyone with push access to an app repo can make ArgoCD decrypt that app's secrets** (cluster key), but only inside the app's namespace, because of the AppProject.
-- **An app's key under `apps:` is the name of the Application and, by default, of the namespace.** The schema blocks the names of the platform Applications.
+- **An app's key under `apps:` is the name of the Application and, by default, of the namespace.** The chart refuses the names of the platform (`kubernetes/apps/reserved-names.yaml`).

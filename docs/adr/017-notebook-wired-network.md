@@ -2,9 +2,9 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-23
-- **Amended by:** [038](038-second-way-in-and-nas.md)
+- **Amended by:** [038](038-second-way-in-and-nas.md) (the `no-lockout` hook is now an architecture test: a role may change the way in after a check over the home network, with a rollback)
 - **Updates:** [003](003-remote-control-node.md), which gains a second exception to "Ansible does not touch the host network"
-- **Issue:** #24 (stays open until the failover test passes)
+- **Issue:** #24
 
 ## Context
 

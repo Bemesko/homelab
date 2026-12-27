@@ -41,7 +41,7 @@ kubectl kustomize pipelines/tests/fixture-app/deploy/base | python3 pipelines/sc
 
 ## Rules
 
-- A change that is not backwards compatible (a removed or renamed input, another behaviour of a step) is a new major, never a `v1.Y.Z`. `main` only takes pull requests with a green `ci-ok`, but the homelab CI does not run these files yet, so check a change in one app before cutting a release.
+- A change that is not backwards compatible (a removed or renamed input, another behaviour of a step) is a new major, never a `v1.Y.Z`. The self-test covers `lib-app-ci` and the scripts, not `lib-app-release` nor the actions, so check a change in one app before cutting a release.
 - Public repository: no secrets, hostnames or tailnet names. Credentials arrive as inputs from the caller.
 - Pin third-party actions by commit SHA.
 

@@ -24,7 +24,7 @@ Each objective is a parent issue; its deliverables are the sub-issues. At most t
 
 ### Why this order
 
-- **Foundation first.** Heavy disk I/O on the laptop stalls the control plane, the NAS has no off-site copy and no restore has been rehearsed. Everything else sits on top of this.
+- **Foundation first.** Heavy disk I/O on the laptop stalls the control plane, and the NAS has no off-site copy. Restores are rehearsed for one database only (a weekly drill of grocery-ops). Everything else sits on top of this.
 - **Platform second.** It makes every future app cheaper, both to build and to maintain, and it is strong portfolio material. grocery-ops and bernats-finances are its first customers.
 - **Household and upkeep wait.** They are valuable, but two active objectives keep the focus. The Google Drive mirror (#241) waits with the household objective.
 

@@ -21,10 +21,10 @@ We want items spoken to Alexa ("Alexa, add milk to the shopping list") to reach 
 
 ## Contract with grocery-ops
 
-grocery-ops does not implement the integration yet. The infrastructure leaves this ready:
+What grocery-ops uses, and what the infrastructure leaves ready:
 
 - **Internal route:** `http://home-assistant.home-assistant.svc:8123`. There is no NetworkPolicy in the cluster. With `hostNetwork`, the Service endpoint becomes `<node IP>:8123` and keeps working.
-- **Authentication:** a `grocery-ops` user in HA with a *long-lived access token*. The token lives in a `*.sops.yaml` in the grocery-ops repo's `deploy/`, not here.
+- **Authentication:** a `grocery-ops` user in HA with a *long-lived access token*. The token lives here, in `kubernetes/workloads/apps/grocery-ops/alexa.sops.yaml` (since the app moved to the catalog, [ADR 033](033-app-platform-contract.md)).
 - **Read:** `POST /api/services/todo/get_items?return_response` with `{"entity_id": "todo.<list>", "status": "needs_action"}`, or the equivalent websocket command.
 - **Write:** `todo.add_item`, `todo.update_item` (mark as bought) and `todo.remove_item`.
 - **Push HA → app (once there is an endpoint):** an automation with the `todo.item_added`, `todo.item_completed` and `todo.item_removed` triggers calling a `rest_command` to `http://grocery-ops.grocery-ops.svc.cluster.local/...` (FQDN: the HA pod uses `ndots:2`).

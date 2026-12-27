@@ -35,11 +35,13 @@ Until now only Immich had a backup, through its own job (a daily `pg_dump` to th
 ## Consequences
 
 - **Alerts** (`base/alerts/backups.yaml`):
-  - archiving failing for 15 min (critical);
-  - a base backup older than 26 h (warning);
-  - a database older than 26 h that never had a base backup (info; the email comes from the SLO, [ADR 024](024-slo-based-alerting.md)).
+  - archiving failing for 15 min;
+  - a base backup older than 26 h;
+  - a database older than 26 h that never had a base backup;
+  - these three are `info`: the email comes from the `data-protection` SLO ([ADR 024](024-slo-based-alerting.md));
+  - the backups above 70% of their quota (warning, [ADR 039](039-size-limits-on-disk.md)).
   - Not "time since the last archival": an idle cluster legitimately archives nothing for a long time.
 - **A NAS outage does not stop Postgres.** The WAL waits on the laptop disk, and `local-path` does not enforce the PVC size, so the limit is the SSD, already watched by the root-disk alerts.
-- **Restore** is a new `Cluster` with `bootstrap.recovery` from the `ObjectStore` (see the README). It is tested per database, including one point-in-time restore.
+- **Restore** is a new `Cluster` with `bootstrap.recovery` from the `ObjectStore` ([runbook](../runbooks/restore-postgres.md)). A weekly drill rehearses it for `grocery-ops` ([ADR 035](035-scheduled-restore-drill.md)).
 - **Three more components to keep up to date** (cert-manager, plugin, RustFS), all pinned by digest.
 - **RustFS on NFS** is not a documented setup. The spike passed, but a RustFS upgrade must repeat it.

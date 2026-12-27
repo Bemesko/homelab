@@ -9,13 +9,17 @@ Pi (control)   ──ssh over Tailscale──▶  laptop (Ubuntu 26.04)
                                            └─ ArgoCD (app-of-apps, GitOps from this repo)
                                                ├─ tailscale-operator  → Ingress on the tailnet
                                                ├─ argocd (self-managed) → https://argocd.<your-tailnet>
-                                               ├─ hello-world           → https://hello.<your-tailnet>
-                                               ├─ cloudnative-pg        → Immich Postgres
+                                               ├─ tsidp                 → sign-in with Tailscale (https://idp.<your-tailnet>)
+                                               ├─ observability         → https://grafana.<your-tailnet> (OpenTelemetry, Prometheus, Loki, Tempo)
+                                               ├─ cloudnative-pg        → every Postgres, backed up to RustFS on the NAS
                                                ├─ immich                → https://fotos.<your-tailnet>
                                                │    └─ NFS (tailnet) ──▶ openmediavault NAS (photos ro, immich-data rw)
                                                ├─ home-assistant        → https://casa.<your-tailnet> (/config on the NAS, recorder on CNPG)
-                                               └─ apps: (other repos from the org/Bemesko, one AppProject each)
-                                                    └─ <owner>/<app> @ vX.Y.Z → deploy/ → https://<app>.<your-tailnet>
+                                               ├─ nextcloud             → https://nextcloud.<your-tailnet> (files on the NAS)
+                                               ├─ obsidian, natsidian, keepass → one browser app each (files on the NAS)
+                                               ├─ lan-proxy             → the vaults, KeePass and Nextcloud on the home network
+                                               └─ catalog (other repos from the org/Bemesko, one AppProject each)
+                                                    └─ <owner>/<app> @ vX.Y.Z → deploy/base + the platform → https://<app>.<your-tailnet>
 ```
 
 ## Safety guarantees
@@ -99,6 +103,8 @@ The playbooks run from a Raspberry Pi 3B (Debian 13, aarch64, wired, on the tail
 | `control_node_keys` | the Pi's SSH key and age identity; trusts the laptop's and the NAS's SSH host keys over the tailnet |
 | `control_node_toolchain` | a checkout of this repo, the runtime tools, a copy of `local.yaml` |
 | `control_node_logging` | persistent journal (32 MB) and rotation of the Ansible log |
+| `homelab_ops` | the short list of commands the Claude session of the laptop may run here ([ADR 040](docs/adr/040-claude-operates-the-homelab.md)) |
+| `wol_sender` | Wake-on-LAN packets to the hosts after its own boot ([ADR 018](docs/adr/018-wake-on-lan-from-control-node.md)) |
 | `control_node_restore_drill` | a weekly timer for the [restore drill](docs/runbooks/restore-postgres.md#scheduled-drill) of the database backups ([ADR 035](docs/adr/035-scheduled-restore-drill.md)) |
 | `otel_host_agent` | collector that ships the Ansible runs to the cluster stack |
 
@@ -132,7 +138,7 @@ make plan    # review: netplan, NetworkManager, k3s config and the k3s unit drop
 make apply   # k3s restarts once
 ```
 
-**Failover test** (the exit criteria of issue #24; close the issue only after it passes):
+**Failover test** (repeat it after changing the cable, the router or the role):
 
 1. The default route goes through the cable: `ip -4 route show default` lists `dev enp2s0f1` first. `NetworkManager --print-config | grep -i powersave` shows `2`. `kubectl get node -o wide` shows the tailnet address as INTERNAL-IP.
 2. With the cable connected, turn the Wi-Fi radio off: `sudo nmcli radio wifi off` (without `sudo` it answers "Not authorized"). From another device on the tailnet, check `ssh` to the laptop and `kubectl get nodes`. If the SSH session drops, the tailnet should still work through the cable; reconnect and check.
@@ -224,7 +230,7 @@ Immich shows the NAS photos and videos **read-only** as an External Library. The
 
 ### 1. NAS: NFS exports in OMV (once, through the openmediavault UI)
 
-The playbook does not change the NAS; it only checks what you configure here. The only exceptions are Syncthing (see [Syncthing on the NAS](#syncthing-on-the-nas)) and power management.
+The playbook does not change what openmediavault owns, such as these exports; it only checks what you configure here. What it does change on the NAS is in [Syncthing on the NAS](#syncthing-on-the-nas).
 
 1. **Services → NFS → Settings**: tick *Enabled*, click *Save* and apply the changes (yellow banner).
 2. **Storage → Shared Folders**: create the `immich-data` folder on the disk with free space (Immich writes about 12 to 70 GB there). The photos folder must already exist. If the photos are spread across the disk, it can be the shared folder for the disk root; in that case, see the import paths in step 3.
@@ -241,7 +247,7 @@ The playbook does not change the NAS; it only checks what you configure here. Th
 
 ### 2. Inventory (`ansible/inventory/local.yaml`)
 
-Fill in the variables from `inventory.example.yaml`: `nas_storage_enabled: true`, `nas_storage_host` and `nas_storage_exports.{photos,data,obsidian,natsidian,nextcloud,home_assistant}`, which are the `/export/...` paths (`obsidian`, `natsidian`, `nextcloud` and `home_assistant` are described in each app's section). Do this **before** the first `make apply` with Immich. PVCs are immutable, and with `nas_storage_enabled: false` they would be created on `local-path`.
+Fill in the variables from `inventory.example.yaml`: `nas_storage_enabled: true`, `nas_storage_host` and `nas_storage_exports.{photos,data,obsidian,natsidian,keepass,nextcloud,home_assistant,backups}`, which are the `/export/...` paths (`photos` and `data` are the two above, `backups` holds the [database backups](#database-backup-and-restore), and the others are described in each app's section). Do this **before** the first `make apply` with Immich. PVCs are immutable, and with `nas_storage_enabled: false` they would be created on `local-path`.
 
 Then run `make plan` and `make apply`. The `nas_storage` role checks the exports with `showmount` and test-mounts each one, including a write to `immich-data`. If something is wrong in OMV, it fails before creating the PVs.
 
@@ -259,11 +265,11 @@ Server settings come from `kubernetes/values/immich.yaml` (`immich.configuration
 
 ### Database backup and restore
 
-Every Postgres (Immich, Home Assistant and the external apps) is backed up by CloudNativePG through the Barman Cloud plugin to RustFS, whose data lives on the NAS (`cnpg-backups`, inside the replicated area). See [ADR 014](docs/adr/014-postgres-backups-barman-rustfs.md).
+Every Postgres (Immich, Home Assistant, Nextcloud and the external apps) is backed up by CloudNativePG through the Barman Cloud plugin to RustFS, whose data lives on the NAS (`cnpg-backups`, inside the replicated area). See [ADR 014](docs/adr/014-postgres-backups-barman-rustfs.md).
 
 - **What is kept:**
   - WAL archived continuously (at most every 5 min while there are writes);
-  - a base backup every day, staggered 20 minutes apart from 02:00 UTC (immich 02:00, home-assistant 02:20, bernats-finances 03:00; the apps of the catalog get a slot from their name, between 02:00 and 04:59);
+  - a base backup every day, at different times (UTC: nextcloud 01:40, immich 02:00, home-assistant 02:20, bernats-finances 03:00; the apps of the catalog get a slot from their name, between 02:00 and 04:59);
   - a 14-day window for restoring to any point in time.
 - **Status:**
   - `kubectl -n <ns> get cluster <cluster> -o jsonpath='{.status.conditions[?(@.type=="ContinuousArchiving")].message}'`
@@ -340,7 +346,7 @@ If a name does not resolve at home but `dig @1.1.1.1` answers, the router is blo
 
 ### Syncthing on the NAS
 
-The vault reaches the phone through the NAS's Syncthing. Together with power management (the `power` role, `nas_power_enabled`; see [ADR 012](docs/adr/012-power-management.md)), it is what Ansible changes on the NAS today: OMV does not manage Syncthing through its UI. See [ADR 011](docs/adr/011-syncthing-nas-ansible.md). Ansible never writes what OMV owns ([ADR 038](docs/adr/038-second-way-in-and-nas.md)).
+The vault reaches the phone through the NAS's Syncthing. OMV does not manage it through its UI, so Ansible does ([ADR 011](docs/adr/011-syncthing-nas-ansible.md)). Ansible also sets the power management of the NAS (`nas_power_enabled`, [ADR 012](docs/adr/012-power-management.md)), the size limit of its logs ([ADR 039](docs/adr/039-size-limits-on-disk.md)) and `homelab-ops` ([ADR 040](docs/adr/040-claude-operates-the-homelab.md)). It never writes what OMV owns ([ADR 038](docs/adr/038-second-way-in-and-nas.md)).
 
 - **Inventory:** fill in the `nas` group from `inventory.example.yaml`. It takes `ansible_user: root`, `nas_syncthing_home` (a directory on the data disk, off the system USB stick), `nas_syncthing_devices` and `nas_syncthing_folders`.
   - `nas_syncthing_devices` is the **complete** list: a device that is not in it is removed.
@@ -491,17 +497,17 @@ Logs, metrics and traces from the cluster, the laptop and the NAS arrive over OT
   3. Under *Diagnostics → System Logs → Remote* (the name varies with the OMV version), send syslog to `127.0.0.1`, port `5140`, TCP.
   4. The NAS shows up in Grafana with `job="nas-host"` (metrics) and `service_name="nas-host"` (logs). After that, the OMV graphs (*System → Monitoring*) can be turned off: collectd/rrd would only write to the USB stick for nothing.
 - **Costs (OpenCost):** `https://opencost.<your-tailnet>` shows the cost per namespace, pod and node, and the Grafana dashboard *Costs → OpenCost / Overview* uses the same metrics. The UI has no login: only devices on the tailnet can reach it. Prices come from OpenCost's `default.json` (GCP us-central1 reference, in USD): what matters is the proportion between apps, not the absolute amount.
-- **SLOs and what sends email** ([ADR 024](docs/adr/024-slo-based-alerting.md)): email comes from the error budget of the journeys (photos, notes, files, Home Assistant, secrets, own apps, data protection, observability) burning, plus a few hardware and "someone has to act" alerts; the other rules are `info`. The *Observability → SLOs* dashboard shows the budget left per journey and where the platform spends it.
+- **SLOs and what sends email** ([ADR 024](docs/adr/024-slo-based-alerting.md)): email comes from the error budget of the journeys (photos, notes, files, Home Assistant, secrets, sign-in, own apps, data protection, observability) burning, plus a few hardware and "someone has to act" alerts; the other rules are `info`. The *Observability → SLOs* dashboard shows the budget left per journey and where the platform spends it.
   - Specs in `kubernetes/workloads/observability/base/slos/specs/`; after editing one run `scripts/generate-slos.sh` (the rules in `slos/rules/` are generated). `scripts/test-slos.sh` runs the promtool tests. A new journey needs no new alert rule.
   - The probes run on the control node: copy `otel_host_agent_http_probes` and `otel_host_agent_tcp_probes` from `inventory.example.yaml` to the Pi's `ansible/inventory/local.yaml`, then `make control-node`. Keep the probe names.
-- **Community dashboards and alerts:** Grafana comes with ready-made folders: *Hosts* (laptop and NAS), *Kubernetes* (namespaces and pods), *Costs* (OpenCost), *Apps* (ArgoCD, CloudNativePG and Immich), *Observability* (OTel collectors, Loki, Tempo and Prometheus), *Network* (CoreDNS) and *Logs*. They are versioned in `kubernetes/workloads/observability/base/dashboards/`, with version and sha256 in `dashboards.lock`; the community ones are adjusted to our metrics by jq patches. The alert rules (`base/alerts/`) derive from community rules, with `severity` `critical`, `warning` or `info`.
+- **Community dashboards and alerts:** Grafana comes with ready-made folders: *Overview* (the wallboard below), *Hosts* (laptop and NAS), *Kubernetes* (namespaces and pods), *Costs* (OpenCost), *Apps* (ArgoCD, CloudNativePG and Immich), *Observability* (OTel collectors, Loki, Tempo and Prometheus), *Network* (CoreDNS) and *Logs*. They are versioned in `kubernetes/workloads/observability/base/dashboards/`, with version and sha256 in `dashboards.lock`; the community ones are adjusted to our metrics by jq patches. The alert rules (`base/alerts/`) derive from community rules, with `severity` `critical`, `warning` or `info`.
   ```bash
   scripts/vendor-dashboards.sh --check        # offline: what is versioned matches the lock
   scripts/vendor-dashboards.sh --update       # bump a dashboard version (edit the lock first)
   scripts/check-dashboard-metrics.py kubernetes/workloads/observability/base/dashboards --prometheus http://localhost:9090
   ```
   The last command (run it with `kubectl port-forward` to Prometheus) lists the metrics used by the dashboards that Prometheus does not have. Run it after every collector upgrade too: OTel names change between versions.
-- **Retention:** metrics for 30 days (or 6 GB), logs for 14 days and traces for 7 days, all on the laptop disk.
+- **Retention:** metrics for 30 days (or 6 GB), logs for 14 days and traces for 7 days, all on the laptop disk. Loki (6 GB) and Tempo (5 GB) are on disks of a fixed size ([ADR 039](docs/adr/039-size-limits-on-disk.md)).
 - **Instrumenting an app:** send OTLP to `otel-agent.observability.svc:4317` (gRPC) or `:4318` (HTTP).
 
 ### Wallboard (always-on screen)
@@ -561,7 +567,7 @@ Every app keeps its local admin account: Grafana (`admin`, Secret `grafana-admin
 
 ### 4. Losing the state (`tsidp-state` PVC, `make reset`)
 
-The node identity and the signing keys live in the PVC. There is no backup of PVCs (Barman only covers Postgres). Recovery: delete the old `idp` machine in the Tailscale console (otherwise the new one becomes `idp-1` and the issuer URL changes) and let the pod register again. The OIDC clients are loaded from the SOPS Secret `tsidp-clients` on every start, so there is nothing to register again. Until that Secret exists (next PR), clients created in the admin UI live in the PVC and are lost with it.
+The node identity and the signing keys live in the PVC. There is no backup of PVCs (Barman only covers Postgres). Recovery: delete the old `idp` machine in the Tailscale console (otherwise the new one becomes `idp-1` and the issuer URL changes) and let the pod register again. The OIDC clients are loaded from the SOPS Secret `tsidp-clients` on every start, so there is nothing to register again.
 
 ### 5. Turn on the sign-in (Grafana, ArgoCD, Nextcloud, Immich and the Obsidian vaults)
 
@@ -636,7 +642,7 @@ host: <name>                                  # optional, the name on the tailne
 
 ### Adding an app
 
-The app repo calls the shared pipelines (`lib-app-ci` on every push, `lib-app-release` on a tag, [pipelines/README.md](pipelines/README.md)); the new template (#196) will have them wired. Then:
+The app repo calls the shared pipelines (`lib-app-ci` on every push, `lib-app-release` on a tag, [pipelines/README.md](pipelines/README.md)); a repository made from the template already does. Then:
 
 1. In the app repo, push the tag `vX.Y.Z` on `main`. The release builds the image and tells this repository the tag and the digest, and `catalog-update.yaml` opens the onboarding pull request: the file `kubernetes/apps/catalog/<name>.yaml` and the SLO of the app (generated from it). Without the dispatch App in the app repo, run *Actions → catalog-update* here with the repository, the tag and the digest.
 2. Edit the file on that branch if the defaults are not right (host, size of the database, `sso: false` with its reason).
@@ -689,6 +695,11 @@ Both are optional: without them, apps from public repos with public images alrea
 | `make reset` | Removes k3s (asks for confirmation; does not touch Tailscale or SSH) |
 | `make control-node` | Configures the control node (Pi) with Ansible; on the Pi itself it runs locally ([ADR 016](docs/adr/016-control-node-raspberry-pi.md)) |
 | `make control-access` | Authorizes the Pi's SSH key on the laptop and the NAS (add only) |
+| `make restore-drill`, `make restore`, `make restore-clean` | Rehearse, do and clean up a Postgres restore ([runbook](docs/runbooks/restore-postgres.md)) |
+| `make move-app`, `make move-app-finish`, `make move-app-undo` | Move an app with data to the catalog ([runbook](docs/runbooks/move-app-to-catalog.md)) |
+| `make tofu-plan`, `make tofu-apply`, `make backup-secret` | The off-site backup box ([steps](#nas-off-site-backup-restic--hetzner-storage-box)) |
+| `make oracle-plan`, `make oracle-apply` | The cloud worker node ([steps](#cloud-worker-nodes-free-tiers-issue-44)) |
+| `make github-plan`, `make github-apply` | The [branch rules](#branch-rules-github) on GitHub |
 | `make test` | lint + helm unittest + render/kubeconform/kube-linter |
 | `make test-changed` | Only the pre-commit hooks that match the files the branch changed vs `origin/main` (quick check before pushing) |
 
@@ -717,7 +728,10 @@ After the bootstrap, everything inside the cluster is **GitOps**: change `kubern
 | `yamllint --strict`, `ansible-lint` (profile `production`) | YAML/Ansible quality, FQCN, `changed_when`, permissions |
 | `shellcheck`, `shfmt` | Scripts |
 | `architecture-tests` | The rules of the repository ([`tests/architecture/`](tests/architecture/), [ADR 037](docs/adr/037-architecture-tests.md)) |
-| `actionlint` | CI workflow |
+| `actionlint`, `renovate-config-validator` | CI workflows and the Renovate configuration |
+| `vendor-dashboards-check`, `alert-rules-check`, `slo-rules-check`, `slo-rules-test` | Dashboards match their lock, alert rules are well formed, the generated SLO rules are up to date and pass their tests |
+| `catalog-update-test`, `homelab-ops-test`, `homelab-health-test` | Unit tests of the scripts |
+| `tofu-validate` | OpenTofu format and validity |
 | `helm-lint` (with `values.schema.json`), `helm-unittest` | app-of-apps chart |
 | `validate-manifests` | `kubeconform -strict` (k8s 1.37 + Application CRD) and `kube-linter` |
 
@@ -728,7 +742,9 @@ After the bootstrap, everything inside the cluster is **GitOps**: change `kubern
 Design, measurements and the reasoning: [ADR 015](docs/adr/015-ci-flow-and-required-checks.md). The control machine tools are installed once and cached (`.github/actions/setup-tools`).
 
 - **lint**: runs pre-commit on every file.
-- **render**: runs `helm unittest` and renders the upstream charts (argo-cd, tailscale-operator, cloudnative-pg, immich, prometheus, loki, tempo, grafana, otel-agent/otel-gateway, opencost) with our values, validating everything with kubeconform.
+- **render**: runs `helm unittest` and renders the upstream charts with our values, validating everything with kubeconform.
+- **checksums**: recomputes the sha256 of every version the PR changes ([ADR 021](docs/adr/021-dependency-updates-renovate.md)).
+- **pipelines**: runs the shared pipelines against a fixture app, only when they or the k3s version change ([pipelines/README.md](pipelines/README.md)).
 - **e2e** ([e2e.yaml](.github/workflows/e2e.yaml)): runs on a PR only when the change can affect the cluster (see `scripts/ci-changes.sh`). A change to what ArgoCD deploys (`kubernetes/values`, `kubernetes/workloads`, `kubernetes/apps/values.yaml`, except a new version of one of our own apps) runs the `full` profile, two parallel jobs (`host`, which is the `lite` profile, and `apps`, described below); a change that can only affect the host bootstrap (Ansible, `kubernetes/bootstrap`, the e2e scripts, the CI definition) runs the `lite` profile, which on the `ubuntu-26.04` runner:
   1. generates an ephemeral age key with dummy secrets;
   2. runs the full `site.yaml` with `tailscale_enabled=false`, syncing the PR's own SHA; the `root` Application renders only `argocd` and `hello-world` (`apps_minimal`, chart value `minimal`);
@@ -736,7 +752,7 @@ Design, measurements and the reasoning: [ADR 015](docs/adr/015-ci-flow-and-requi
   4. checks the node, that `argocd`, `root` and hello-world are Synced/Healthy, and that the demo Secret was decrypted by KSOPS;
   5. runs `reset.yaml`.
 - **e2e-full** ([e2e-full.yaml](.github/workflows/e2e-full.yaml)): the `full` profile. Its `apps` job bootstraps a second cluster with everything on and checks every Application, that Postgres (CNPG + VectorChord) is ready, that Immich answers `/api/server/ping`, that the external smoke app (the `repotpl-k8s-app` template, in its own AppProject) answers `/healthz`, and that the Kubernetes metrics and the OpenCost node cost reach Prometheus (in CI, Immich uses `local-path` instead of the NAS). It runs nightly, on demand and on a PR labeled `e2e-full`, and only there the `apps` job also requires changed=0 and runs the reset with every Application installed, and the `host` job runs check mode on the configured host; those runs are a canary, not a merge gate.
-- **ci-ok**: the aggregate of the jobs above (a skipped `e2e` counts as passed).
+- **ci-ok**: the aggregate of the jobs above (a skipped job counts as passed).
 
 Before pushing, `make test-changed` runs the hooks only on what the branch changed.
 
@@ -768,18 +784,22 @@ Renovate runs from [renovate.yaml](.github/workflows/renovate.yaml) and opens gr
 ## Layout
 
 ```
-ansible/              playbooks (site, reset, control-node), roles, example/CI inventory, SOPS secrets
+ansible/              playbooks (site, reset, control-node, kernel-upgrade, restore-postgres, move-app), roles, example/CI inventory, SOPS secrets
 kubernetes/apps/      app-of-apps Helm chart (ArgoCD Applications, the ApplicationSets of the apps) + tests; catalog/ has one file per app (ADR 033)
-kubernetes/platform/  charts the platform applies per app (Postgres with backup, Ingress, sign-in, telemetry)
+kubernetes/platform/  charts the platform applies per app (Postgres with backup, Ingress, sign-in, telemetry) and for a restore
 kubernetes/values/    values for the upstream charts
 kubernetes/workloads/ workload manifests (kustomize)
 kubernetes/bootstrap/ root Application (template rendered by Ansible)
 hosts/nas/            files applied by hand on the NAS through the OMV UI (OTel collector)
 infra/hetzner/        OpenTofu for the off-site backup Storage Box (state encrypted in git)
-infra/oracle/        OpenTofu for the cloud worker node (Oracle Always Free, ADR 029); infra/cloud-init/ is its first-boot template
+infra/oracle/         OpenTofu for the cloud worker node (Oracle Always Free, ADR 029); infra/cloud-init/ is its first-boot template
 infra/github/         OpenTofu for the GitHub rulesets of the homelab repositories (state encrypted in git)
+pipelines/            actions and scripts the app repositories use by reference
+renovate/             Renovate preset shared with the app repositories
 scripts/              control-node setup and checks used by pre-commit/CI (includes the KSOPS stub)
 tests/ci-age.key      PUBLIC age test key for CI (only the hello-world demo)
 tests/architecture/   the rules of the repository as tests (ADR 037)
 docs/adr/             architecture decisions
+docs/runbooks/        step by step procedures
+docs/post-mortem/     incidents and what they taught
 ```

@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-11
-- **Amended by:** [038](038-second-way-in-and-nas.md)
+- **Amended by:** [038](038-second-way-in-and-nas.md) (Ansible may change anything on the NAS except what openmediavault owns)
 - **Updates:** [005](005-immich-nas-nfs.md) and [008](008-observability-otel-lgtm.md), where they say "Ansible does not touch the NAS"
 
 ## Context

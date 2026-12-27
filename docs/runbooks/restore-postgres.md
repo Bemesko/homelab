@@ -69,7 +69,7 @@ rule to `alerts/restore.yaml`. A database that is written to all the time needs 
 1. Choose the moment, in UTC, **before** the damage. Without `TARGET_TIME` you get everything that was archived.
    The oldest moment you can ask for:
    ```bash
-   kubectl -n <app> get objectstore -o jsonpath='{.items[0].status.serverRecoveryWindow}'
+   kubectl -n <app> get objectstore <cluster>-backup -o jsonpath='{.status.serverRecoveryWindow}'
    ```
 2. Restore:
    ```bash
@@ -77,7 +77,7 @@ rule to `alerts/restore.yaml`. A database that is written to all the time needs 
    ```
 3. Look at the data before doing anything with it:
    ```bash
-   kubectl -n grocery-ops-restore exec -it grocery-ops-db-1 -c postgres -- psql -d app
+   kubectl -n grocery-ops-restore exec -it grocery-ops-postgres-1 -c postgres -- psql -d app
    ```
 4. Take what you need back. To recover a few rows or a table, `pg_dump` it from the restored database and load it into the
    live one. To replace the whole database, see below.
