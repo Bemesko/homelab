@@ -4,6 +4,14 @@ kind: Kustomization
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
+  - name: grafana-dashboard-app-overview
+    files:
+      - Apps/app-overview.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      annotations:
+        grafana_folder: Apps
   - name: grafana-dashboard-argocd
     files:
       - Apps/argocd.json
@@ -15,6 +23,14 @@ configMapGenerator:
   - name: grafana-dashboard-cnpg
     files:
       - Apps/cnpg.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      annotations:
+        grafana_folder: Apps
+  - name: grafana-dashboard-grocery-ops
+    files:
+      - Apps/grocery-ops.json
     options:
       labels:
         grafana_dashboard: "1"
