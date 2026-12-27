@@ -1,12 +1,23 @@
-# The CoreDNS that k3s ships imports /etc/coredns/custom/*.server from this ConfigMap.
-# Pods do not resolve MagicDNS names (https://idp.<tailnet>.ts.net) because the node's resolv.conf does not
-# list the Tailscale resolver, so the apps could not reach the SSO provider (docs/adr/031, spike). Forwarding
-# the whole ts.net suffix keeps the tailnet name out of the repo.
+# The CoreDNS that k3s ships imports *.override into its `.:53` block and *.server next to it, both from this
+# ConfigMap. A mistake here stops DNS for the whole cluster. It is applied only with the tailnet (docs/adr/031).
+#
+# upstream.override: without it `.:53` forwards to the resolvers of the node, two of which are IPv6 servers of
+# the ISP that pods cannot reach (no IPv6 route). This `forward` wins over the one k3s writes after the import.
+# The router is first, for the names only it knows; 1.1.1.1 answers when the router does not.
+# No `cache` here: k3s already has one, and a second one stops CoreDNS from starting.
+#
+# tailnet.server: pods do not resolve MagicDNS names (https://idp.<tailnet>.ts.net) because the node's
+# resolv.conf does not list the Tailscale resolver, so the apps could not reach the SSO provider
+# (docs/adr/031, spike). Forwarding the whole ts.net suffix keeps the tailnet name out of the repo.
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: coredns-custom
 data:
+  upstream.override: |
+    forward . 192.168.1.1 1.1.1.1 {
+        policy sequential
+    }
   tailnet.server: |
     ts.net:53 {
         errors
