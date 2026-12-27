@@ -6,11 +6,14 @@ and files.
 
 import re
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 KINDS = ("app", "dependency", "platform", "host")
 QUANTILES = (0.5, 0.9)
 WINDOW = timedelta(days=30)
+# Until the day before, the version of an app came with a push to `main`, which no pull request shows: an older release
+# would seem to wait for days until the first pull request.
+APPS_SINCE = datetime(2026, 11, 24, tzinfo=timezone.utc)
 
 # Under these the files are deployed: by ArgoCD, or by `make apply`.
 DEPLOYED = {"kubernetes/": "platform", "ansible/": "host"}
@@ -155,11 +158,14 @@ def measure(pulls: list[dict], apps: dict[str, dict], now: datetime) -> list[tup
     for name, app in apps.items():
         arrivals = in_production(app["releases"], deployed[name])
         for published, arrived in arrivals:
+            if published < APPS_SINCE:
+                continue
             for period in periods(arrived, now):
                 promotion[name, period].append((arrived - published).total_seconds())
         # The work on an app is done in its repository: the version bump here is only the end of it.
         for pull in app["pulls"]:
-            if arrived := next((arrived for published, arrived in arrivals if published >= pull["merged"]), None):
+            published, arrived = next((arrival for arrival in arrivals if arrival[0] >= pull["merged"]), (None, None))
+            if published and published >= APPS_SINCE:
                 for period in periods(arrived, now):
                     lead["app", period].append((arrived - pull["first_commit"]).total_seconds())
 

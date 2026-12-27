@@ -136,6 +136,13 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual(found["lead_time", "app", "30d", "0.5"], 6 * 3600)
         self.assertEqual(found["promotion_time", "grocery-ops", "30d", "0.5"], 2.5 * 3600)
 
+    def test_the_apps_that_came_without_a_pull_request_are_left_out(self):
+        pushed, start = datetime(2026, 11, 22, 22, tzinfo=timezone.utc), datetime(2026, 11, 28, 15, tzinfo=timezone.utc)
+        app = {"repo": APPS["bernats-finances"], "pulls": [pull(5, pushed - HOUR)], "releases": [((0, 6, 0), pushed), ((0, 8, 2), start)]}
+        found = measured([pull(103, start + HOUR, "Update bernats-finances to v0.8.2", files=[VALUES])], {"bernats-finances": app})
+        self.assertEqual(found["promotion_time", "bernats-finances", "2026-11", "0.9"], 3600)
+        self.assertNotIn(("lead_time", "app", "2026-11", "0.5"), found)
+
     def test_quantile(self):
         self.assertEqual(delivery.quantile([4], 0.9), 4)
         self.assertEqual(delivery.quantile([30, 10, 20], 0.5), 20)

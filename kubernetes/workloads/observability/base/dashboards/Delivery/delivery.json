@@ -270,8 +270,8 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "Time to repair (slowest 10%)",
-      "description": "9 of 10 failures were repaired faster than this.",
+      "title": "9 of 10 repaired within",
+      "description": "90th percentile, from the merge of the release that failed to the merge of its last fix.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -340,8 +340,8 @@
     {
       "id": 6,
       "type": "bargauge",
-      "title": "Failed releases by kind",
-      "description": "app: a version of one of our apps. dependency: Renovate. host: Ansible. platform: the rest of kubernetes/.",
+      "title": "Failure rate by kind",
+      "description": "Failed releases over all releases of the kind. app: a version of one of our apps. dependency: Renovate. host: Ansible. platform: the rest of kubernetes/.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -358,7 +358,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (kind) (last_over_time(homelab_delivery_failed_releases{period=\"30d\"}[3h]))",
+          "expr": "sum by (kind) (last_over_time(homelab_delivery_failed_releases{period=\"30d\"}[3h])) / (sum by (kind) (last_over_time(homelab_delivery_releases{period=\"30d\"}[3h])) > 0)",
           "legendFormat": "{{kind}}",
           "refId": "A",
           "instant": true,
@@ -367,7 +367,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "percentunit",
           "min": 0,
           "thresholds": {
             "mode": "absolute",
@@ -377,7 +377,8 @@
                 "value": null
               }
             ]
-          }
+          },
+          "decimals": 1
         },
         "overrides": []
       },
@@ -395,9 +396,9 @@
     },
     {
       "id": 7,
-      "type": "bargauge",
-      "title": "Releases by kind",
-      "description": "Read it next to the failures: one failure in 3 releases is not one in 60.",
+      "type": "table",
+      "title": "Releases by kind, and how many failed",
+      "description": "Read it next to the rate: one failure in 3 releases is not one in 60.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -418,36 +419,90 @@
           "legendFormat": "{{kind}}",
           "refId": "A",
           "instant": true,
-          "range": false
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (kind) (last_over_time(homelab_delivery_failed_releases{period=\"30d\"}[3h]))",
+          "legendFormat": "{{kind}}",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          "custom": {
+            "align": "left"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "kind"
+            },
+            "properties": [
               {
-                "color": "blue",
-                "value": null
+                "id": "displayName",
+                "value": "Kind"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Releases"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Failed"
               }
             ]
           }
-        },
-        "overrides": []
+        ]
       },
       "options": {
-        "displayMode": "basic",
-        "orientation": "horizontal",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Failed",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            }
+          }
         }
-      }
+      ]
     },
     {
       "id": 8,
@@ -509,7 +564,7 @@
       "id": 9,
       "type": "bargauge",
       "title": "From the release of an app to the homelab",
-      "description": "Between the GitHub Release of the app and the merge of its version here. median and slowest 10%.",
+      "description": "Between the GitHub Release of the app and the merge of its version here. p0.5 is the median; 9 of 10 took less than p0.9.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -587,7 +642,7 @@
         "x": 0,
         "y": 22,
         "w": 24,
-        "h": 10
+        "h": 7
       },
       "targets": [
         {

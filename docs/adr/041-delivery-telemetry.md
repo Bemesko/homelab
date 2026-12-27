@@ -44,5 +44,6 @@ The token only reads. It is a fine-grained token of `bernats-homelab`, because o
 - **The rate depends on what people declare.** A fix with another kind of title and no line counts as a success.
 - **For what Ansible deploys the numbers end at the merge.** `make apply` runs later, by hand, and is not measured.
 - **The month is the one of the release,** so the numbers of a past month change when a late fix arrives.
+- **The apps are measured from 2026-11-24.** Before, their versions were pushed to `main` without a pull request, so the releases of that November are also too few.
 - **After an edit of the description the job has to be run again by hand.** Starting the workflow on every edit would repeat the e2e.
 - **The token expires.** Then the numbers stop, and the alert `delivery-stale` says so in Grafana, without an email.
