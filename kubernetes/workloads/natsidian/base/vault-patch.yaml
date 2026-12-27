@@ -9,6 +9,10 @@ spec:
     spec:
       containers:
         - name: obsidian
+          # Its own use is under half of the other instance's (p95 589Mi, peak 725Mi over 14 days). The limit stays.
+          resources:
+            requests:
+              memory: 640Mi
           env:
             - name: TITLE
               value: natsidian
