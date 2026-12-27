@@ -56,8 +56,8 @@ config:
           - resource.attributes["service.name"] == "RustFS" and not IsMatch(metric.name, "^rustfs_cluster_usage_buckets_(quota_)?total_bytes$")
     # Idle Tempo: the backend worker asks its scheduler for a job, there is none, and each poll
     # logs an error and a warn (grafana/tempo#7403). Any other scheduler error still gets through.
-    # TEMPORARY: remove when Tempo 3.2 is out (grafana/tempo#8015 stops the error line; check
-    # whether the scheduler still logs the warn).
+    # TEMPORARY, only for Tempo 3.1.*: the B12 test fails with any other version. grafana/tempo#8015
+    # stops the error line; check whether the scheduler still logs the warn.
     filter/tempo_idle:
       error_mode: ignore
       logs:
