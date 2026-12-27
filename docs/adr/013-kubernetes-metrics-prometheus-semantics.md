@@ -28,13 +28,25 @@ That choice was already expensive:
 **OpenCost** (chart 2.5.34, app 1.121.4, images with the chart's own digests):
 - **Placement:** namespace `opencost`, sync-wave 3, reading `prometheus-server.observability.svc`.
 - **UI:** on the tailnet as `opencost`, no login (only whoever is already on the tailnet), and not exposed in CI.
-- **Prices:** `customPricing` on, with the values from OpenCost's own `default.json` (GCP us-central1 reference, in USD per hour). Without it the exporter only emits the PV cost and no `node_*_hourly_cost` (the log shows `No pricing found for key=default`); CI caught that on the first push. The chart ships other example values (CPU 1.25, storage 0.25), which are not the OpenCost defaults. The absolute values are a cloud reference, not the laptop's real cost, but the proportion between apps holds. **Disk costs 0** (2026-12-27): OpenCost charges a volume's declared size, which reserves nothing on NFS, and the same NAS export mounted by several volumes is charged once per volume. That was about half of the total and hid the CPU and memory of the apps. Disk space is followed in the disk metrics, not in cost.
+- **Prices:** `customPricing` on. Without it the exporter only emits the PV cost and no `node_*_hourly_cost` (the log shows `No pricing found for key=default`); CI caught that on the first push. Until 2026-12-27 they were the OpenCost defaults (a cloud reference in USD); since then they are the real cost of the homelab in BRL, below. **Disk costs 0** (2026-12-27): OpenCost charges a volume's declared size, which reserves nothing on NFS, and the same NAS export mounted by several volumes is charged once per volume. That was about half of the total and hid the CPU and memory of the apps. Disk space is followed in the disk metrics, not in cost.
 - **`emitKsmV1MetricsOnly`:** emits only the v1 metrics that kube-state-metrics 2 does not have, so `kube_*` is not duplicated.
 
 **Migrating the consumers:**
 - **Alerts:** the 8 in `kubernetes.yaml`, the restarts one and the `pipeline-dead` sentinel go back to the kubernetes-mixin expressions, keeping their `uid`s. The `info` alert `kube-state-metrics-missing` is added.
 - **Dashboards:** `pods` (20944) and our own `cluster.json` go away, and dotdc's *Namespaces* (15758) and *Pods* (15760) come in, plus *OpenCost / Overview* (22208). The `cnpg` and `argocd` patches lose their `kube_*` translations, and the Immich dashboard now uses cAdvisor.
 - **dotdc's *Global* dashboard (15757), left out:** its node panels depend on node-exporter, which we do not install. The `host` dashboard remains the node view.
+
+## The price of CPU and RAM (2026-12-27)
+
+The homelab costs about **R$ 75 a month**, and the one node of the cluster carries all of it, the NAS and the control node included:
+
+| Part | R$ a month | Inputs |
+|---|---|---|
+| Depreciation | 50 | Replacement of each function: k3s server R$ 1500 and control node R$ 690 over 8 years, NAS R$ 400 and SSDs R$ 700 and R$ 500 over 5 years |
+| Energy | 25 | R$ 0.92 per kWh; 14 W for the k3s laptop (11.8 W measured on battery plus the adapter), 20 W for the NAS and 3 W for the control node (both estimates) |
+| Off-site backup | 0 | Not active yet |
+
+With 4 CPUs, 18.906 GiB and one core worth 7.46 GiB (the proportion of the previous prices): RAM per GiB-hour = 75 / (730 × (18.906 + 7.46 × 4)) = 0.002108, and CPU per core-hour = 7.46 × that = 0.01572. A cloud node would be priced the same, although it is free.
 
 ## Consequences
 
