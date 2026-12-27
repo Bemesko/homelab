@@ -9,3 +9,4 @@ configMapGenerator:
       - collect.py
       - delivery.py
       - pipelines.py
+      - suspects.py

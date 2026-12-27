@@ -2,13 +2,14 @@
 """Reads the releases and the pipelines of the homelab and of its apps from GitHub, for the collector (docs/adr/041).
 
 It keeps nothing. The numbers of the releases are the last 12 months, computed again on every run. Of the pipelines it
-sends what Loki does not have yet, up to 6 days back: a day without a run loses nothing.
+sends what Loki does not have yet, up to 6 days back: a day without a run loses nothing. The suspects are the releases
+of the last 30 days after which the cluster looked worse, by what Prometheus still has.
 
   collect.py             sends to OTLP_ENDPOINT
-  collect.py --dry-run   prints the metrics, and how many runs it would send
+  collect.py --dry-run   prints the metrics, how many runs it would send, and what the cluster showed after each release
 
 Environment: GITHUB_TOKEN (read-only), HOMELAB_REPO (owner/name), OTLP_ENDPOINT (http://host:4318),
-LOKI_URL (http://host:3100; only asked which runs it has).
+LOKI_URL (http://host:3100; only asked which runs it has), PROMETHEUS_URL (http://host; only asked).
 Its output reaches Loki: names and counts only, nothing from inside a repository.
 """
 
@@ -25,6 +26,7 @@ from datetime import datetime, timedelta, timezone
 
 import delivery
 import pipelines
+import suspects
 
 REST = "https://api.github.com/repos"
 GRAPHQL = "https://api.github.com/graphql"
@@ -36,7 +38,13 @@ RUNS_DAYS = 6
 LATE = timedelta(hours=1)
 # Of runs, in one request with their traces.
 BATCH = 20
-SECONDS = {"lead_time", "promotion_time", "recovery_time"}
+SECONDS = {"lead_time", "promotion_time", "recovery_time", "suspect"}
+
+# What was bad, minute by minute. The names of the series come from the alerts argocd-app-unhealthy and slo-fast-burn.
+BAD = {
+    "application": 'count by (name) (argocd_app_info{health_status="Degraded"})',
+    "journey": 'max by (sloth_service) (slo:sli_error:ratio_rate5m{tier="journey"} / on(sloth_id) group_left slo:error_budget:ratio) > 14.4',
+}
 
 APPS_QUERY = """
 query($owner: String!, $name: String!) {
@@ -217,8 +225,39 @@ def send_pipelines(repos: list[str], now: datetime, dry_run: bool) -> None:
             send("logs", pipelines.logs_body(new), "rejectedLogRecords")
 
 
-def collect(repo: str, now: datetime) -> tuple[list[tuple[str, dict, float]], list[str]]:
-    """The numbers of the releases, and the repositories."""
+def bad_around(merged: datetime) -> dict[tuple[str, str], set[datetime]]:
+    """{(source, name): the minutes in which it was bad}, from an hour before a merge until two hours after it."""
+    window = {"start": int((merged - suspects.BEFORE).timestamp()), "end": int((merged + suspects.AFTER).timestamp()), "step": int(suspects.STEP.total_seconds())}
+    found = {}
+    for source, query in BAD.items():
+        answer = get(f"{os.environ['PROMETHEUS_URL']}/api/v1/query_range", query=query, **window)
+        for series in answer["data"]["result"]:
+            (name,) = series["metric"].values()
+            found[source, name] = {datetime.fromtimestamp(float(at), timezone.utc) for at, _ in series["values"]}
+    return found
+
+
+def suspected(pulls: list[dict], apps: dict[str, dict], now: datetime, show=lambda *_: None) -> list[tuple[str, dict, float]]:
+    """One point for each reason to suspect a release that nobody declared as failed, or as fine. Its value is how long it was bad."""
+    repos = {name: app["repo"] for name, app in apps.items()}
+    broken, _ = delivery.outcome(pulls, apps)
+    points = []
+    for release in pulls:
+        kind = delivery.kind_of(release["title"], release["branch"], release["files"], repos)
+        # Only when the two hours are over, and as far back as Prometheus goes.
+        if kind not in suspects.KINDS or not suspects.AFTER <= now - release["merged"] <= delivery.WINDOW - suspects.BEFORE:
+            continue
+        for signal in suspects.signals(release, bad_around(release["merged"])):
+            suspect = suspects.is_suspect(signal)
+            show(release["number"], signal, suspect)
+            if suspect and release["number"] not in broken and not suspects.dismissed(release):
+                labels = {"release": str(release["number"]), "title": release["title"], "kind": kind, "merged": f"{release['merged']:%Y-%m-%d %H:%M}", "source": signal.source, "name": signal.name}
+                points.append(("suspect", labels, signal.lasted.total_seconds()))
+    return points
+
+
+def collect(repo: str, now: datetime) -> tuple[list[dict], dict[str, dict]]:
+    """The pull requests of the homelab, and its apps with theirs."""
     # From the first day of a month: a month cut in the middle would show a wrong total.
     since = (now - HISTORY).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     files = ask(APPS_QUERY, repo)
@@ -229,7 +268,7 @@ def collect(repo: str, now: datetime) -> tuple[list[tuple[str, dict, float]], li
     }
     pulls = pulls_of(repo, since)
     print(f"read {len(pulls)} pull requests of the homelab and {len(apps)} apps", file=sys.stderr)
-    return delivery.measure(pulls, apps, now), [repo, *(app["repo"] for app in apps.values())]
+    return pulls, apps
 
 
 def otlp(points: list[tuple[str, dict, float]], now_ns: int) -> dict:
@@ -260,15 +299,24 @@ def main() -> int:
         print("GITHUB_TOKEN is empty: the Secret github-delivery is missing (docs/adr/041)", file=sys.stderr)
         return 1
     now = datetime.now(timezone.utc)
-    points, repos = collect(os.environ.get("HOMELAB_REPO", "Bemesko/homelab"), now)
+    repo = os.environ.get("HOMELAB_REPO", "Bemesko/homelab")
+    pulls, apps = collect(repo, now)
+    points = delivery.measure(pulls, apps, now)
     if dry_run:
         for name, labels, value in points:
             print(f"{name}{json.dumps(labels)} {value:.0f}")
     else:
         send("metrics", otlp(points, time.time_ns()), "rejectedDataPoints")
         print(f"sent {len(points)} points", file=sys.stderr)
-    # After the releases: a problem here does not stop them.
-    send_pipelines(repos, now, dry_run)
+    # After the releases: a problem in one of these does not stop them.
+    send_pipelines([repo, *(app["repo"] for app in apps.values())], now, dry_run)
+    if dry_run:
+        suspected(pulls, apps, now, show=lambda number, signal, suspect: print(f"#{number} {'SUSPECT' if suspect else 'fine'} {signal}"))
+    else:
+        points = suspected(pulls, apps, now)
+        if points:
+            send("metrics", otlp(points, time.time_ns()), "rejectedDataPoints")
+        print(f"{len({labels['release'] for _, labels, _ in points})} suspects", file=sys.stderr)
     return 0
 
 
