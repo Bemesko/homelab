@@ -10,6 +10,9 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
+  info:
+    - name: Description
+      value: Home automation, and the bridge to the Alexa shopping list
   project: default
   sources:
     # "casa" Ingress, hostNetwork and the host's D-Bus only on the laptop; CI uses base.

@@ -2,8 +2,9 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-26
+- **Topic:** CI, versions and rules
 - **Issue:** #299
-- **Enforced by:** `tests/architecture/test_docs.py`, `tests/architecture/test_framework.py`
+- **Enforced by:** `tests/architecture/test_docs.py`, `tests/architecture/test_framework.py`, `scripts/generate-docs.py`
 - **Updates:** [028](028-docs-on-portfolio-site.md) (a document in the wrong format now fails here, before the site's deploy)
 
 ## Context
@@ -30,7 +31,9 @@ Prose does not stop anyone, and often nobody is there to read it: Renovate autom
 ### Keeping prose from coming back
 
 - **A new document needs a place.** ADRs, post mortems and runbooks have their directories. Any other Markdown file needs an approved exception.
-- **`AGENTS.md` has a word limit** that only goes down. The README gets one when #234 splits it.
+- **`AGENTS.md` has a word limit** that only goes down. The README has one too (added on 2026-12-27, #234).
+- **What describes the code is generated from it** (added on 2026-12-27, #234): `scripts/generate-docs.py` writes the architecture, services, commands, checks, directories and roles, and the [index](../README.md) of these documents. A hook fails when they are old. That text is outside the word limit, because nobody maintains it.
+- **Every relative link has to work** (added on 2026-12-27, #234).
 - **Every ADR from this one on says what enforces it**, in the `Enforced by` line: paths of checks that exist, or `none (reason)`. The older ones are exempt.
 
 ## Rejected alternatives

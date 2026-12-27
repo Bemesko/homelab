@@ -2,7 +2,8 @@
 
 - **Status:** accepted; the control machine moved from WSL to a Raspberry Pi in [016](016-control-node-raspberry-pi.md) (the model of Ansible reaching the hosts over SSH through the tailnet stays)
 - **Date:** 2026-10-31
-- **Amended by:** [038](038-second-way-in-and-nas.md)
+- **Topic:** Control node, access and hosts
+- **Amended by:** [038](038-second-way-in-and-nas.md) (the `no-lockout` hook is now an architecture test: a role may change the way in after a check over the home network, with a rollback)
 
 ## Context
 

@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-24
+- **Topic:** CI, versions and rules
 - **Issue:** #42 (amends [ADR 015](015-ci-flow-and-required-checks.md) and [ADR 007](007-external-apps.md); relates to #19 image promotion and #40 pipeline library)
 
 ## Context
@@ -162,4 +163,4 @@ With "Actions: write" the key can start, cancel and re-run workflows here, and d
 - A PR that changes charts, images or workloads takes the time of the `full` e2e (7 to 10 minutes) instead of about 2.
 - What the e2e does not exercise (the NAS, Tailscale, an upgrade of existing data) can still break after an automerge. The alerts show it and the revert is a PR; widen the exceptions when that happens.
 - Updates of Ansible variables and control-node tools only reach the hosts at the next `make apply` or `make control-node`, even when they merged by themselves.
-- The repository now holds one credential in Actions secrets, and the app repositories hold the dispatch one. Revoking an App or deleting its key stops it.
+- The repository holds the Renovate credential in the environment `github-apps`, next to the one of the site ([ADR 028](028-docs-on-portfolio-site.md)), and the app repositories hold the dispatch one. Revoking an App or deleting its key stops it.

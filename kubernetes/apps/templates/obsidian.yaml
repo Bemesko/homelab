@@ -9,6 +9,9 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
+  info:
+    - name: Description
+      value: Notes (Obsidian), the first vault
   project: default
   sources:
     # "borbsidian" Ingress and basic auth (KSOPS) only with Tailscale; CI uses base.

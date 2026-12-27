@@ -2,6 +2,7 @@
 
 - **Status:** accepted for the two Obsidian instances; the Immich variant is documented but not implemented
 - **Date:** 2026-11-28
+- **Topic:** Storage and backups
 
 ## Context
 

@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-28
+- **Topic:** Observability (start here)
 - **Amends:** [008](008-observability-otel-lgtm.md) (Prometheus now evaluates recording rules)
 
 ## Context
@@ -23,7 +24,10 @@ About 60 alert rules watched causes (disk, CPU, restarts, replica mismatch, coll
 | `photos` / `availability` | Immich or the NAS NFS port not answering | 99% |
 | `notes` / `availability` | either Obsidian instance (`borbsidian`, `natsidian`: the tailnet sign-in proxy or the pod) or the NAS NFS port not answering | 99% |
 | `home-assistant` / `availability` | Home Assistant (`/manifest.json`, which does not reach its database) or the NAS NFS port not answering | 99% |
-| `grocery-ops`, `bernats-finances` / `availability` | the app not answering | 99% |
+| `files` / `availability` | Nextcloud or the NAS NFS port not answering ([ADR 030](030-nextcloud.md)) | 99% |
+| `secrets` / `availability` | KeePassXC (the sign-in proxy or the pod) or the NAS NFS port not answering ([ADR 034](034-keepassxc-in-the-browser.md)) | 99% |
+| `sso` / `availability` | the sign-in provider not answering ([ADR 031](031-sso-tsidp.md)) | 99% |
+| `bernats-finances` and every app of the catalog / `availability` | the app, or its sign-in proxy, not answering | 99% |
 | `observability` / `grafana-availability` | Grafana not answering | 99% |
 | `observability` / `metrics-freshness` | a minute without cluster state metrics | 99% |
 | `data-protection` / `backup-freshness` | a minute with a CNPG base backup older than 26h, a database older than 26h without any, failing WAL archiving, or the restic CronJob without a success in 26h | 99.5% |
@@ -55,6 +59,6 @@ The probes are **counters** (`probe_checks_total`, `probe_failures_total`). Whil
 - **If the Pi is down, the probe SLOs have no data** and their alerts stay quiet; `control-node-silent` covers it.
 - **A power cut that also restarts the Pi loses its counters**, so that outage is not charged.
 - **A probe only proves what its URL touches, and changes with what its URL answers.** The Obsidian vaults sit behind an SSO proxy ([ADR 031](031-sso-tsidp.md)): `/oauth2/auth` (401) proves the Ingress and the proxy, and the `obsidian-pod`/`natsidian-pod` probes reach the pod through the NodePort of the home network path. Changing what a probed URL answers (a proxy, a login, a redirect) needs its probe updated first.
-- NAS-backed journeys add the NFS port, and the Obsidian pods are only ready while their vault answers ([ADR 025](025-storage-aware-readiness.md)). Immich (`/api/server/config`) and our own apps (`/api/categorias`) are probed on public read-only routes that query the database, because `ping` and `/healthz` answer without it (rightly so for Kubernetes probes). A release that renames a route makes its probe fail, and a failure that only affects writes goes unseen.
+- NAS-backed journeys add the NFS port, and the Obsidian pods are only ready while their vault answers ([ADR 025](025-storage-aware-readiness.md)). Immich (`/api/server/config`) and our own apps (`/readyz` in the catalog, `/api/categorias` in `bernats-finances`) are probed on public read-only routes that query the database, because `ping` and `/healthz` answer without it (rightly so for Kubernetes probes). A release that renames a route makes its probe fail, and a failure that only affects writes goes unseen.
 - **Logs have no SLO.** Only a Loki panic sends email (some email alerts read from Loki); its other problems show in the UI.
 - **The control node must be updated** (`make control-node`) with the probe lists in `local.yaml`; until then the probe SLOs are empty.

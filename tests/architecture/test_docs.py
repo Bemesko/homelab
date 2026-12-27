@@ -1,7 +1,9 @@
-"""Rules of the documentation: H1 and H2 (format), H8 (which files exist) and H9 (ADRs name their checks)."""
+"""Rules of the documentation: H1 and H2 (format), H8 (which files exist), H9 (ADRs name their checks) and H10 (links
+work)."""
 
 import datetime
 import pathlib
+import posixpath
 import re
 import unittest
 
@@ -17,8 +19,10 @@ FIRST_ENFORCED_ADR = 37
 CHECK_PATH = re.compile(
     r"\.pre-commit-config\.yaml|\.github/workflows/[^/]+\.yaml|scripts/.+|(.+/)?tests/.+|.+/values\.schema\.json|infra/.+\.tf"
 )
-# Lower a limit when text leaves the file; never raise it to fit new prose. The README gets one after issue #234.
-MAX_WORDS = {"AGENTS.md": 1023}
+# Lower a limit when text leaves the file; never raise it to fit new prose.
+MAX_WORDS = {"AGENTS.md": 350, "README.md": 150}
+# What scripts/generate-docs.py writes does not count: nobody has to keep it up to date.
+GENERATED = re.compile(r"<!-- generated:.*?<!-- /generated -->", re.DOTALL)
 
 
 def is_date(text: str) -> bool:
@@ -76,6 +80,10 @@ def markdown_places(paths: list[str]) -> list[Violation]:
     ]
 
 
+def written_words(text: str) -> int:
+    return len(GENERATED.sub("", text).split())
+
+
 def word_limits(words: dict[str, int], limits: dict[str, int]) -> list[Violation]:
     return [
         Violation(path, f"has {words[path]} words, over the limit of {limit}")
@@ -105,6 +113,48 @@ def adr_enforcement(documents: dict[str, str], exists) -> list[Violation]:
         for check in checks:
             if not CHECK_PATH.fullmatch(check) or not exists(check):
                 violations.append(Violation(path, f"names '{check}', which is not the path of a check that exists"))
+    return violations
+
+
+def prose(text: str) -> str:
+    """Without the code blocks and the code between backticks, whose brackets and `#` are not links or headings."""
+    text = re.sub(r"^ *```.*?^ *```", "", text, flags=re.MULTILINE | re.DOTALL)
+    return re.sub(r"(`+)(?!`).*?(?<!`)\1(?!`)", "", text)
+
+
+def link_targets(path: str, text: str) -> list[tuple[str, str]]:
+    """(file, anchor) of each relative link. The file is a path of the repository."""
+    found = []
+    for link in re.findall(r"\]\(([^)\s]+)\)", prose(text)):
+        if re.match(r"[a-z]+:", link):
+            continue
+        target, _, anchor = link.partition("#")
+        found.append((posixpath.normpath(posixpath.join(posixpath.dirname(path), target)) if target else path, anchor))
+    return found
+
+
+def anchors(text: str) -> set[str]:
+    """The anchors GitHub gives to the headings."""
+    found, times = set(), {}
+    text = re.sub(r"^ *```.*?^ *```", "", text, flags=re.MULTILINE | re.DOTALL)
+    for heading in re.findall(r"^#+ (.+)$", text, re.MULTILINE):
+        heading = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading).strip().lower()
+        anchor = re.sub(r"[^\w\- ]", "", heading).replace(" ", "-")
+        repeated = times.get(anchor, 0)
+        times[anchor] = repeated + 1
+        found.add(f"{anchor}-{repeated}" if repeated else anchor)
+    return found
+
+
+def broken_links(documents: dict[str, str], exists) -> list[Violation]:
+    known = {path: anchors(text) for path, text in documents.items()}
+    violations = []
+    for path, text in documents.items():
+        for target, anchor in link_targets(path, text):
+            if not exists(target):
+                violations.append(Violation(path, f"links to '{target}', which does not exist"))
+            elif anchor and target in known and anchor not in known[target]:
+                violations.append(Violation(path, f"links to '#{anchor}', which is not a heading of {target}"))
     return violations
 
 
@@ -168,16 +218,45 @@ class PlacesTest(RuleTest):
         self.assertBreaks(markdown_places(paths), "docs/notes.md", "docs/runbooks/a/b.md", "PLAN.MD")
 
     def test_h8_size(self):
-        words = {path: len(read(path).split()) for path in MAX_WORDS}
+        words = {path: written_words(read(path)) for path in MAX_WORDS}
         self.check(
             "H8-size",
             words,
             word_limits(words, MAX_WORDS),
-            "a rule belongs in a test and its explanation in an ADR: shorten the file, do not raise the limit (docs/adr/037)",
+            "a rule belongs in a test, its explanation in an ADR, and a description of the code in scripts/generate-docs.py: "
+            "shorten the file, do not raise the limit (docs/adr/037)",
         )
 
     def test_h8_size_bad_case(self):
+        self.assertEqual(written_words("one\n<!-- generated:a -->\ntwo\n<!-- /generated -->\nthree <!-- generated:b -->\nfour\n<!-- /generated -->"), 2)
         self.assertBreaks(word_limits({"A.md": 11, "B.md": 10}, {"A.md": 10, "B.md": 10}), "A.md")
+
+
+class LinksTest(RuleTest):
+    def test_h10_links(self):
+        documents = {path: read(path) for path in tracked_files() if path.endswith(MARKDOWN)}
+        self.check(
+            "H10",
+            documents,
+            broken_links(documents, lambda target: (ROOT / target).exists()),
+            "point the link to where the file or the heading is now",
+        )
+
+    def test_h10_bad_cases(self):
+        def broken(text: str) -> bool:
+            documents = {"docs/a.md": text, "docs/b.md": "# B\n\n## The `x`: *one*, two\n\n```\n# not a heading\n```\n## Same\n## Same\n"}
+            return bool(broken_links(documents, lambda target: target in (*documents, "Makefile")))
+
+        for text in (
+            "[b](b.md#the-x-one-two) [b](b.md#same-1) [m](../Makefile) [site](https://example.com/x#y)",
+            "# Here\n[here](#here)",
+            "`[code](gone.md)`\n```\n[code](gone.md)\n```\n",
+        ):
+            with self.subTest(text):
+                self.assertFalse(broken(text))
+        for text in ("[b](gone.md)", "[b](Makefile)", "[b](b.md#gone)", "[b](b.md#not-a-heading)", "[here](#gone)"):
+            with self.subTest(text):
+                self.assertTrue(broken(text))
 
 
 class EnforcedByTest(RuleTest):

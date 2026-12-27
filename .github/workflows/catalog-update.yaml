@@ -106,6 +106,9 @@ jobs:
       - name: Regenerate the SLO rules
         if: steps.catalog.outputs.mode == 'onboard'
         run: ./scripts/generate-slos.sh
+      - name: Add the app to the documentation
+        if: steps.catalog.outputs.mode == 'onboard'
+        run: ./scripts/generate-docs.py
 
       - name: Pull request
         if: steps.catalog.outputs.mode != 'noop'
@@ -121,7 +124,7 @@ jobs:
           git config user.name "bemesko-homelab-renovate[bot]"
           git config user.email "bemesko-homelab-renovate[bot]@users.noreply.github.com"
           git switch -c "${branch}"
-          git add kubernetes
+          git add kubernetes README.md
           if [[ "${MODE}" == "onboard" ]]; then
             title="Onboard ${APP} ${TAG} to the app catalog"
             cat >"${RUNNER_TEMP}/body.md" <<BODY

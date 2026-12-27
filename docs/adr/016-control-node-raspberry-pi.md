@@ -1,8 +1,9 @@
 # 016 — Control node on a Raspberry Pi
 
-- **Status:** accepted. On 2026-11-23 the PC's age key left every recipient list; the restore test below is still open
+- **Status:** accepted. On 2026-11-23 the PC's age key left every recipient list; the rebuild of the Pi has not been tested yet (#64)
 - **Date:** 2026-11-22
-- **Amended by:** [035](035-scheduled-restore-drill.md) (a weekly restore drill runs on the Pi by a timer); [038](038-second-way-in-and-nas.md)
+- **Topic:** Control node, access and hosts (start here)
+- **Amended by:** [035](035-scheduled-restore-drill.md) (a weekly restore drill runs on the Pi by a timer); [038](038-second-way-in-and-nas.md) (the `no-lockout` hook and its `# lockout-safe` comment became an architecture test with a closed list of exceptions)
 - **Issue:** #32 (relates to #23 Wake-on-LAN, which the Pi will also serve)
 - **Updates:** [002](002-sops-age-secrets.md) (who holds the age key), [003](003-remote-control-node.md) (where Ansible runs), [004](004-ksops.md) (recipients of the app secrets)
 
@@ -34,7 +35,7 @@ The hook still blocks any task that changes Tailscale, SSH, the firewall or the 
 
 ## Consequences
 
-- **The Pi is now the single point of failure**, as the PC was. What changes is that it can be rebuilt from the repo and the password manager (runbook in the README), and that its failures are visible: the collector reports metrics, and `control-node-silent` fires when it stops.
+- **The Pi is now the single point of failure**, as the PC was. What changes is that it can be rebuilt from the repo and the password manager ([runbook](../runbooks/control-node.md#rebuild-runbook)), and that its failures are visible: the collector reports metrics, and `control-node-silent` fires when it stops.
 - **The age private key is in clear on an SD card.** Anyone with the card can decrypt every secret that lists the Pi, and that includes `ansible/secrets/secrets.sops.yaml`: the cluster's age private key, the Tailscale OAuth client, the GitHub App key and the GHCR token are all readable from the Pi. Only the recovery key stays off it. Accepted for a device in the house; a passphrase or a hardware key is out of scope.
 - **A rebuilt Pi is a new identity.** It generates a new SSH key and age identity, so rebuilding means adding its age public key to `.sops.yaml`, running `sops updatekeys` with the recovery key, running `make control-access` and removing the old Pi by hand.
 - **Pre-auth key lifetime.** A single tagged key is used at the first login; a rebuild needs a valid key (or a new one in `secrets.sops.yaml`).

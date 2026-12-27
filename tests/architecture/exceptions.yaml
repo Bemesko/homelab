@@ -29,6 +29,8 @@ H8:
     reason: what the homelab is for and its objectives, one page at the root (approved by the owner on 2026-12-26)
   - subject: README.md
     reason: entry point of the repository
+  - subject: docs/README.md
+    reason: index of the ADRs, runbooks and post mortems (approved by the owner on 2026-12-27)
   - subject: kubernetes/apps/catalog/README.md
     reason: explains the catalog next to the files an app owner edits
   - subject: pipelines/README.md

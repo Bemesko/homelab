@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-30
+- **Topic:** Documentation (start here)
 - **Amended by:** [037](037-architecture-tests.md) (the format of the documents is checked in this repository too)
 
 ## Context

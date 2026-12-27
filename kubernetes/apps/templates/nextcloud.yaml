@@ -10,6 +10,9 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
+  info:
+    - name: Description
+      value: Files, calendar and contacts
   project: default
   sources:
     - repoURL: {{ .Values.charts.nextcloud.repoURL }}

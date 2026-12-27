@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-02
+- **Topic:** Apps from other repos
 - **Amended by:** [033](033-app-platform-contract.md) (the version and the image digest of an app live in a catalog file here, and its repo holds only `deploy/base`; the overlays and the database components of the template go away)
 
 ## Context
@@ -37,4 +38,4 @@ Until now every workload lived in this repo (`kubernetes/workloads/`). For our o
 - **Private credentials are not tested in CI.** CI has neither the GitHub App nor the PAT, so private repos and images are only exercised on the laptop.
 - **The GitHub App credential covers the whole org prefix.** If the App is not installed on a repo, ArgoCD cannot read that repo. Since 2026-11-19 this repo lives in the personal account (`Bemesko/homelab`, public) and no longer needs it.
 - **Anyone with push access to an app repo can make ArgoCD decrypt that app's secrets** (cluster key), but only inside the app's namespace, because of the AppProject.
-- **An app's key under `apps:` is the name of the Application and, by default, of the namespace.** The schema blocks the names of the platform Applications.
+- **An app's key under `apps:` is the name of the Application and, by default, of the namespace.** The chart refuses the names of the platform (`kubernetes/apps/reserved-names.yaml`).

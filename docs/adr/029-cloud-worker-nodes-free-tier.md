@@ -2,6 +2,7 @@
 
 - **Status:** accepted (issue #44); merged **inactive**: nothing is created until someone runs `make oracle-apply`
 - **Date:** 2026-11-30
+- **Topic:** Cluster and GitOps
 
 ## Context
 
@@ -46,7 +47,7 @@ Revisit when (a) #43 is done, (b) the NAS-free workloads justify depending on th
 - **"Out of host capacity"** is common for A1 on `tofu apply`: retry, or change `availability_domain_index`.
 - **Labels and taints are registration-time only.** To change them, delete the Node and restart the agent.
 - **Secrets on the VM:** the auth key lives in the instance metadata (readable from the VM). Use a one-use key with the shortest expiry the console offers, and revoke it once the node has joined. A pod scheduled there can read the Secrets it mounts, nothing else (NodeRestriction); pods needing sensitive Secrets should not tolerate the taint.
-- **Not exercised in CI:** the runner has one machine. CI covers lint, `tofu validate` and the server's `agent-token`; the join is verified by hand (README).
+- **Not exercised in CI:** the runner has one machine. CI covers lint, `tofu validate` and the server's `agent-token`; the join is verified by hand ([runbook](../runbooks/cloud-nodes.md)).
 - **Removing a node:** `kubectl drain` and `kubectl delete node`, `make reset` (agents play), then `tofu destroy` after removing `prevent_destroy`.
 
 ## Billing and spending limits (Oracle)
