@@ -1,8 +1,9 @@
 # 008 — Observability: OpenTelemetry Collector + a lean LGTM stack
 
-- **Status:** accepted. The semantics of the Kubernetes metrics (native OTel only) were replaced by the Prometheus format in [013](013-kubernetes-metrics-prometheus-semantics.md); the OTLP transport still stands.
+- **Status:** accepted
 - **Date:** 2026-11-07
 - **Topic:** Observability
+- **Amended by:** [013](013-kubernetes-metrics-prometheus-semantics.md) (the Kubernetes metrics use the Prometheus format; the OTLP transport stands)
 
 ## Context
 

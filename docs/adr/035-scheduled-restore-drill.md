@@ -1,6 +1,6 @@
 # 035 — A weekly restore drill, scheduled on the control node
 
-- **Status:** accepted. Turned on after the first drill run by hand passed (2026-12-24)
+- **Status:** accepted
 - **Date:** 2026-12-22
 - **Topic:** Storage and backups
 - **Issue:** #257
