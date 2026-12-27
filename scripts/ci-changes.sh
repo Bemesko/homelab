@@ -44,6 +44,8 @@ profile_for() {
     tests/architecture/*) echo none ;;
     # Run by hand on the control node (secrets), never by the bootstrap.
     scripts/app-secrets.sh | scripts/sso-clients.sh | scripts/lib/*) echo none ;;
+    # Run by the Claude session on the laptop, read-only (docs/adr/040). Its test is a hook in lint.
+    scripts/homelab-health.py | tests/homelab_health/*) echo none ;;
     # Everything else (ansible/, kubernetes/apps/, kubernetes/bootstrap/, tests/, the e2e scripts, the
     # CI definition, unknown paths) runs the bootstrap.
     *) echo lite ;;
