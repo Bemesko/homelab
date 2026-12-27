@@ -5,7 +5,7 @@
 - **Topic:** Observability
 - **Issue:** #273
 - **Relates to:** [008](008-observability-otel-lgtm.md) (the pipeline it uses), [015](015-ci-flow-and-required-checks.md) (the CI job), [033](033-app-platform-contract.md) (how a release of an app gets here)
-- **Enforced by:** `scripts/check-fixes-release.py`, `tests/delivery/test_delivery.py`, `tests/delivery/test_pipelines.py`
+- **Enforced by:** `scripts/check-fixes-release.py`, `tests/delivery/test_delivery.py`, `tests/delivery/test_pipelines.py`, `tests/delivery/test_suspects.py`
 
 ## Context
 
@@ -26,6 +26,12 @@ A green CI does not answer it: it runs before the deploy, and the new versions o
 
 The CI job `fixes-release` refuses a pull request that looks like a fix of something deployed (by its title or its branch) and has no `Fixes-release:` line. `Fixes-release: none` is a valid answer: not every fix repairs a release.
 
+### The cluster only suggests
+
+Someone can forget to declare a failure. So the CronJob also asks Prometheus what got worse in the two hours after each release: an Application that is Degraded or was not deployed, a container that cannot run, or a journey that burns its error budget. Merges come in bursts, so time alone blames the wrong one: the release also has to change what broke, or something it needs, and of two the later one is listed. When many unrelated things break together, the node stalled and nobody is blamed. The rule is `is_suspect()` in `suspects.py`. It never enters the rate: a person confirms it with `Fixes-release:`, or dismisses it with `Release-ok: <why>` in the description of the release.
+
+The suspects are computed again each time too, so a new rule also judges the last 30 days.
+
 ### How the numbers get here
 
 A CronJob asks the GitHub API every hour and sends metrics to the `otel-gateway`. It computes the last 12 months again each time and labels them by month. So GitHub is the history: the 30 days of Prometheus do not limit it, there is no database, and hours without a run lose nothing.
@@ -44,7 +50,7 @@ The token only reads. It is a fine-grained token of `bernats-homelab`, because o
 ## Consequences
 
 - **The rate depends on what people declare.** A fix with another kind of title and no line counts as a success. In the repositories of the apps their own CI asks for the line, and a new app has to add that job.
-- **For what Ansible deploys the numbers end at the merge.** `make apply` runs later, by hand, and is not measured.
+- **For what Ansible deploys the numbers end at the merge.** `make apply` runs later, by hand, and is not measured. For the same reason it is never a suspect.
 - **The month is the one of the release,** so the numbers of a past month change when a late fix arrives.
 - **The apps are measured from 2026-11-24.** Before, their versions were pushed to `main` without a pull request, so the releases of that November are also too few.
 - **After an edit of the description the job has to be run again by hand.** Starting the workflow on every edit would repeat the e2e.
