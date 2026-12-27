@@ -167,12 +167,10 @@ def failures_of_app(app: dict, arrivals: list[tuple[datetime, datetime]]) -> dic
     return repaired
 
 
-def measure(pulls: list[dict], apps: dict[str, dict], now: datetime) -> list[tuple[str, dict, float]]:
-    """(metric, labels, value) of everything. `apps` is {name: {repo, pulls, releases: [(version, published)]}}."""
+def outcome(pulls: list[dict], apps: dict[str, dict]) -> tuple[dict[int, datetime], dict[str, list[tuple[datetime, datetime]]]]:
+    """({release that failed: when its last fix got here}, {app: its arrivals}), with the fixes made in the apps."""
     repos = {name: app["repo"] for name, app in apps.items()}
     broken = failures(pulls)
-    counts, failed = defaultdict(int), defaultdict(int)
-    lead, recovery, promotion = defaultdict(list), defaultdict(list), defaultdict(list)
     deployed, updates = defaultdict(list), {}
     for pull in pulls:
         if kind_of(pull["title"], pull["branch"], pull["files"], repos) == "app":
@@ -184,7 +182,15 @@ def measure(pulls: list[dict], apps: dict[str, dict], now: datetime) -> list[tup
         for arrived, fixed in failures_of_app(app, arrivals[name]).items():
             number = updates[name, arrived]
             broken[number] = max(fixed, broken.get(number, fixed))
+    return broken, arrivals
 
+
+def measure(pulls: list[dict], apps: dict[str, dict], now: datetime) -> list[tuple[str, dict, float]]:
+    """(metric, labels, value) of everything. `apps` is {name: {repo, pulls, releases: [(version, published)]}}."""
+    repos = {name: app["repo"] for name, app in apps.items()}
+    broken, arrivals = outcome(pulls, apps)
+    counts, failed = defaultdict(int), defaultdict(int)
+    lead, recovery, promotion = defaultdict(list), defaultdict(list), defaultdict(list)
     seen = {"30d", f"{now:%Y-%m}"}
     for pull in pulls:
         kind = kind_of(pull["title"], pull["branch"], pull["files"], repos)

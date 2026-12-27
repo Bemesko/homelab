@@ -48,6 +48,9 @@ spec:
                 # Only asked which runs it already has.
                 - name: LOKI_URL
                   value: http://loki.observability.svc:3100
+                # Only asked what was bad after each release.
+                - name: PROMETHEUS_URL
+                  value: http://prometheus-server.observability.svc
                 - name: GITHUB_TOKEN
                   valueFrom:
                     secretKeyRef:
