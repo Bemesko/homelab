@@ -253,7 +253,7 @@ Then run `make plan` and `make apply`. The `nas_storage` role checks the exports
    - Use *Exclusion patterns* to skip what is not a photo, such as system backups (e.g. `**/*backup-windows*/**`, `**/lost+found/**`).
    - Libraries live in the database, not in `immich.configuration`, so they are managed through the UI.
 
-Server settings come from `kubernetes/values/immich.yaml` (`immich.configuration`), and the matching settings screens in the UI are read-only. To change something (enable ML, the scan schedule), edit the file and push.
+Server settings come from `kubernetes/values/immich.yaml` (`immich.configuration`), and the settings in it are read-only in the UI. To change something (enable ML, the scan schedule), edit the file and push.
 
 **Sign-in with Tailscale** ([ADR 031](docs/adr/031-sso-tsidp.md)). Immich reads one config file, so an init container joins the plain settings above to the `oauth` block of the SOPS Secret `immich-sso` (written by `scripts/sso-clients.sh`, which also holds the client secret) before the server starts. The login page gets a **Login with Tailscale** button next to the password form, which stays. A person who signs in for the first time gets an account, unless an Immich user with **the same e-mail as their Tailscale account** exists: then it is linked to it, with its photos and its role (the role is not changed by the sign-in). For the phone app, add `https://fotos.<your-tailnet>` as the server and use the same button; the app returns through `app.immich:///oauth-callback`, which is registered (not tried yet).
 
