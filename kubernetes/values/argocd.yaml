@@ -6,6 +6,8 @@ global:
     # renovate: image=quay.io/argoproj/argocd
     tag: v3.6.4@sha256:49f36ec5292e8009ef43e6404bdc123d59c0d52f992f9a6c9ec85e011a735121
 redis:
+  resources:
+    requests: {memory: 32Mi}
   image:
     # The same registry as the chart's default, under the name Renovate knows.
     repository: public.ecr.aws/docker/library/redis
@@ -52,6 +54,8 @@ notifications:
 # KSOPS: decrypts *.sops.yaml while rendering, with the cluster's age key
 # (Secret argocd/sops-age, created by Ansible before ArgoCD). See docs/adr/004-ksops.md.
 repoServer:
+  resources:
+    requests: {memory: 160Mi}
   env:
     - name: SOPS_AGE_KEY_FILE
       value: /sops-age/keys.txt
@@ -89,8 +93,15 @@ repoServer:
 # Metrics Services read by the otel-agent (prometheus receiver), which sends them over
 # OTLP to Prometheus. argocd_app_info feeds the alert for Applications out of Healthy.
 controller:
+  resources:
+    requests: {memory: 320Mi}
   metrics:
     enabled: true
 server:
+  resources:
+    requests: {memory: 64Mi}
   metrics:
     enabled: true
+applicationSet:
+  resources:
+    requests: {memory: 96Mi}
