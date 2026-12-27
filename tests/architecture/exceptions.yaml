@@ -21,6 +21,8 @@ C19-volumes:
 
 # Markdown files outside docs/adr, docs/post-mortem and docs/runbooks.
 H8:
+  - subject: .claude/skills/homelab-triage/SKILL.md
+    reason: instructions of the daily check, which Claude Code only loads from this path (approved by the owner on 2026-12-26)
   - subject: AGENTS.md
     reason: instructions the coding agents load on every session
   - subject: PRODUCT.md

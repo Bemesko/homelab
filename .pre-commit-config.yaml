@@ -128,6 +128,13 @@ repos:
         pass_filenames: false
         files: ^(ansible/roles/homelab_ops/|tests/homelab_ops/)
 
+      - id: homelab-health-test
+        name: homelab-health.py (what the laptop session reads every day, docs/adr/040)
+        language: system
+        entry: python3 -m unittest discover -s tests/homelab_health
+        pass_filenames: false
+        files: ^(scripts/homelab-health\.py|tests/homelab_health/)
+
       - id: architecture-tests
         name: architecture tests (rules of the repository, docs/adr/037)
         language: system
