@@ -705,7 +705,7 @@
       "gridPos": {
         "x": 6,
         "y": 4,
-        "w": 3,
+        "w": 2,
         "h": 3
       },
       "targets": [
@@ -802,7 +802,120 @@
         "wideLayout": false,
         "showPercentChange": false,
         "text": {
-          "valueSize": 38
+          "valueSize": 24
+        }
+      },
+      "description": "Share of failures in the last 5 minutes: any is failing, half or more is down."
+    },
+    {
+      "id": 30,
+      "type": "stat",
+      "title": "Home",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 2,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(slo:sli_error:ratio_rate5m{tier=\"journey\", sloth_service=\"home-assistant\"})",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "range",
+              "options": {
+                "from": 0,
+                "to": 0,
+                "result": {
+                  "text": "✓ UP",
+                  "color": "transparent",
+                  "index": 0
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 1e-12,
+                "to": 0.4999999,
+                "result": {
+                  "text": "▲ FAILING",
+                  "color": "orange",
+                  "index": 1
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 0.5,
+                "to": 1,
+                "result": {
+                  "text": "✕ DOWN",
+                  "color": "red",
+                  "index": 2
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "? NO DATA",
+                  "color": "#4a4a4a"
+                }
+              }
+            }
+          ],
+          "noValue": "? NO DATA"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": false,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 24
         }
       },
       "description": "Share of failures in the last 5 minutes: any is failing, half or more is down."
@@ -816,9 +929,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 9,
+        "x": 10,
         "y": 4,
-        "w": 3,
+        "w": 2,
         "h": 3
       },
       "targets": [
@@ -915,7 +1028,7 @@
         "wideLayout": false,
         "showPercentChange": false,
         "text": {
-          "valueSize": 38
+          "valueSize": 24
         }
       },
       "description": "Share of failures in the last 5 minutes: any is failing, half or more is down."
@@ -1315,8 +1428,20 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(max_over_time(slo:sli_error:ratio_rate5m{tier=\"journey\", sloth_service=\"grocery-ops\"}[$__interval]))",
+          "expr": "max(max_over_time(slo:sli_error:ratio_rate5m{tier=\"journey\", sloth_service=\"home-assistant\"}[$__interval]))",
           "refId": "D",
+          "instant": false,
+          "range": true,
+          "legendFormat": "Home",
+          "interval": "15m"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(max_over_time(slo:sli_error:ratio_rate5m{tier=\"journey\", sloth_service=\"grocery-ops\"}[$__interval]))",
+          "refId": "E",
           "instant": false,
           "range": true,
           "legendFormat": "Grocery",
@@ -1328,7 +1453,7 @@
             "uid": "prometheus"
           },
           "expr": "max(max_over_time(slo:sli_error:ratio_rate5m{tier=\"journey\", sloth_service=\"bernats-finances\"}[$__interval]))",
-          "refId": "E",
+          "refId": "F",
           "instant": false,
           "range": true,
           "legendFormat": "Finances",
@@ -1340,7 +1465,7 @@
             "uid": "prometheus"
           },
           "expr": "max(max_over_time(slo:sli_error:ratio_rate5m{tier=\"journey\", sloth_service=\"data-protection\"}[$__interval]))",
-          "refId": "F",
+          "refId": "G",
           "instant": false,
           "range": true,
           "legendFormat": "Backups",
@@ -1352,7 +1477,7 @@
             "uid": "prometheus"
           },
           "expr": "max(max_over_time(slo:sli_error:ratio_rate5m{tier=\"journey\", sloth_service=\"observability\"}[$__interval]))",
-          "refId": "G",
+          "refId": "H",
           "instant": false,
           "range": true,
           "legendFormat": "Observability",
@@ -1461,8 +1586,19 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "min(slo:period_error_budget_remaining:ratio{tier=\"journey\", sloth_service=\"grocery-ops\"})",
+          "expr": "min(slo:period_error_budget_remaining:ratio{tier=\"journey\", sloth_service=\"home-assistant\"})",
           "refId": "D",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Home"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min(slo:period_error_budget_remaining:ratio{tier=\"journey\", sloth_service=\"grocery-ops\"})",
+          "refId": "E",
           "instant": true,
           "range": false,
           "legendFormat": "Grocery"
@@ -1473,7 +1609,7 @@
             "uid": "prometheus"
           },
           "expr": "min(slo:period_error_budget_remaining:ratio{tier=\"journey\", sloth_service=\"bernats-finances\"})",
-          "refId": "E",
+          "refId": "F",
           "instant": true,
           "range": false,
           "legendFormat": "Finances"
@@ -1484,7 +1620,7 @@
             "uid": "prometheus"
           },
           "expr": "min(slo:period_error_budget_remaining:ratio{tier=\"journey\", sloth_service=\"data-protection\"})",
-          "refId": "F",
+          "refId": "G",
           "instant": true,
           "range": false,
           "legendFormat": "Backups"
@@ -1495,7 +1631,7 @@
             "uid": "prometheus"
           },
           "expr": "min(slo:period_error_budget_remaining:ratio{tier=\"journey\", sloth_service=\"observability\"})",
-          "refId": "G",
+          "refId": "H",
           "instant": true,
           "range": false,
           "legendFormat": "Observability"
