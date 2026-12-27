@@ -212,6 +212,13 @@ config:
         - key: k8s.cluster.name
           value: homelab
           action: upsert
+    # A scraped target_info with service_* labels (Immich's) becomes resource attributes next to the dotted ones,
+    # and Prometheus joins the colliding values with ";".
+    resource/drop_duplicate_service:
+      attributes:
+        - {key: service_name, action: delete}
+        - {key: service_instance_id, action: delete}
+        - {key: service_version, action: delete}
   exporters:
     debug: null
     otlp:
@@ -243,7 +250,7 @@ config:
         exporters: [otlp]
       metrics:
         receivers: [otlp, prometheus]
-        processors: [memory_limiter, resource, batch]
+        processors: [memory_limiter, resource, resource/drop_duplicate_service, batch]
         exporters: [otlp]
       traces:
         receivers: [otlp]
