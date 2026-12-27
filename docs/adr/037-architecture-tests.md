@@ -3,9 +3,9 @@
 - **Status:** accepted
 - **Date:** 2026-12-26
 - **Topic:** CI, versions and rules
+- **Updates:** [028](028-docs-on-portfolio-site.md) (a document in the wrong format now fails here, before the site's deploy)
 - **Issue:** #299
 - **Enforced by:** `tests/architecture/test_docs.py`, `tests/architecture/test_framework.py`, `scripts/generate-docs.py`
-- **Updates:** [028](028-docs-on-portfolio-site.md) (a document in the wrong format now fails here, before the site's deploy)
 
 ## Context
 

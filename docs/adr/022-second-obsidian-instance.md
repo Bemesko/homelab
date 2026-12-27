@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-11-28
 - **Topic:** Household services
+- **Updates:** [006](006-obsidian-nas-nfs.md) (a second instance, with its own vault and user)
 
 ## Context
 

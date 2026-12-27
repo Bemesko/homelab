@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-11-22
 - **Topic:** CI, versions and rules (start here)
+- **Amended by:** [021](021-dependency-updates-renovate.md) (a change to what ArgoCD deploys runs the `full` profile before the merge)
 - **Issue:** #45 (relates to #39 branch protection, #40 pipeline library, #42 Renovate)
 
 ## Context

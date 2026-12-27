@@ -3,9 +3,9 @@
 - **Status:** accepted
 - **Date:** 2026-11-22
 - **Topic:** Control node, access and hosts (start here)
-- **Amended by:** [035](035-scheduled-restore-drill.md) (a weekly restore drill runs on the Pi by a timer); [038](038-second-way-in-and-nas.md) (the `no-lockout` hook and its `# lockout-safe` comment became an architecture test with a closed list of exceptions)
-- **Issue:** #32 (relates to #23 Wake-on-LAN, which the Pi will also serve)
+- **Amended by:** [035](035-scheduled-restore-drill.md) (a weekly restore drill runs on the Pi by a timer); [038](038-second-way-in-and-nas.md) (the `no-lockout` hook and its `# lockout-safe` comment became an architecture test with a closed list of exceptions); [018](018-wake-on-lan-from-control-node.md) (the Pi also sends Wake-on-LAN)
 - **Updates:** [002](002-sops-age-secrets.md) (who holds the age key), [003](003-remote-control-node.md) (where Ansible runs), [004](004-ksops.md) (recipients of the app secrets)
+- **Issue:** #32 (relates to #23 Wake-on-LAN, which the Pi will also serve)
 
 ## Context
 

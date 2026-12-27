@@ -3,7 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-11-28
 - **Topic:** Observability
-- **Extends:** [008](008-observability-otel-lgtm.md) (alerts gain a second contact point, outside the house)
+- **Updates:** [008](008-observability-otel-lgtm.md) (alerts gain a second contact point, outside the house)
 - **Issue:** #101
 
 ## Context

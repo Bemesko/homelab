@@ -3,8 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-12-22
 - **Topic:** Storage and backups
-- **Issue:** #257
 - **Updates:** [016](016-control-node-raspberry-pi.md) (something now runs on the Pi without a person), [014](014-postgres-backups-barman-rustfs.md) (its backups are now restored, not only taken)
+- **Issue:** #257
 
 ## Context
 

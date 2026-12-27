@@ -1,4 +1,4 @@
-"""Rules of the documentation: H1 and H2 (format), H8 (which files exist), H9 (ADRs name their checks) and H10 (links
+"""Rules of the documentation: H1 and H2 (format), H1-relations (ADRs that change each other), H8 (which files exist), H9 (ADRs name their checks) and H10 (links
 work)."""
 
 import datetime
@@ -7,6 +7,7 @@ import posixpath
 import re
 import unittest
 
+import yaml
 from arch import ROOT, RuleTest, Violation, read, tracked_files
 
 ADR_DIR = "docs/adr/"
@@ -17,6 +18,13 @@ MARKDOWN = (".md", ".mdx", ".markdown")
 FIRST_ENFORCED_ADR = 37
 # The whole value of the Status line. What changed later goes in an "Amended by" line, and progress in an issue.
 ADR_STATUS = re.compile(r"proposed|accepted|rejected|superseded by \[(\d{3})\]\(\1-[a-z0-9-]+\.md\)")
+# The fields of the header, in this order. Only the first three are required here; see also H9.
+ADR_FIELDS = ["Status", "Date", "Topic", "Amended by", "Updates", "Issue", "Relates to", "Enforced by"]
+ADR_SECTIONS = [r"Context", r"Decision", r"Consequences( and risks)?"]
+POST_MORTEM_FIELDS = {"date", "author", "status"}
+POST_MORTEM_STATUS = ("draft", "published")
+POST_MORTEM_SECTIONS = ["Impact", "Incident Timeline", "Root Cause Analysis", "Relevant Learnings", "Follow Up Actions"]
+FRONT_MATTER = re.compile(r"---\n(.*?\n)---\n", re.DOTALL)
 # Where a check can live. A document is not one.
 CHECK_PATH = re.compile(
     r"\.pre-commit-config\.yaml|\.github/workflows/[^/]+\.yaml|scripts/.+|(.+/)?tests/.+|.+/values\.schema\.json|infra/.+\.tf"
@@ -42,6 +50,64 @@ def header_of(text: str) -> str:
     return re.split(r"^## ", text, maxsplit=1, flags=re.MULTILINE)[0]
 
 
+def sections_of(text: str) -> list[tuple[str, str]]:
+    """(title, text) of each `##` section. A `##` inside a code block is not one."""
+    without_code = re.sub(r"^ *```.*?^ *```", "(code)", text, flags=re.MULTILINE | re.DOTALL)
+    parts = re.split(r"^## (.+)$", without_code, flags=re.MULTILINE)
+    return [(title.strip(), body) for title, body in zip(parts[1::2], parts[2::2])]
+
+
+def adr_header(text: str) -> list[str]:
+    """What is wrong with the lines between the title and the first section."""
+    problems, fields = [], []
+    for line in header_of(text).splitlines()[1:]:
+        field = re.fullmatch(r"- \*\*([^*:]+):\*\* \S.*", line)
+        if field:
+            fields.append(field.group(1))
+        elif line.strip():
+            problems.append(f"has a header line that is not '- **Field:** value': '{line[:60]}'")
+    unknown = [field for field in fields if field not in ADR_FIELDS]
+    if unknown:
+        problems.append(f"has the header field '{unknown[0]}', which is not one of: {', '.join(ADR_FIELDS)}")
+    elif fields != [field for field in ADR_FIELDS if field in fields]:
+        problems.append(f"repeats a header field or has them out of order: {', '.join(ADR_FIELDS)}")
+    if "Topic" not in fields:
+        problems.append("has no '- **Topic:** ...' line in the header")
+    return problems
+
+
+def adr_sections(text: str) -> list[str]:
+    titles = [title for title, _ in sections_of(text)]
+    places = [next((i for i, title in enumerate(titles) if re.fullmatch(name, title)), None) for name in ADR_SECTIONS]
+    if None in places or places != sorted(places) or places[0] != 0:
+        return ["does not have the sections Context (the first one), Decision and Consequences, in this order"]
+    return []
+
+
+def adr_relations(documents: dict[str, str]) -> list[Violation]:
+    """A change of a decision shows in both ADRs, so that whoever opens the old one finds the new one."""
+    paths = {path.removeprefix(ADR_DIR)[:3]: path for path in documents}
+
+    def named(text: str, fields: str) -> set[str]:
+        lines = re.findall(rf"^- \*\*(?:{fields}):\*\* (.*)$", header_of(text), re.MULTILINE)
+        return set(re.findall(r"\]\((\d{3})-", " ".join(lines)))
+
+    changed_by = {number: named(documents[path], "Amended by|Status") for number, path in paths.items()}
+    changes = {number: named(documents[path], "Updates") for number, path in paths.items()}
+    violations = []
+    for number, path in paths.items():
+        for new in sorted(changed_by[number]):
+            if number not in changes.get(new, set()):
+                violations.append(Violation(path, f"says that {new} changed it, but {new} has no 'Updates' with {number}"))
+        # A proposal has not changed anything yet.
+        if re.search(r"^- \*\*Status:\*\* (proposed|rejected)$", header_of(documents[path]), re.MULTILINE):
+            continue
+        for old in sorted(changes[number]):
+            if number not in changed_by.get(old, set()):
+                violations.append(Violation(path, f"updates {old}, but {old} has no 'Amended by' with {number}"))
+    return violations
+
+
 def adr_format(documents: dict[str, str]) -> list[Violation]:
     violations, numbers = [], {}
     for path, text in documents.items():
@@ -65,7 +131,39 @@ def adr_format(documents: dict[str, str]) -> list[Violation]:
         date = re.search(r"^- \*\*Date:\*\* (.*)$", header, re.MULTILINE)
         if not date or not is_date(date.group(1)):
             violations.append(Violation(path, "has no '- **Date:** YYYY-MM-DD' line in the header"))
+        violations += [Violation(path, problem) for problem in adr_header(text) + adr_sections(text)]
     return violations
+
+
+def front_matter_problems(text: str, name_date: str) -> list[str]:
+    block = FRONT_MATTER.match(text)
+    if not block:
+        return ["does not start with a front matter between '---' lines"]
+    try:
+        fields = yaml.safe_load(block.group(1))
+    except yaml.YAMLError:
+        return ["has a front matter that is not valid YAML"]
+    if not isinstance(fields, dict) or set(fields) != POST_MORTEM_FIELDS:
+        return [f"has a front matter whose fields are not exactly: {', '.join(sorted(POST_MORTEM_FIELDS))}"]
+    problems = []
+    if str(fields["date"]) != name_date:
+        problems.append("has a date in the front matter that is not the one of the file name")
+    if not isinstance(fields["author"], str) or not fields["author"].strip():
+        problems.append("has no author in the front matter")
+    if fields["status"] not in POST_MORTEM_STATUS:
+        problems.append(f"has the status '{fields['status']}', which is not one of: {', '.join(POST_MORTEM_STATUS)}")
+    return problems
+
+
+def post_mortem_sections(text: str) -> list[str]:
+    """Other sections may follow. A draft may have empty ones."""
+    sections = sections_of(text)
+    if [title for title, _ in sections][: len(POST_MORTEM_SECTIONS)] != POST_MORTEM_SECTIONS:
+        return [f"does not start with the sections, in this order: {', '.join(POST_MORTEM_SECTIONS)}"]
+    if re.search(r"^status: draft$", text, re.MULTILINE):
+        return []
+    empty = [title for title, body in sections if not re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL).strip()]
+    return [f"is published with the section '{title}' empty" for title in empty]
 
 
 def post_mortem_format(documents: dict[str, str]) -> list[Violation]:
@@ -74,8 +172,10 @@ def post_mortem_format(documents: dict[str, str]) -> list[Violation]:
         name = re.fullmatch(r"(\d{4}-\d{2}-\d{2})-[a-z0-9-]+\.md", path.removeprefix(POST_MORTEM_DIR))
         if not name or not is_date(name.group(1)):
             violations.append(Violation(path, "the file name is not YYYY-MM-DD-slug.md"))
-        if not re.match(r"(---\n.*?\n---\n)?\s*# \S", text, re.DOTALL):
-            violations.append(Violation(path, "does not start with a '# Title' (after the front matter, if any)"))
+        if not re.match(r"\s*# \S", FRONT_MATTER.sub("", text, count=1)):
+            violations.append(Violation(path, "does not start with a '# Title' after the front matter"))
+        problems = front_matter_problems(text, name.group(1) if name else "") + post_mortem_sections(text)
+        violations += [Violation(path, problem) for problem in problems]
     return violations
 
 
@@ -170,7 +270,13 @@ def documents_in(directory: str) -> dict[str, str]:
     return {path: read(path) for path in tracked_files() if path.startswith(directory) and path.endswith(MARKDOWN)}
 
 
-ADR = "# 040 — Title\n\n- **Status:** accepted\n- **Date:** 2026-12-26\n{extra}\n## Context\n"
+ADR = (
+    "# 040 — Title\n\n- **Status:** accepted\n- **Date:** 2026-12-26\n- **Topic:** A\n{extra}\n"
+    "## Context\n\n## Decision\n\n## Other\n\n## Consequences\n"
+)
+POST_MORTEM = "---\ndate: 2026-12-26\nauthor: A\nstatus: published\n---\n\n# Title\n" + "".join(
+    f"\n## {title}\n\n<!-- hint -->\n\nText\n" for title in POST_MORTEM_SECTIONS
+)
 
 
 class FormatTest(RuleTest):
@@ -195,25 +301,66 @@ class FormatTest(RuleTest):
             "docs/adr/040-b.md": good.replace("—", "-"),
             "docs/adr/040-c.md": good.replace("- **Status:** accepted\n", ""),
             "docs/adr/040-d.md": good.replace("2026-12-26", "26/12/2026"),
-            "docs/adr/040-e.md": "# 040 — Title\n\n## Context\n\n- **Status:** accepted\n- **Date:** 2026-12-26\n",
+            "docs/adr/040-e.md": good.replace("- **Topic:** A\n", ""),
+            "docs/adr/040-f.md": good.replace("- **Topic:** A\n", "- **Topic:** A\n- **Extends:** 008\n"),
+            "docs/adr/040-g.md": good.replace("- **Topic:** A\n", "- **Topic:** A\nText\n"),
+            "docs/adr/040-h.md": good.replace("- **Topic:** A\n", "- **Topic:** A\n- **Issue:** #1\n- **Updates:** 008\n"),
+            "docs/adr/040-i.md": good.replace("- **Topic:** A\n", "- **Topic:** A\n- **Topic:** B\n"),
+            "docs/adr/040-j.md": good.replace("## Decision\n", ""),
+            "docs/adr/040-k.md": good.replace("## Context\n", "## First\n\n## Context\n"),
+            "docs/adr/040-l.md": good.replace("## Decision", "## X").replace("## Consequences", "## Consequences\n\n## Decision"),
         }.items():
             with self.subTest(path):
-                self.assertBreaks(adr_format({path: text}), path)
+                self.assertEqual({violation.subject for violation in adr_format({path: text})}, {path})
         self.assertBreaks(adr_format({"docs/adr/040-a.md": good, "docs/adr/040-b.md": good}), "docs/adr/040-b.md")
+
+    def test_h1_relations(self):
+        adrs = documents_in(ADR_DIR)
+        self.check("H1-relations", adrs, adr_relations(adrs), "add the missing line to the header of the other ADR")
+
+    def test_h1_relations_bad_cases(self):
+        def broken(old: str, new: str) -> list[Violation]:
+            header = "# 001 — Title\n\n{}\n\n## Context\n"
+            return adr_relations({"docs/adr/001-a.md": header.format(old), "docs/adr/002-b.md": header.format(new)})
+
+        accepted, updates = "- **Status:** accepted", "- **Updates:** [001](001-a.md)"
+        amended = "- **Amended by:** [002](002-b.md)"
+        self.assertBreaks(broken(accepted, accepted))
+        self.assertBreaks(broken(f"{accepted}\n{amended}", f"{accepted}\n{updates}"))
+        self.assertBreaks(broken("- **Status:** superseded by [002](002-b.md)", f"{accepted}\n{updates}"))
+        self.assertBreaks(broken(accepted, f"- **Status:** proposed\n{updates}"))
+        self.assertBreaks(broken(accepted, f"{accepted}\n{updates}"), "docs/adr/002-b.md")
+        self.assertBreaks(broken(f"{accepted}\n{amended}", accepted), "docs/adr/001-a.md")
+        self.assertBreaks(broken("- **Status:** superseded by [002](002-b.md)", accepted), "docs/adr/001-a.md")
 
     def test_h2_post_mortems(self):
         post_mortems = documents_in(POST_MORTEM_DIR)
         self.check("H2", post_mortems, post_mortem_format(post_mortems), self.FIX)
 
     def test_h2_bad_cases(self):
-        self.assertBreaks(post_mortem_format({"docs/post-mortem/2026-12-26-a.md": "---\nstatus: draft\n---\n\n# Title\n"}))
-        for path, text in {
-            "docs/post-mortem/a.md": "# Title\n",
-            "docs/post-mortem/2026-13-01-a.md": "# Title\n",
-            "docs/post-mortem/2026-12-26-b.md": "Text without a title\n",
-        }.items():
-            with self.subTest(path):
-                self.assertBreaks(post_mortem_format({path: text}), path)
+        path = "docs/post-mortem/2026-12-26-a.md"
+        draft = POST_MORTEM.replace("published", "draft")
+        for text in (POST_MORTEM, f"{POST_MORTEM}\n## Attachments\n\n```\n## not a section\n```\n", draft.replace("Text\n", "")):
+            with self.subTest(text):
+                self.assertBreaks(post_mortem_format({path: text}))
+        for bad in ("docs/post-mortem/a.md", "docs/post-mortem/2026-13-01-a.md", "docs/post-mortem/2026-12-25-a.md"):
+            with self.subTest(bad):
+                self.assertEqual({violation.subject for violation in post_mortem_format({bad: POST_MORTEM})}, {bad})
+        for old, new in (
+            ("# Title\n", ""),
+            ("---\ndate", "date"),
+            ("author: A\n", ""),
+            ("author: A", "author:"),
+            ("author: A", "author: A\ntags: b"),
+            ("author: A", "author: [A"),
+            ("2026-12-26", "26/12/2026"),
+            ("published", "done"),
+            ("## Impact", "## Summary"),
+            ("## Impact", "## Attachments\n\nText\n\n## Impact"),
+            ("Text\n", ""),
+        ):
+            with self.subTest(new):
+                self.assertBreaks(post_mortem_format({path: POST_MORTEM.replace(old, new, 1)}), path)
 
 
 class PlacesTest(RuleTest):
