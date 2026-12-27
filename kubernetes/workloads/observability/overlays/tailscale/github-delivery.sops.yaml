@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: github-delivery
+type: Opaque
+stringData:
+    GITHUB_TOKEN: ENC[AES256_GCM,data:swjsLeH6BeAVAR2TnoOE07nQhFNlA64U2Wnqhu2jCaLh4HyvnERyC3JwNfddhnAheEUGv1Rbb5rjRjJxPV4tM+j+oSiSQ4GEALVQFzO0pZA+HXPjdTyrhe1heq6K,iv:6ZQlb7ijMTvnRKbNwBZ/ROPAPrw7b41Na6xvOPo26i8=,tag:aCNKJkzVphn4eoc511BJHw==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSAzQ2x3Ti94SmFjZHkrQnd0
+            MTFOYlJ5dzJ3ZmVYOHFmZEl1TDlyRGpEOFVNCitDMTVObXJEcnUyZkhOaHMzNWlT
+            d1dIUUZrc3lJd1VKVjlpdVQyYUd3SXMKLS0tIE5FRlVjb2RrYUZVQ1U2NGE1RFBO
+            eCs4NVk1eHFueVZBZ1J0amZqalF2RDgKTXnDoYmfFDdrdla27GZbb5Feu0t53Fma
+            EWTWkDt9Qbs7L45E5DD4w/FoPmV2qppAKt+ip+Y2as+yQ2C7ihY9RA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1r4vwme89tzzh35xnzavk3lh03ytkhrzy59vf75a9fhp8z6nr4ewq4z8z2t
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBrK3p0TFhGR1ZCZkk0UnV2
+            eHBWdmczVnhJN2VPb0VVZWlLUE5rdjcvbUQ4CmNGMG5pMVc5SndSZnRaelMvQ2JT
+            bzBGWnNUWjhEbWJORUNoNWNBSXMxa1UKLS0tIGJIQ1ZHU3N0OC9oVmlDUGFWODIr
+            ZytGTkJpVjhlL0xYMlR2NVZqR29YazgK0D/awozjiINAI4b6QVR5rGlgEGAfXGmq
+            IwarquS6SvxCOFvakTD0pMuEv7WeH6E9W816arzq99oBVQ2PeY8tvg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age129csa3f9ejq6l3dgh5h6nkcyw2d8k06dsugfvwzmzrfzc5y93yustvsrln
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBUUEEyamZHVmxvc0pIVk41
+            RCtsRjVvc0JndFQyVzdRWTBIRi9tZVliZTJBCnZ6YmQ1TUxKY0F6SmpKZ2pwckU0
+            cVpzL2N4VDJ2cFRzUEYxbnQrcjBlSUEKLS0tIG53RTh5VnIxVUM3UFk5a3RETFJR
+            eGJMNzFTQXVhUnRYd0REbWovYzJUcTQKvHRlNPTsWwGAaUKhZkIRdEwzR1ycH+3R
+            nc9nn5kRANjETnSeNS8imPfCZNaF6EwOe0veKWU/2MsK5l9EEEiiKg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1kn09fr57m2vz4jhpw6e8k9qswm0sl702h6kecry5rn0kpjyyuf4sf33yde
+    lastmodified: "2026-12-27T19:07:51Z"
+    mac: ENC[AES256_GCM,data:HHkQDjPf993f+IG3iig5dRFjKwiKZtcVDeiOr9iameB/6kxEZHrdf9ha9liytCjjGiPCxlMo++ksGE1BRglyaYMltYmd6nocDh4XnqtmnUcq2GfwVRTYe0dVoJoKp7IaCCwvhRFQm3xM7dXyVxE9KfSmjP6dQCphxYLe4GuwEV4=,iv:LUYu2GglfdZs8wdsSsNCnEOPRJi5692e+h+uJkQYEyk=,tag:bW5y045myPwknj9JtIRVUQ==,type:str]
+    unencrypted_regex: ^(apiVersion|metadata|kind|type)$
+    version: 3.13.3
