@@ -2768,8 +2768,8 @@
       "gridPos": {
         "x": 0,
         "y": 21,
-        "w": 7,
-        "h": 6
+        "w": 5,
+        "h": 3
       },
       "targets": [
         {
@@ -2788,7 +2788,7 @@
         "defaults": {
           "color": {
             "mode": "fixed",
-            "fixedColor": "blue"
+            "fixedColor": "red"
           },
           "min": 0,
           "decimals": 0,
@@ -2819,15 +2819,15 @@
     {
       "id": 24,
       "type": "bargauge",
-      "title": "Noisiest · last 1 h",
+      "title": "Errors · last 1 h",
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
       "gridPos": {
-        "x": 7,
+        "x": 5,
         "y": 21,
-        "w": 4,
+        "w": 3,
         "h": 6
       },
       "targets": [
@@ -2846,7 +2846,7 @@
         "defaults": {
           "color": {
             "mode": "fixed",
-            "fixedColor": "blue"
+            "fixedColor": "red"
           },
           "min": 0,
           "decimals": 0,
@@ -2859,7 +2859,7 @@
         "orientation": "horizontal",
         "showUnfilled": true,
         "valueMode": "text",
-        "namePlacement": "left",
+        "namePlacement": "top",
         "sizing": "auto",
         "text": {
           "titleSize": 13,
@@ -2873,6 +2873,123 @@
         }
       },
       "description": "Sources with the most error lines in the last hour."
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Warning log lines · last 24 h",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 5,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=~\".+\"} | detected_level=\"warn\" [$__interval]))",
+          "refId": "A",
+          "queryType": "range",
+          "legendFormat": "warnings",
+          "step": "30m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "yellow"
+          },
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 100,
+            "lineWidth": 0,
+            "showPoints": "never",
+            "axisGridShow": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "description": "Warning lines from every source, per 30 minutes. Not an alert.",
+      "maxDataPoints": 48,
+      "interval": "30m"
+    },
+    {
+      "id": 32,
+      "type": "bargauge",
+      "title": "Warnings · last 1 h",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 21,
+        "w": 3,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sort_desc(topk(4, sum by (service_name) (count_over_time({service_name=~\".+\"} | detected_level=\"warn\" [1h]))))",
+          "refId": "A",
+          "queryType": "instant",
+          "legendFormat": "{{service_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "yellow"
+          },
+          "min": 0,
+          "decimals": 0,
+          "noValue": "No warnings"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "top",
+        "sizing": "auto",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 16
+        },
+        "reduceOptions": {
+          "values": true,
+          "limit": 4,
+          "calcs": [],
+          "fields": "/^Value/"
+        }
+      },
+      "description": "Sources with the most warning lines in the last hour."
     },
     {
       "id": 25,
