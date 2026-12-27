@@ -156,6 +156,7 @@ class ClassificationTest(unittest.TestCase):
             "renovate.json": "none",
             "infra/github/main.tf": "none",
             "pipelines/scripts/a.py": "none",
+            "scripts/homelab-health.py": "none",
             "tests/architecture/test_docs.py": "none",
             "kubernetes/values/loki.yaml": "full",
             "kubernetes/workloads/immich/base/a.yaml": "full",
