@@ -22,6 +22,7 @@ About 60 alert rules watched causes (disk, CPU, restarts, replica mismatch, coll
 |---|---|---|
 | `photos` / `availability` | Immich or the NAS NFS port not answering | 99% |
 | `notes` / `availability` | either Obsidian instance (`borbsidian`, `natsidian`: the tailnet sign-in proxy or the pod) or the NAS NFS port not answering | 99% |
+| `home-assistant` / `availability` | Home Assistant (`/manifest.json`, which does not reach its database) or the NAS NFS port not answering | 99% |
 | `grocery-ops`, `bernats-finances` / `availability` | the app not answering | 99% |
 | `observability` / `grafana-availability` | Grafana not answering | 99% |
 | `observability` / `metrics-freshness` | a minute without cluster state metrics | 99% |
