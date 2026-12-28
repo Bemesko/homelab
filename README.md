@@ -114,6 +114,8 @@ A pull request needs `ci-ok`, which waits for `changes`, `lint`, `render`, `chec
 | `alert-rules-check` | Grafana alert rules (unique uid, severity, datasource) |
 | `slo-rules-check` | SLO recording rules match the specs (Sloth) |
 | `slo-rules-test` | SLO recording rules (promtool check + unit tests) |
+| `key-results-check` | recording rules of the key results match key-results.yaml ([ADR 042](docs/adr/042-key-results.md)) |
+| `key-results-test` | recording rules of the key results (what is a stall, what is protected, [ADR 042](docs/adr/042-key-results.md)) |
 | `catalog-update-test` | catalog-update.sh (new app, bump, refusals) |
 | `homelab-ops-test` | homelab-ops (what runs as root for the claude user, [ADR 040](docs/adr/040-claude-operates-the-homelab.md)) |
 | `homelab-health-test` | homelab-health.py (what the laptop session reads every day, [ADR 040](docs/adr/040-claude-operates-the-homelab.md)) |

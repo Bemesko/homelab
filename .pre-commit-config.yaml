@@ -114,6 +114,20 @@ repos:
         pass_filenames: false
         files: ^(kubernetes/workloads/observability/base/slos/|scripts/test-slos\.sh|scripts/setup-control-node\.sh)
 
+      - id: key-results-check
+        name: recording rules of the key results match key-results.yaml (docs/adr/042)
+        language: system
+        entry: scripts/generate-key-results.py --check
+        pass_filenames: false
+        files: ^(kubernetes/workloads/observability/base/slos/key-results/|scripts/generate-key-results\.py)
+
+      - id: key-results-test
+        name: recording rules of the key results (what is a stall, what is protected, docs/adr/042)
+        language: system
+        entry: python3 -m unittest discover -s tests/key_results
+        pass_filenames: false
+        files: ^(kubernetes/workloads/observability/base/slos/key-results/|scripts/(generate-key-results\.py|setup-control-node\.sh)|tests/key_results/)
+
       - id: catalog-update-test
         name: catalog-update.sh (new app, bump, refusals)
         language: system

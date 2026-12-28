@@ -39,6 +39,8 @@ profile_for() {
     scripts/vendor-dashboards.sh | scripts/ksops-stub.py | .pre-commit-config.yaml | Makefile) echo none ;;
     scripts/check-chart-images.py | scripts/update-checksums.sh) echo none ;;
     scripts/generate-slos.sh | scripts/test-slos.sh | scripts/catalog-update.sh | scripts/test-catalog-update.sh) echo none ;;
+    # The key results: hooks in lint (docs/adr/042).
+    scripts/generate-key-results.py | tests/key_results/*) echo none ;;
     .github/workflows/catalog-update.yaml) echo none ;;
     # Architecture tests: a hook in lint (docs/adr/037).
     tests/architecture/*) echo none ;;

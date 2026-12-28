@@ -31,6 +31,6 @@ Each objective is a parent issue; its deliverables are the sub-issues. At most t
 ## Principles
 
 - **An objective is done when its key results are met and its case study is published.**
-- **Key results start from a measured baseline.** Where there is none yet, measuring it is the first step.
+- **Key results start from a measured baseline.** Where there is none yet, measuring it is the first step. The monthly review reads them in the dashboard "Key results" in Grafana, and updates the ones measured by hand in [`key-results.yaml`](kubernetes/workloads/observability/base/slos/key-results/key-results.yaml).
 - **App ideas are not deliverables.** Issues labelled `app-idea` are future products. After triage (#246) an idea gets its own repository, product doc and objectives, and the homelab issue is closed with a link to it. The homelab only provides the platform.
 - **Third-party services are configuration, not products.** Nextcloud, Immich, Home Assistant and Frigate stay in this backlog.

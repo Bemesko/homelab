@@ -11,6 +11,8 @@ resources:
   - dashboards
   # SLO recording rules for Prometheus (scripts/generate-slos.sh, docs/adr/024).
   - slos
+  # The key results of the objectives, as recording rules (scripts/generate-key-results.py, docs/adr/042).
+  - slos/key-results
   # Numbers about the releases, from GitHub (docs/adr/041).
   - delivery
 generatorOptions:

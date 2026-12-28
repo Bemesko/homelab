@@ -204,5 +204,21 @@ class CollectTest(unittest.TestCase):
         self.assertEqual(metrics[0]["gauge"]["dataPoints"][1]["asDouble"], 0)
 
 
+class PlatformTest(unittest.TestCase):
+    def test_the_updates_that_wait_and_the_catalog(self):
+        waiting = [("renovate/a", NOW - 31 * 24 * HOUR), ("catalog/b", NOW - HOUR), ("claude/c", NOW - 99 * 24 * HOUR)]
+        apps = {"a": {"catalog": True}, "b": {"catalog": False}, "c": {"catalog": True}}
+        found = {(name, *labels.values()): value for name, labels, value in delivery.platform(waiting, apps, NOW)}
+        self.assertEqual(found, {("open_updates", "over_30d"): 1, ("open_updates", "up_to_30d"): 1, ("apps", "catalog"): 2, ("apps", "own_manifests"): 1})
+
+    def test_nothing_waits_is_a_zero(self):
+        self.assertEqual([value for name, _, value in delivery.platform([], {}, NOW) if name == "open_updates"], [0, 0])
+
+    def test_reads_the_open_ones(self):
+        node = {"headRefName": "renovate/a", "createdAt": "2025-01-01T00:00:00Z"}
+        with mock.patch.object(collect, "ask", return_value={"page": {"nodes": [node], "pageInfo": {"hasNextPage": False, "endCursor": None}}}):
+            self.assertEqual(collect.open_pulls_of("a/b"), [("renovate/a", datetime(2025, 1, 1, tzinfo=timezone.utc))])
+
+
 if __name__ == "__main__":
     unittest.main()
