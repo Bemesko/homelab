@@ -181,7 +181,7 @@ groups:
       key_result: Data sets with an off-site copy and a restore tested in the last 90 days
       objective: '#253'
       unit: data sets
-      target_is: provisional
+      target_is: agreed
       source: automatic
   - record: homelab:key_result:target
     expr: count(homelab:data_set:info)
@@ -205,7 +205,7 @@ groups:
       key_result: Time from an empty repository to production
       objective: '#254'
       unit: days
-      target_is: provisional
+      target_is: agreed
       source: by hand
   - record: homelab:key_result:target
     expr: vector(7)
@@ -241,10 +241,22 @@ groups:
       key_result: Upkeep per month
       objective: '#256'
       unit: hours
-      target_is: provisional
-      source: by hand
+      target_is: agreed
+      source: by hand, 2026-12-28
   - record: homelab:key_result:target
     expr: vector(4)
+    labels:
+      key_result: Upkeep per month
+  - record: homelab:key_result:baseline
+    expr: vector(16)
+    labels:
+      key_result: Upkeep per month
+  - record: homelab:key_result:value
+    expr: vector(16)
+    labels:
+      key_result: Upkeep per month
+  - record: homelab:key_result:met
+    expr: homelab:key_result:value{key_result="Upkeep per month"} <= bool homelab:key_result:target{key_result="Upkeep per month"}
     labels:
       key_result: Upkeep per month
   - record: homelab:key_result:info
@@ -253,9 +265,13 @@ groups:
       key_result: Update pull requests open for more than 30 days
       objective: '#256'
       unit: pull requests
-      target_is: provisional
+      target_is: agreed
       source: automatic
   - record: homelab:key_result:target
+    expr: vector(0)
+    labels:
+      key_result: Update pull requests open for more than 30 days
+  - record: homelab:key_result:baseline
     expr: vector(0)
     labels:
       key_result: Update pull requests open for more than 30 days
@@ -273,9 +289,21 @@ groups:
       key_result: Household services used every week
       objective: '#255'
       unit: services
-      target_is: provisional
-      source: by hand
+      target_is: agreed
+      source: by hand, 2026-12-28
   - record: homelab:key_result:target
     expr: vector(5)
+    labels:
+      key_result: Household services used every week
+  - record: homelab:key_result:baseline
+    expr: vector(3)
+    labels:
+      key_result: Household services used every week
+  - record: homelab:key_result:value
+    expr: vector(3)
+    labels:
+      key_result: Household services used every week
+  - record: homelab:key_result:met
+    expr: homelab:key_result:value{key_result="Household services used every week"} >= bool homelab:key_result:target{key_result="Household services used every week"}
     labels:
       key_result: Household services used every week
