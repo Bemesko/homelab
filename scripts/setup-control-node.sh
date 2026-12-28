@@ -245,7 +245,8 @@ main() {
   fi
 
   log "Ansible collections"
-  ansible-galaxy collection install -r "${REPO_ROOT}/ansible/requirements.yml" >/dev/null
+  # --offline: only the repositories in the file, never Galaxy. A dependency missing there fails here (docs/adr/043).
+  ansible-galaxy collection install --offline -r "${REPO_ROOT}/ansible/requirements.yml" >/dev/null
 
   if [[ "${MODE}" == "full" ]]; then
     log "done. Next step: pre-commit install"
