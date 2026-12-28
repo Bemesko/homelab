@@ -28,7 +28,7 @@ The objectives in [PRODUCT.md](../../PRODUCT.md) say that a key result starts fr
 - **Reading the targets from the issues of the objectives:** no pull request to change one, but a table in an issue would become a format that breaks in silence.
 - **A text panel in the dashboard:** nothing can compare it with the number.
 - **The hours of upkeep, by hand or guessed from the pull requests:** the first is one more chore, and the second is not hours.
-- **Counting the passwords and Home Assistant:** the file of KeePass also opens in other apps, and the logs of Home Assistant do not tell a person from an automation. Both would show as not used while they are.
+- **Counting the passwords and Home Assistant:** the file of KeePass also opens in other apps, and the logs of Home Assistant do not tell a person from an automation. Both would show as not used while they are. Home Assistant now writes a line when a person acts in it, or changes a list through Alexa (`configuration.yaml`); it enters the key result when that line proves to follow the real use.
 
 ## Consequences
 
