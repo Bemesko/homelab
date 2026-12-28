@@ -9,7 +9,7 @@ of the last 30 days after which the cluster looked worse, by what Prometheus sti
   collect.py --dry-run   prints the metrics, how many runs it would send, and what was bad after each release
 
 Environment: GITHUB_TOKEN (read-only), HOMELAB_REPO (owner/name), OTLP_ENDPOINT (http://host:4318),
-LOKI_URL (http://host:3100; only asked which runs it has), PROMETHEUS_URL (http://host; only asked).
+LOKI_URL (http://host:3100; only asked), PROMETHEUS_URL (http://host; only asked).
 Its output reaches Loki: names and counts only, nothing from inside a repository.
 """
 
@@ -39,7 +39,7 @@ RUNS_DAYS = 6
 LATE = timedelta(hours=1)
 # Of runs, in one request with their traces.
 BATCH = 20
-SECONDS = {"lead_time", "new_app_time", "promotion_time", "recovery_time", "restore_passed_timestamp", "suspect"}
+SECONDS = {"last_use_timestamp", "lead_time", "new_app_time", "promotion_time", "recovery_time", "restore_passed_timestamp", "suspect"}
 
 # What was bad, minute by minute. The names of the series come from the alerts of the same things (base/alerts).
 # [90s]: a sample comes every 60s, and without a range Prometheus repeats the last one for 5 minutes.
@@ -102,7 +102,17 @@ CREATED_QUERY = "query($owner: String!, $name: String!) { repository(owner: $own
 # Printed by the role postgres_restore at the end of a drill that passed (docs/adr/035). Loki keeps 14 days.
 DRILLS = '{service_name="control-node"} |= `restore drill passed: app=`'
 DRILL = re.compile(r"restore drill passed: app=([\w-]+)")
-DRILLS_BACK = timedelta(days=13)
+LOKI_BACK = timedelta(days=13)
+
+# What only a person does, for the key result of the household (docs/adr/042). The apps on the phones also sync alone, so
+# an upload or a listing of files is not here. Only the time of the last line leaves this file, never who or what.
+USES = {
+    "files": r"""{service_name="nextcloud",k8s_container_name="nextcloud"}
+        |~ `"GET /ocs/v2.php/apps/(recommendations|user_status)/|"GET /index.php/(core/preview|apps/)|"(DELETE|MOVE|MKCOL) /remote.php/`
+        != `kube-probe` != `Go-http-client` != `curl/`""",
+    # The desktop in the browser starts its video when someone opens it.
+    "notes": '{service_name="obsidian",service_namespace=~"obsidian|natsidian"} |= `INFO:ws:Received START_VIDEO`',
+}
 
 RELEASES_QUERY = """
 query($owner: String!, $name: String!, $size: Int!, $after: String) {
@@ -233,14 +243,25 @@ def known_runs(now: datetime) -> dict[tuple[str, str, str], datetime]:
     return found
 
 
+def lines(query: str, now: datetime, limit: int) -> list[tuple[int, str]]:
+    """(seconds, line) of what Loki has, the newest first when the limit cuts."""
+    window = {"start": int((now - LOKI_BACK).timestamp()) * 10**9, "end": int(now.timestamp()) * 10**9}
+    answer = get(f"{os.environ['LOKI_URL']}/loki/api/v1/query_range", query=query, limit=limit, direction="backward", **window)
+    return [(int(at) // 10**9, line) for stream in answer["data"]["result"] for at, line in stream["values"]]
+
+
+def last_uses(now: datetime) -> list[tuple[str, dict, float]]:
+    """When a person last used each service."""
+    found = {service: lines(query, now, 1) for service, query in USES.items()}
+    return [("last_use_timestamp", {"service": service}, max(at for at, _ in used)) for service, used in found.items() if used]
+
+
 def restores(now: datetime) -> list[tuple[str, dict, float]]:
     """When the last drill of each database passed."""
-    window = {"start": int((now - DRILLS_BACK).timestamp()) * 10**9, "end": int(now.timestamp()) * 10**9}
     last = {}
-    for stream in get(f"{os.environ['LOKI_URL']}/loki/api/v1/query_range", query=DRILLS, limit=1000, **window)["data"]["result"]:
-        for at, line in stream["values"]:
-            for app in DRILL.findall(line):
-                last[app] = max(int(at) // 10**9, last.get(app, 0))
+    for at, line in lines(DRILLS, now, 1000):
+        for app in DRILL.findall(line):
+            last[app] = max(at, last.get(app, 0))
     return [("restore_passed_timestamp", {"app": app}, at) for app, at in sorted(last.items())]
 
 
@@ -382,7 +403,7 @@ def main() -> int:
         send("metrics", otlp(points, time.time_ns()), "rejectedDataPoints")
         print(f"sent {len(points)} points", file=sys.stderr)
     # After the releases: a problem in one of these does not stop them.
-    points = restores(now)
+    points = restores(now) + last_uses(now)
     if dry_run:
         for name, labels, value in points:
             print(f"{name}{json.dumps(labels)} {value:.0f}")

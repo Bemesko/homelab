@@ -45,7 +45,7 @@ spec:
                 # The gateway, not the agent: the agent adds the name of the pod, which would make new series every hour.
                 - name: OTLP_ENDPOINT
                   value: http://otel-gateway.observability.svc:4318
-                # Only asked which runs it already has.
+                # Only asked: the runs it already has, the restore drills and the last use of the services.
                 - name: LOKI_URL
                   value: http://loki.observability.svc:3100
                 # Only asked what was bad after each release.

@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 import yaml
@@ -109,6 +110,28 @@ class RulesTest(unittest.TestCase):
         self.run_rules(beat, [{"expr": value, "exp_samples": [{"labels": value, "value": 0}]}])
         # Grafana sends nothing: unknown, not zero.
         self.run_rules({}, [{"expr": value, "exp_samples": []}])
+
+    def test_services_in_use(self):
+        value = 'homelab:key_result:value{key_result="Household services used in the last 7 days"}'
+        alive = {'homelab_delivery_apps{source="catalog"}': "2x960"}
+        used = 'homelab_delivery_last_use_timestamp_seconds{{service="{}"}}'.format
+        photos = 'immich_asset_repository_get_for_thumbnail_duration_count{job="immich/immich"}'
+        old, recent = {used("notes"): f"{32 * DAY}x960"}, {used("files"): f"{34 * DAY}x960"}
+        cases = (
+            ({}, 0),
+            (old, 0),
+            ({**old, **recent}, 1),
+            # The first use makes the series, already high, and nobody comes back.
+            ({**recent, photos: "_x840 161x119"}, 2),
+            ({photos: "100x840 109x119"}, 1),
+            # Used long ago: the series stays.
+            ({photos: "100x700 109x259"}, 0),
+        )
+        runs = [({**alive, **series}, [{"labels": value, "value": services}]) for series, services in cases]
+        # The job does not run: unknown, not zero.
+        runs.append((recent, []))
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(lambda run: self.run_rules(run[0], [{"expr": value, "exp_samples": run[1]}]), runs))
 
     def test_a_drill_counts_by_itself(self):
         tested = 'homelab:data_set:restore_tested{data_set="Database of immich"}'
