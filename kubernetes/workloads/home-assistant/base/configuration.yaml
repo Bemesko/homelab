@@ -18,6 +18,43 @@ automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
 
+# Says in the log that a person did something, at most once an hour (docs/adr/042): only that, never who or what.
+automation household_use:
+  - id: household_use
+    alias: Household use
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: event
+        event_type: call_service
+        id: action
+      - trigger: event
+        event_type: state_changed
+        id: list
+    conditions:
+      - condition: or
+        conditions:
+          # In the app. An automation has no user. Not `todo`: grocery-ops writes the lists with the token of a user.
+          - "{{ trigger.id == 'action' and trigger.event.context.user_id is not none and trigger.event.data.domain != 'todo' }}"
+          # By voice: Amazon says that a list has another number of items, and nobody here asked for it (no user, no
+          # automation). From or to `unavailable` is only the connection.
+          - >-
+            {{ trigger.id == 'list' and trigger.event.data.entity_id.startswith('todo.')
+               and trigger.event.context.user_id is none and trigger.event.context.parent_id is none
+               and trigger.event.data.old_state is not none and trigger.event.data.new_state is not none
+               and is_number(trigger.event.data.old_state.state) and is_number(trigger.event.data.new_state.state)
+               and trigger.event.data.old_state.state != trigger.event.data.new_state.state }}
+    actions:
+      - action: system_log.write
+        data: {logger: homelab.household_use, level: info, message: a person used Home Assistant}
+      - delay: {hours: 1}
+
+# `warning` is what Home Assistant does without this block.
+logger:
+  default: warning
+  logs:
+    homelab.household_use: info
+
 # No http block: since 2026.8 HA keeps that config in /config/.storage/http and
 # ignores the YAML; changes only take effect after being confirmed in the UI within 5 min of
 # the restart. The Tailscale proxy ("casa" Ingress) comes through the pod network, so in
