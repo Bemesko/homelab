@@ -46,9 +46,9 @@ readonly KUBECTL_SHA256_AMD64="9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c
 readonly KUBECTL_SHA256_ARM64="da160b41491cc5c5e575d78bb665810fb900f70fad666d834094b24ec56d304f"
 # OpenTofu for infra/hetzner (`make tofu-plan/tofu-apply`, ADR 019).
 # renovate: datasource=github-releases depName=opentofu/opentofu
-readonly TOFU_VERSION="v1.13.11"
-readonly TOFU_SHA256_AMD64="a1a6709a90d0e83a8ad8108df9a1aeec7e9d33127670e5a4ccbe244125a79e44"
-readonly TOFU_SHA256_ARM64="f161e2190a1b1c743748bc73acb2a0d9f139e01334d10fbf5213ced0cf7484aa"
+readonly TOFU_VERSION="v1.13.13"
+readonly TOFU_SHA256_AMD64="a3abfbe70027d0fe860b3c47d8fb4cdc7c306a74cc7ffaf1761cd7a99234088f"
+readonly TOFU_SHA256_ARM64="379df860e3b0961bb78d25762a6ef2b670a461cf40df4da9684221b4d9625a8e"
 # k9s: terminal UI for the cluster, mainly for the control node (the Pi's ~/.kube/config already points at it).
 # renovate: datasource=github-releases depName=derailed/k9s
 readonly K9S_VERSION="v0.51.0"
