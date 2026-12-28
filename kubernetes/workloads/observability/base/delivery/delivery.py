@@ -229,3 +229,16 @@ def measure(pulls: list[dict], apps: dict[str, dict], now: datetime) -> list[tup
     for period, seconds in sorted(recovery.items()):
         points += [("recovery_time", {"period": period, "quantile": str(q)}, quantile(seconds, q)) for q in QUANTILES]
     return points
+
+
+def platform(open_pulls: list[tuple[str, datetime]], apps: dict[str, dict], now: datetime) -> list[tuple[str, dict, float]]:
+    """For the key results (docs/adr/042): the updates that wait, and how many of our apps are on the catalog."""
+    waits = [now - opened > WINDOW for branch, opened in open_pulls if AUTOMATIC_BRANCH.match(branch)]
+    on_catalog = [app["catalog"] for app in apps.values()]
+    # A zero is sent too: without it, "none" and "nobody looked" would be the same.
+    return [
+        ("open_updates", {"age": "over_30d"}, waits.count(True)),
+        ("open_updates", {"age": "up_to_30d"}, waits.count(False)),
+        ("apps", {"source": "catalog"}, on_catalog.count(True)),
+        ("apps", {"source": "own_manifests"}, on_catalog.count(False)),
+    ]

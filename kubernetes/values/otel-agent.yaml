@@ -22,11 +22,15 @@ presets:
 
 # The kubernetes-nodes-cadvisor job reads the kubelet's /metrics/cadvisor with the
 # ServiceAccount token, which needs nodes/metrics (the presets only grant what they use).
+# The k3s job looks for the node with the control plane, which needs to list the nodes.
 clusterRole:
   rules:
     - apiGroups: [""]
       resources: [nodes/metrics]
       verbs: [get]
+    - apiGroups: [""]
+      resources: [nodes]
+      verbs: [get, list, watch]
 
 # filelog reads /var/log/pods (root:root 0640 on the host).
 securityContext:
@@ -89,6 +93,38 @@ config:
                 # yamllint disable-line rule:line-length
                 regex: (container_(cpu_(usage_seconds_total|cfs_(periods_total|throttled_periods_total|throttled_seconds_total))|memory_(working_set_bytes|rss|usage_bytes|cache)|network_(receive|transmit)_(bytes|packets|packets_dropped|errors)_total|fs_(usage_bytes|limit_bytes|reads_bytes_total|writes_bytes_total)|oom_events_total|spec_memory_limit_bytes)|machine_(cpu_cores|memory_bytes))
                 action: keep
+          # Is the control plane fast enough (docs/adr/042)? k3s runs everything in one process, so on the laptop the
+          # kubelet also has the metrics of the API server and of kine, its datastore. Only that node: the `up` of a cloud
+          # node would hide a stall. WATCH and CONNECT stay open on purpose. transform/k3s adds up the resources of the API.
+          - job_name: k3s
+            scrape_interval: 60s
+            scheme: https
+            authorization:
+              credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+            tls_config:
+              insecure_skip_verify: true
+            kubernetes_sd_configs:
+              - role: node
+                selectors:
+                  - role: node
+                    label: node-role.kubernetes.io/control-plane=true
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_node_name]
+                regex: ${env:K8S_NODE_NAME}
+                action: keep
+              - target_label: instance
+                replacement: k3s
+            metric_relabel_configs:
+              - source_labels: [__name__]
+                regex: (apiserver_request_(duration_seconds_.*|total)|kine_sql_time_seconds_.*)
+                action: keep
+              - source_labels: [verb]
+                regex: WATCH|CONNECT
+                action: drop
+              - source_labels: [__name__, le]
+                # yamllint disable-line rule:line-length
+                regex: apiserver_request_duration_seconds_bucket;(0\.(005|025|05|2|6|8)|1\.25|1\.5|3(\.0)?|4(\.0)?|6(\.0)?|8(\.0)?|15(\.0)?|20(\.0)?|45(\.0)?|60(\.0)?)
+                action: drop
           # Object state (kube_*): Deployments, Pods, Nodes, PVCs, labels.
           - job_name: kube-state-metrics
             scrape_interval: 60s
@@ -225,6 +261,16 @@ config:
         - {key: service_name, action: delete}
         - {key: service_instance_id, action: delete}
         - {key: service_version, action: delete}
+    # The API has one histogram for each resource and verb, thousands of series: only the verbs matter here.
+    transform/k3s:
+      error_mode: ignore
+      metric_statements:
+        - context: metric
+          conditions:
+            - resource.attributes["service.name"] == "k3s"
+          statements:
+            - aggregate_on_attributes("sum", ["verb"]) where metric.name == "apiserver_request_duration_seconds"
+            - aggregate_on_attributes("sum", ["verb", "code"]) where metric.name == "apiserver_request_total"
   exporters:
     debug: null
     otlp:
@@ -256,7 +302,7 @@ config:
         exporters: [otlp]
       metrics:
         receivers: [otlp, prometheus]
-        processors: [memory_limiter, resource, resource/drop_duplicate_service, batch]
+        processors: [memory_limiter, resource, resource/drop_duplicate_service, transform/k3s, batch]
         exporters: [otlp]
       traces:
         receivers: [otlp]

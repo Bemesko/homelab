@@ -87,6 +87,16 @@ query($owner: String!, $name: String!, $size: Int!, $after: String) {
   }
 }"""
 
+OPEN_QUERY = """
+query($owner: String!, $name: String!, $size: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    page: pullRequests(states: OPEN, first: $size, after: $after, orderBy: {field: CREATED_AT, direction: DESC}) {
+      pageInfo { hasNextPage endCursor }
+      nodes { headRefName createdAt }
+    }
+  }
+}"""
+
 RELEASES_QUERY = """
 query($owner: String!, $name: String!, $size: Int!, $after: String) {
   repository(owner: $owner, name: $name) {
@@ -181,6 +191,12 @@ def pull(node: dict) -> dict:
 
 def pulls_of(repo: str, since: datetime) -> list[dict]:
     return [found for found in map(pull, pages(PULLS_QUERY, repo, "updatedAt", since)) if found["merged"] >= since]
+
+
+def open_pulls_of(repo: str) -> list[tuple[str, datetime]]:
+    """(branch, when it was opened) of each pull request that waits."""
+    ever = datetime.min.replace(tzinfo=timezone.utc)
+    return [(node["headRefName"], moment(node["createdAt"])) for node in pages(OPEN_QUERY, repo, "createdAt", ever)]
 
 
 def releases_of(repo: str, since: datetime) -> list[tuple]:
@@ -302,7 +318,7 @@ def collect(repo: str, now: datetime) -> tuple[list[dict], dict[str, dict]]:
     files = ask(APPS_QUERY, repo)
     catalog = {entry["name"]: (entry["object"] or {}).get("text") or "" for entry in files["catalog"]["entries"]}
     apps = {
-        name: {"repo": source, "pulls": pulls_of(source, since), "releases": releases_of(source, since)}
+        name: {"repo": source, "catalog": f"{name}.yaml" in catalog, "pulls": pulls_of(source, since), "releases": releases_of(source, since)}
         for name, source in apps_in(files["values"]["text"], catalog).items()
     }
     pulls = pulls_of(repo, since)
@@ -340,7 +356,7 @@ def main() -> int:
     now = datetime.now(timezone.utc)
     repo = os.environ.get("HOMELAB_REPO", "Bemesko/homelab")
     pulls, apps = collect(repo, now)
-    points = delivery.measure(pulls, apps, now)
+    points = delivery.measure(pulls, apps, now) + delivery.platform(open_pulls_of(repo), apps, now)
     if dry_run:
         for name, labels, value in points:
             print(f"{name}{json.dumps(labels)} {value:.0f}")

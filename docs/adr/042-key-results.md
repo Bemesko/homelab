@@ -1,0 +1,35 @@
+# 042 — Key results measured in one dashboard, with the targets in the repository
+
+- **Status:** accepted
+- **Date:** 2026-12-28
+- **Topic:** Observability
+- **Issue:** #273
+- **Relates to:** [008](008-observability-otel-lgtm.md) (the pipeline it uses), [013](013-kubernetes-metrics-prometheus-semantics.md) (the other metrics of the kubelet), [024](024-slo-based-alerting.md) (the availability), [035](035-scheduled-restore-drill.md) (the restores), [041](041-delivery-telemetry.md) (the numbers from GitHub)
+- **Enforced by:** `scripts/generate-key-results.py`, `tests/key_results/test_key_results.py`
+
+## Context
+
+The objectives in [PRODUCT.md](../../PRODUCT.md) say that a key result starts from a measured baseline, and most had no number anywhere. The first one, stalls of the control plane, could not be measured: nothing read the metrics of k3s.
+
+## Decision
+
+- **One file has the key results**, `key-results.yaml`: the baselines, the targets, the numbers measured by hand and the queries of the others. A generator turns it into recording rules, so a number by hand and a measured one look the same to the dashboard.
+- **What has no number says "not measured".** It never becomes a zero.
+- **A stall is one or more consecutive minutes** in which 99 in 100 requests to the API do not finish within 1 second, or in which k3s does not answer the collector while the laptop is on. One second is the limit that Kubernetes itself sets for a write. Watches and connections stay open on purpose and are left out.
+- **The stalls of 30 days are counted again from the raw series**, as the SLOs do: during a stall Prometheus may not evaluate its rules.
+- **The collector adds up the resources of the API** and keeps the verbs. The histogram has one series for each resource, verb and limit, and grows with every CRD.
+- **The datastore is measured in kine**, not in the client of the API server (`etcd_request_duration_seconds`), which has 18 times more series and measures one step further from the disk.
+- **A data set is protected** when the off-site backup worked in the last two days and a restore of it passed in the last 90. Every folder of the NAS and every database counts by itself, so what was never restored shows.
+
+## Rejected alternatives
+
+- **Reading the targets from the issues of the objectives:** no pull request to change one, but a table in an issue would become a format that breaks in silence.
+- **A text panel in the dashboard:** nothing can compare it with the number.
+- **Reading the drills from Loki:** it keeps 14 days, and the key result looks at 90.
+
+## Consequences
+
+- **The hours of upkeep and the targets are public**, like the repository.
+- **A restore has to be written in the file**, also the weekly one. Forgetting it for 90 days makes the data set count as not protected.
+- **A restart of k3s can count as a stall**, an upgrade included: for who uses the API it is one.
+- **Prometheus keeps 30 days**, so the history is in git and in the issues of the objectives, where the review copies the numbers.
