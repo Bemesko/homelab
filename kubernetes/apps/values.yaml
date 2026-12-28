@@ -63,7 +63,7 @@ charts:
   argocd:
     repoURL: https://argoproj.github.io/argo-helm
     chart: argo-cd
-    version: 10.20.4
+    version: 10.20.14
   tailscaleOperator:
     repoURL: https://pkgs.tailscale.com/helmcharts
     chart: tailscale-operator
