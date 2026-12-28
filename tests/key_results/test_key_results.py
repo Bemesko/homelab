@@ -91,6 +91,37 @@ class RulesTest(unittest.TestCase):
             done = promtool(rules, yaml.safe_dump({"rule_files": ["rules.yaml"], "evaluation_interval": "1h", "tests": [test]}))
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
+    def run_rules(self, series: dict[str, str], expected: list[dict], days: int = 40):
+        test = {"interval": "1h", "input_series": [{"series": name, "values": values} for name, values in series.items()]}
+        test["promql_expr_test"] = [{**item, "eval_time": f"{days * 24}h"} for item in expected]
+        rules = (generator.DIR / "rules.yaml").read_text(encoding="utf-8")
+        done = promtool(rules, yaml.safe_dump({"rule_files": ["rules.yaml"], "evaluation_interval": "1h", "tests": [test]}))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_days_with_an_email(self):
+        name = "Days with an alert by email (30 days)"
+        value = f'homelab:key_result:value{{key_result="{name}"}}'
+        firing = 'GRAFANA_ALERTS{{alertstate="firing",severity="{}",alertname="{}"}}'.format
+        beat = {'GRAFANA_ALERTS{alertstate="firing",severity="info",heartbeat="true"}': "1x960"}
+        # Day 20: two alerts of one problem. Day 30: another. An info does not send an email.
+        alerts = {firing("warning", "a"): "_x485 1 1 1", firing("critical", "b"): "_x486 1", firing("warning", "c"): "_x730 1", firing("info", "d"): "1x960"}
+        self.run_rules({**beat, **alerts}, [{"expr": value, "exp_samples": [{"labels": value, "value": 2}]}])
+        self.run_rules(beat, [{"expr": value, "exp_samples": [{"labels": value, "value": 0}]}])
+        # Grafana sends nothing: unknown, not zero.
+        self.run_rules({}, [{"expr": value, "exp_samples": []}])
+
+    def test_a_drill_counts_by_itself(self):
+        tested = 'homelab:data_set:restore_tested{data_set="Database of immich"}'
+        rules = generator.generate({**SOURCE, "data_sets": [{"name": "Database of immich", "namespace": "immich", "restore_tested": date(1970, 1, 3)}]})
+        for drill, latest in (("500000", 500000), ("9", 2 * DAY)):
+            test = {
+                "interval": "1h",
+                "input_series": [{"series": 'homelab_delivery_restore_passed_timestamp_seconds{app="immich",job="delivery"}', "values": f"{drill}x5"}],
+                "promql_expr_test": [{"expr": tested, "eval_time": "240h", "exp_samples": [{"labels": tested[:-1] + ',kind="database"}', "value": latest}]}],
+            }
+            done = promtool(rules, yaml.safe_dump({"rule_files": ["rules.yaml"], "evaluation_interval": "1h", "tests": [test]}))
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

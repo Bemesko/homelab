@@ -20,6 +20,10 @@ DEPLOYED = {"kubernetes/": "platform", "ansible/": "host"}
 NOT_DEPLOYED = re.compile(r"\.md$|/(tests|ci)/|^ansible/inventory/")
 VERSION = re.compile(r"\bv(\d+(?:\.\d+){0,2})\b")
 
+# An app is new when its repository is newer than this. The others came before the catalog, or tested it.
+NEW_APPS_SINCE = datetime(2026, 12, 28, tzinfo=timezone.utc)
+CATALOG = "kubernetes/apps/catalog"
+
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 # \r: a description edited in the browser has the line ends of Windows.
 DECLARED = re.compile(r"^[ \t]*fixes-release:[ \t]*(.*?)[ \t\r]*$", re.IGNORECASE | re.MULTILINE)
@@ -242,3 +246,16 @@ def platform(open_pulls: list[tuple[str, datetime]], apps: dict[str, dict], now:
         ("apps", {"source": "catalog"}, on_catalog.count(True)),
         ("apps", {"source": "own_manifests"}, on_catalog.count(False)),
     ]
+
+
+def newest_app(pulls: list[dict], apps: dict[str, dict]) -> list[tuple[str, dict, float]]:
+    """From the repository of the last new app to the merge that put it on the catalog. Nothing before there is one."""
+    found = []
+    for name, app in apps.items():
+        merges = [pull["merged"] for pull in pulls if f"{CATALOG}/{name}.yaml" in pull["files"]]
+        if app["created"] >= NEW_APPS_SINCE and merges:
+            found.append((min(merges), name, app["created"]))
+    if not found:
+        return []
+    merged, name, created = max(found)
+    return [("new_app_time", {"app": name}, (merged - created).total_seconds())]

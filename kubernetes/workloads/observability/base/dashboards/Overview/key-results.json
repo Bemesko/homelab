@@ -545,7 +545,7 @@
       "id": 4,
       "type": "table",
       "title": "Data that can come back",
-      "description": "Protected: the off-site backup of the NAS worked in the last two days, and a restore of this data passed in the last 90. The days of the restores are in base/slos/key-results/key-results.yaml.",
+      "description": "Protected: the off-site backup of the NAS worked in the last two days, and a restore of this data passed in the last 90. The drills of the databases count by themselves; the restores of files are written in base/slos/key-results/key-results.yaml.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

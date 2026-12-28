@@ -83,9 +83,14 @@ def data_set_rules(data_sets: list[dict]) -> list[dict]:
     for item in data_sets:
         labels = {"data_set": item["name"], "kind": "database" if "namespace" in item else "files"}
         rules.append(rule("homelab:data_set:info", "vector(1)", **labels, namespace=item.get("namespace", "")))
+        known = []
+        if namespace := item.get("namespace"):
+            known.append(f'last_over_time(homelab_delivery_restore_passed_timestamp_seconds{{app="{namespace}"}}[30d])')
         if tested := item.get("restore_tested"):
             at = datetime(tested.year, tested.month, tested.day, tzinfo=timezone.utc)
-            rules.append(rule("homelab:data_set:restore_tested", f"vector({int(at.timestamp())})", **labels))
+            known.append(f"vector({int(at.timestamp())})")
+        if known:
+            rules.append(rule("homelab:data_set:restore_tested", f"max({' or '.join(known)})", **labels))
     recent = "(time() - homelab:data_set:restore_tested < bool 90 * 86400)"
     rules.append(rule("homelab:offsite_backup:recent", OFFSITE))
     protected = f"{recent} * on() group_left() homelab:offsite_backup:recent\nor on (data_set) homelab:data_set:info * 0"
@@ -105,7 +110,7 @@ def result_rules(item: dict) -> list[dict]:
     rules.append(rule("homelab:key_result:target", f"vector({target})" if number(target) else target, key_result=name))
     if item["baseline"] is not None:
         rules.append(rule("homelab:key_result:baseline", f"vector({item['baseline']})", key_result=name))
-    value = item.get("query") or (f"vector({item['value']})" if item["value"] is not None else None)
+    value = (item.get("query") or "").strip() or (f"vector({item['value']})" if item["value"] is not None else None)
     if value:
         rules.append(rule("homelab:key_result:value", value, key_result=name))
         series = f'{{key_result="{name}"}}'
