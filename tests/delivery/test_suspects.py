@@ -32,13 +32,15 @@ def signal(**changes) -> suspects.Signal:
 
 class RuleTest(unittest.TestCase):
     def test_suspects(self):
-        for changes in ({}, {"after": 100, "lasted": 10}, {"together": 2}, {"relation": "depends", "after": 30}):
+        for changes in ({}, {"after": 100, "lasted": 15}, {"together": 2}, {"relation": "depends", "after": 30}, {"source": "journey", "lasted": 10}):
             self.assertTrue(suspects.is_suspect(signal(**changes)), changes)
 
     def test_not_suspects(self):
         for why, changes in {
             "nothing to do with it": {"relation": "unrelated"},
-            "a slow restart": {"lasted": 9},
+            "a slow deploy": {"lasted": 14},
+            "a slow sync": {"source": "sync", "lasted": 29},
+            "a short failure of a journey": {"source": "journey", "lasted": 9},
             "already bad": {"after": 0, "before": 60},
             "a stall of the node": {"together": 3},
             "too late to be the shared part": {"relation": "depends", "after": 31},
@@ -47,7 +49,7 @@ class RuleTest(unittest.TestCase):
 
 
 class RelationTest(unittest.TestCase):
-    KNOWN = {"argocd", "barman-cloud-plugin", "bernats-finances", "immich", "loki"}
+    KNOWN = {"argocd", "barman-cloud-plugin", "bernats-finances", "grocery-ops", "grocery-ops-platform", "immich", "loki"}
 
     def relation(self, files, source, name, title="Change it"):
         return suspects.relation(release(files, title), source, name, self.KNOWN)
@@ -62,7 +64,6 @@ class RelationTest(unittest.TestCase):
             ("kubernetes/values/cloudnative-pg.yaml", "pod", "cnpg-system/cloudnative-pg"),
             ("kubernetes/apps/catalog/grocery-ops.yaml", "application", "grocery-ops-platform"),
             ("kubernetes/workloads/apps/grocery-ops/kustomization.yaml", "journey", "grocery-ops"),
-            ("kubernetes/apps/templates/immich.yaml", "sync", "root"),
         ):
             self.assertEqual(self.relation([path], source, name), "own", (path, source, name))
 
@@ -76,9 +77,9 @@ class RelationTest(unittest.TestCase):
         self.assertEqual(self.relation([OBSIDIAN], "application", "immich", "Move immich"), "unrelated")
 
     def test_what_it_needs(self):
-        operator = "chore(deps): update helm release argo-cd to v10.20.4"
-        self.assertEqual(self.relation([VERSIONS], "journey", "photos", operator), "depends")
-        self.assertEqual(self.relation(["kubernetes/platform/app/templates/ingress.yaml"], "application", "grocery-ops"), "depends")
+        self.assertEqual(self.relation(["kubernetes/values/tailscale-operator.yaml"], "journey", "photos"), "depends")
+        for name in ("grocery-ops", "grocery-ops-platform"):
+            self.assertEqual(self.relation(["kubernetes/platform/app/templates/ingress.yaml"], "application", name), "depends")
         self.assertEqual(self.relation(["kubernetes/values/loki.yaml"], "pod", "observability/grafana"), "depends")
 
     def test_unrelated(self):
@@ -87,6 +88,11 @@ class RelationTest(unittest.TestCase):
             (OBSIDIAN, "journey", "photos"),
             ("kubernetes/values/loki.yaml", "journey", "photos"),
             ("docs/adr/001-immich.md", "application", "immich"),
+            # They deploy the others, which go on without them.
+            ("kubernetes/values/argocd.yaml", "journey", "photos"),
+            ("kubernetes/apps/templates/reloader.yaml", "journey", "photos"),
+            # Only of the apps of the catalog.
+            ("kubernetes/platform/app/templates/ingress.yaml", "journey", "photos"),
         ):
             self.assertEqual(self.relation([path], source, name), "unrelated", (path, source, name))
 
@@ -107,7 +113,9 @@ class SignalsTest(unittest.TestCase):
         bad = {
             ("application", "obsidian"): minutes(-10, -5) | minutes(5, 45),
             ("application", "obsidian-extra"): minutes(5, 45),
-            ("application", "immich"): minutes(44, 50),
+            ("application", "immich"): minutes(10, 50),
+            # Bad at the same time, but it began later: another problem.
+            ("application", "nextcloud"): minutes(11, 45),
             ("application", "loki"): minutes(-30, -20),
             ("journey", "notes"): minutes(6, 50),
         }
@@ -125,6 +133,9 @@ class SignalsTest(unittest.TestCase):
     def test_the_summary(self):
         found = [signal(name=f"x{at}", relation="depends", after=at) for at in range(4)] + [signal()]
         self.assertEqual(suspects.summary(found), "obsidian (application), x0 (application), x1 (application), x2 (application) and 1 more")
+
+    def test_the_line_of_a_dry_run(self):
+        self.assertEqual(suspects.line(signal()), "application obsidian own: after 5 for 40, before 0, together 0")
 
     def test_the_closest_release(self):
         first, second = release(number=1), release(number=2, merged=MERGED + timedelta(minutes=10))
