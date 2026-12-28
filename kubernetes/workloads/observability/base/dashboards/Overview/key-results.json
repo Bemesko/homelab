@@ -941,7 +941,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "How long the API takes",
-      "description": "9 in 10 and 99 in 100 requests are faster than this. Watches and connections (exec, logs) are not counted. The line is 1 second.",
+      "description": "9 in 10 and 99 in 100 requests are faster than this. Watches and connections (exec, logs) are not counted. The line is 2 seconds: over it, the minute is stalled.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1000,7 +1000,7 @@
               },
               {
                 "color": "red",
-                "value": 1
+                "value": 2
               }
             ]
           },
