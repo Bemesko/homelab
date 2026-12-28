@@ -110,8 +110,8 @@ USES = {
     "files": r"""{service_name="nextcloud",k8s_container_name="nextcloud"}
         |~ `"GET /ocs/v2.php/apps/(recommendations|user_status)/|"GET /index.php/(core/preview|apps/)|"(DELETE|MOVE|MKCOL) /remote.php/`
         != `kube-probe` != `Go-http-client` != `curl/`""",
-    # The desktop in the browser starts its video when someone opens it.
-    "notes": '{service_name="obsidian",service_namespace=~"obsidian|natsidian"} |= `INFO:ws:Received START_VIDEO`',
+    # Someone opened the desktop in the browser. The space keeps `disconnected (` out.
+    "notes": '{service_name="obsidian",service_namespace=~"obsidian|natsidian"} |~ `INFO:ws:Client .* connected \\(`',
 }
 
 RELEASES_QUERY = """

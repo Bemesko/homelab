@@ -1,5 +1,6 @@
 """The numbers about the releases (docs/adr/041). The pull requests are real ones of this repository, shortened."""
 
+import re
 import pathlib
 import sys
 import unittest
@@ -236,6 +237,15 @@ class PlatformTest(unittest.TestCase):
 
         with mock.patch.object(collect, "get", side_effect=answer), mock.patch.dict("os.environ", LOKI_URL="http://loki"):
             self.assertEqual(collect.last_uses(NOW), [("last_use_timestamp", {"service": "files"}, 1798000000)])
+
+    def test_opening_the_notes_is_a_use(self):
+        pattern = re.search(r"\|~ `(.+)`", collect.USES["notes"]).group(1)
+        for line, opened in (
+            ("INFO:ws:Client ('192.0.2.1', 50000) connected (legacy, role controller, slot None).", True),  # Selkies 2.2
+            ("INFO:ws:Client 192.0.2.1:50000 connected (legacy, role controller, slot null).", True),  # Selkies 2.3
+            ("INFO:ws:Client for 'primary' disconnected (code 1001). Deferring display teardown by 3s for a possible reconnect.", False),
+        ):
+            self.assertEqual(bool(re.search(pattern, line)), opened, line)
 
     def test_nothing_waits_is_a_zero(self):
         self.assertEqual([value for name, _, value in delivery.platform([], {}, NOW) if name == "open_updates"], [0, 0])
