@@ -112,6 +112,8 @@ USES = {
         != `kube-probe` != `Go-http-client` != `curl/`""",
     # Someone opened the desktop in the browser. The space keeps `disconnected (` out.
     "notes": '{service_name="obsidian",service_namespace=~"obsidian|natsidian"} |~ `INFO:ws:Client .* connected \\(`',
+    # Written by the automation household_use (kubernetes/workloads/home-assistant/base/configuration.yaml).
+    "home": '{service_name="home-assistant"} |= `a person used Home Assistant`',
 }
 
 RELEASES_QUERY = """

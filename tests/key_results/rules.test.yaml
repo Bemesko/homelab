@@ -75,6 +75,25 @@ tests:
           - labels: 'homelab:key_result:met{key_result="Control-plane stalls (30 days)"}'
             value: 0
 
+  # 10 in 100 requests take between 1 and 2 seconds all the time: slow, but not a stall.
+  - name: slow writes are not a stall
+    interval: 1m
+    input_series:
+      - series: 'up{job="k3s",instance="k3s"}'
+        values: "1x180"
+      - series: 'apiserver_request_duration_seconds_bucket{job="k3s",verb="PUT",le="1"}'
+        values: "0+90x180"
+      - series: 'apiserver_request_duration_seconds_bucket{job="k3s",verb="PUT",le="2"}'
+        values: "0+100x180"
+      - series: 'apiserver_request_duration_seconds_bucket{job="k3s",verb="PUT",le="+Inf"}'
+        values: "0+100x180"
+    promql_expr_test:
+      - expr: homelab:control_plane_stalls:count30d
+        eval_time: 180m
+        exp_samples:
+          - labels: 'homelab:control_plane_stalls:count30d'
+            value: 0
+
   # k3s does not answer the collector for 10 minutes: no request is slow, because none is seen.
   - name: a control plane that does not answer is a stall
     interval: 1m

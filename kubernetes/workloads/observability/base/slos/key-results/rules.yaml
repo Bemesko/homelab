@@ -6,8 +6,8 @@ groups:
   - record: homelab:control_plane_stall:bad
     expr: |-
       (count(
-      # 99 in 100 requests take more than 1 second.
-      histogram_quantile(0.99, sum by (le) (rate(apiserver_request_duration_seconds_bucket{job="k3s"}[2m]))) > 1
+      # 1 in 100 requests takes more than 2 seconds. With 1 second, 5 slow writes in a minute of 450 requests were a stall.
+      histogram_quantile(0.99, sum by (le) (rate(apiserver_request_duration_seconds_bucket{job="k3s"}[2m]))) > 2
       or
       # k3s does not answer the collector. Two minutes and not one: right after a gap there is no rate yet, and that minute
       # would split a stall in two.
@@ -20,15 +20,15 @@ groups:
   - record: homelab:control_plane_stalls:count30d
     expr: |-
       (resets((count(
-      # 99 in 100 requests take more than 1 second.
-      histogram_quantile(0.99, sum by (le) (rate(apiserver_request_duration_seconds_bucket{job="k3s"}[2m]))) > 1
+      # 1 in 100 requests takes more than 2 seconds. With 1 second, 5 slow writes in a minute of 450 requests were a stall.
+      histogram_quantile(0.99, sum by (le) (rate(apiserver_request_duration_seconds_bucket{job="k3s"}[2m]))) > 2
       or
       # k3s does not answer the collector. Two minutes and not one: right after a gap there is no rate yet, and that minute
       # would split a stall in two.
       min(min_over_time(up{job="k3s"}[2m])) == 0
       ) > bool 0 or vector(0))[30d:1m]) + (count(
-      # 99 in 100 requests take more than 1 second.
-      histogram_quantile(0.99, sum by (le) (rate(apiserver_request_duration_seconds_bucket{job="k3s"}[2m]))) > 1
+      # 1 in 100 requests takes more than 2 seconds. With 1 second, 5 slow writes in a minute of 450 requests were a stall.
+      histogram_quantile(0.99, sum by (le) (rate(apiserver_request_duration_seconds_bucket{job="k3s"}[2m]))) > 2
       or
       # k3s does not answer the collector. Two minutes and not one: right after a gap there is no rate yet, and that minute
       # would split a stall in two.
@@ -38,8 +38,8 @@ groups:
   - record: homelab:control_plane_stalls:minutes30d
     expr: |-
       sum_over_time((count(
-      # 99 in 100 requests take more than 1 second.
-      histogram_quantile(0.99, sum by (le) (rate(apiserver_request_duration_seconds_bucket{job="k3s"}[2m]))) > 1
+      # 1 in 100 requests takes more than 2 seconds. With 1 second, 5 slow writes in a minute of 450 requests were a stall.
+      histogram_quantile(0.99, sum by (le) (rate(apiserver_request_duration_seconds_bucket{job="k3s"}[2m]))) > 2
       or
       # k3s does not answer the collector. Two minutes and not one: right after a gap there is no rate yet, and that minute
       # would split a stall in two.
@@ -327,7 +327,7 @@ groups:
       target_is: agreed
       source: automatic
   - record: homelab:key_result:target
-    expr: vector(3)
+    expr: vector(4)
     labels:
       key_result: Household services used in the last 7 days
   - record: homelab:key_result:baseline
