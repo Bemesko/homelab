@@ -532,3 +532,179 @@ groups:
       sloth_spec: prometheus/v1
       sloth_version: v0.16.0
       tier: platform
+- name: sloth-slo-sli-recordings-platform-nas-tailnet
+  rules:
+  - record: slo:sli_error:ratio_rate5m
+    expr: |-
+      (max(
+        sum by (probe) (increase(probe_failures_total{probe=~"nas-tailnet"}[5m]))
+        /
+        sum by (probe) (increase(probe_checks_total{probe=~"nas-tailnet"}[5m]))
+      )
+      )
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      sloth_window: 5m
+      tier: platform
+  - record: slo:sli_error:ratio_rate30m
+    expr: |-
+      (max(
+        sum by (probe) (increase(probe_failures_total{probe=~"nas-tailnet"}[30m]))
+        /
+        sum by (probe) (increase(probe_checks_total{probe=~"nas-tailnet"}[30m]))
+      )
+      )
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      sloth_window: 30m
+      tier: platform
+  - record: slo:sli_error:ratio_rate1h
+    expr: |-
+      (max(
+        sum by (probe) (increase(probe_failures_total{probe=~"nas-tailnet"}[1h]))
+        /
+        sum by (probe) (increase(probe_checks_total{probe=~"nas-tailnet"}[1h]))
+      )
+      )
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      sloth_window: 1h
+      tier: platform
+  - record: slo:sli_error:ratio_rate2h
+    expr: |-
+      (max(
+        sum by (probe) (increase(probe_failures_total{probe=~"nas-tailnet"}[2h]))
+        /
+        sum by (probe) (increase(probe_checks_total{probe=~"nas-tailnet"}[2h]))
+      )
+      )
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      sloth_window: 2h
+      tier: platform
+  - record: slo:sli_error:ratio_rate6h
+    expr: |-
+      (max(
+        sum by (probe) (increase(probe_failures_total{probe=~"nas-tailnet"}[6h]))
+        /
+        sum by (probe) (increase(probe_checks_total{probe=~"nas-tailnet"}[6h]))
+      )
+      )
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      sloth_window: 6h
+      tier: platform
+  - record: slo:sli_error:ratio_rate1d
+    expr: |-
+      (max(
+        sum by (probe) (increase(probe_failures_total{probe=~"nas-tailnet"}[1d]))
+        /
+        sum by (probe) (increase(probe_checks_total{probe=~"nas-tailnet"}[1d]))
+      )
+      )
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      sloth_window: 1d
+      tier: platform
+  - record: slo:sli_error:ratio_rate3d
+    expr: |-
+      (max(
+        sum by (probe) (increase(probe_failures_total{probe=~"nas-tailnet"}[3d]))
+        /
+        sum by (probe) (increase(probe_checks_total{probe=~"nas-tailnet"}[3d]))
+      )
+      )
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      sloth_window: 3d
+      tier: platform
+  - record: slo:sli_error:ratio_rate30d
+    expr: |-
+      (max(
+        sum by (probe) (increase(probe_failures_total{probe=~"nas-tailnet"}[30d]))
+        /
+        sum by (probe) (increase(probe_checks_total{probe=~"nas-tailnet"}[30d]))
+      )
+      )
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      sloth_window: 30d
+      tier: platform
+- name: sloth-slo-meta-recordings-platform-nas-tailnet
+  rules:
+  - record: slo:objective:ratio
+    expr: vector(0.99)
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      tier: platform
+  - record: slo:error_budget:ratio
+    expr: vector(1-0.99)
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      tier: platform
+  - record: slo:time_period:days
+    expr: vector(30)
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      tier: platform
+  - record: slo:current_burn_rate:ratio
+    expr: |
+      slo:sli_error:ratio_rate5m{sloth_id="platform-nas-tailnet", sloth_service="platform", sloth_slo="nas-tailnet"}
+      / on(sloth_id, sloth_slo, sloth_service) group_left
+      slo:error_budget:ratio{sloth_id="platform-nas-tailnet", sloth_service="platform", sloth_slo="nas-tailnet"}
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      tier: platform
+  - record: slo:period_burn_rate:ratio
+    expr: |
+      slo:sli_error:ratio_rate30d{sloth_id="platform-nas-tailnet", sloth_service="platform", sloth_slo="nas-tailnet"}
+      / on(sloth_id, sloth_slo, sloth_service) group_left
+      slo:error_budget:ratio{sloth_id="platform-nas-tailnet", sloth_service="platform", sloth_slo="nas-tailnet"}
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      tier: platform
+  - record: slo:period_error_budget_remaining:ratio
+    expr: 1 - slo:period_burn_rate:ratio{sloth_id="platform-nas-tailnet", sloth_service="platform",
+      sloth_slo="nas-tailnet"}
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      tier: platform
+  - record: sloth_slo_info
+    expr: vector(1)
+    labels:
+      sloth_id: platform-nas-tailnet
+      sloth_mode: cli-gen-prom
+      sloth_objective: "99"
+      sloth_service: platform
+      sloth_slo: nas-tailnet
+      sloth_spec: prometheus/v1
+      sloth_version: v0.16.0
+      tier: platform
