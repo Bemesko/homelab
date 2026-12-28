@@ -9,7 +9,19 @@
   "kubernetes": {
     "managerFilePatterns": ["/^kubernetes/.+\\.ya?ml$/", "/^pipelines/fixtures/.+\\.ya?ml$/"]
   },
+  "ansible-galaxy": {
+    "enabled": false
+  },
   "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Ansible collections, pinned by commit in their GitHub repositories with the release in a comment. The built-in manager (off above) does not read the comment",
+      "managerFilePatterns": ["/^ansible/requirements\\.yml$/"],
+      "matchStrings": [
+        "name: https://github\\.com/(?<depName>\\S+)\\.git\\n\\s+type: git\\n\\s+version: (?<currentDigest>[a-f0-9]{40}) # (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "github-tags"
+    },
     {
       "customType": "regex",
       "description": "Helm charts (HTTP repositories) of the app-of-apps",
