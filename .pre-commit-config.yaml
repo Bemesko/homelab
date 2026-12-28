@@ -163,6 +163,13 @@ repos:
         pass_filenames: false
         files: ^(Makefile|kubernetes/workloads/observability/base/alerts/hosts\.yaml|tests/ansible_journal/)
 
+      - id: log-levels-test
+        name: levels and filters of the logs in the otel-gateway, in the real collector
+        language: system
+        entry: python3 -m unittest discover -s tests/log_levels
+        pass_filenames: false
+        files: ^(kubernetes/values/otel-gateway\.yaml|tests/log_levels/)
+
       - id: generated-docs
         name: documentation that comes from the code is up to date (make docs)
         language: system
