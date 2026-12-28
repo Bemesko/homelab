@@ -9,8 +9,12 @@
 # good one. The series of the k3s job are in kubernetes/values/otel-agent.yaml, once a minute.
 # Consecutive bad minutes are one stall. While the laptop is off there are no series, so it does not count.
 bad_minute: |
-  # TODO(human): 5 to 10 lines of PromQL. tests/key_results has the cases.
-  vector(1) < 0
+  # 99 in 100 requests take more than 1 second.
+  histogram_quantile(0.99, sum by (le) (rate(apiserver_request_duration_seconds_bucket{job="k3s"}[2m]))) > 1
+  or
+  # k3s does not answer the collector. Two minutes and not one: right after a gap there is no rate yet, and that minute
+  # would split a stall in two.
+  min(min_over_time(up{job="k3s"}[2m])) == 0
 
 key_results:
   - name: Lowest availability of a household service or app (30 days)
