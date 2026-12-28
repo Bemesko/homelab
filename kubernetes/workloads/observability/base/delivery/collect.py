@@ -39,7 +39,7 @@ RUNS_DAYS = 6
 LATE = timedelta(hours=1)
 # Of runs, in one request with their traces.
 BATCH = 20
-SECONDS = {"lead_time", "promotion_time", "recovery_time", "suspect"}
+SECONDS = {"lead_time", "new_app_time", "promotion_time", "recovery_time", "restore_passed_timestamp", "suspect"}
 
 # What was bad, minute by minute. The names of the series come from the alerts of the same things (base/alerts).
 # [90s]: a sample comes every 60s, and without a range Prometheus repeats the last one for 5 minutes.
@@ -96,6 +96,13 @@ query($owner: String!, $name: String!, $size: Int!, $after: String) {
     }
   }
 }"""
+
+CREATED_QUERY = "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { createdAt } }"
+
+# Printed by the role postgres_restore at the end of a drill that passed (docs/adr/035). Loki keeps 14 days.
+DRILLS = '{service_name="control-node"} |= `restore drill passed: app=`'
+DRILL = re.compile(r"restore drill passed: app=([\w-]+)")
+DRILLS_BACK = timedelta(days=13)
 
 RELEASES_QUERY = """
 query($owner: String!, $name: String!, $size: Int!, $after: String) {
@@ -226,6 +233,17 @@ def known_runs(now: datetime) -> dict[tuple[str, str, str], datetime]:
     return found
 
 
+def restores(now: datetime) -> list[tuple[str, dict, float]]:
+    """When the last drill of each database passed."""
+    window = {"start": int((now - DRILLS_BACK).timestamp()) * 10**9, "end": int(now.timestamp()) * 10**9}
+    last = {}
+    for stream in get(f"{os.environ['LOKI_URL']}/loki/api/v1/query_range", query=DRILLS, limit=1000, **window)["data"]["result"]:
+        for at, line in stream["values"]:
+            for app in DRILL.findall(line):
+                last[app] = max(int(at) // 10**9, last.get(app, 0))
+    return [("restore_passed_timestamp", {"app": app}, at) for app, at in sorted(last.items())]
+
+
 def attempts_of(repo: str, run: dict) -> list[dict]:
     jobs = [job for job in listed(f"{repo}/actions/runs/{run['id']}/jobs", "jobs", filter="all") if job["status"] == "completed"]
     last = run["run_attempt"]
@@ -318,7 +336,7 @@ def collect(repo: str, now: datetime) -> tuple[list[dict], dict[str, dict]]:
     files = ask(APPS_QUERY, repo)
     catalog = {entry["name"]: (entry["object"] or {}).get("text") or "" for entry in files["catalog"]["entries"]}
     apps = {
-        name: {"repo": source, "catalog": f"{name}.yaml" in catalog, "pulls": pulls_of(source, since), "releases": releases_of(source, since)}
+        name: {"repo": source, "created": moment(ask(CREATED_QUERY, source)["createdAt"]), "catalog": f"{name}.yaml" in catalog, "pulls": pulls_of(source, since), "releases": releases_of(source, since)}
         for name, source in apps_in(files["values"]["text"], catalog).items()
     }
     pulls = pulls_of(repo, since)
@@ -356,7 +374,7 @@ def main() -> int:
     now = datetime.now(timezone.utc)
     repo = os.environ.get("HOMELAB_REPO", "Bemesko/homelab")
     pulls, apps = collect(repo, now)
-    points = delivery.measure(pulls, apps, now) + delivery.platform(open_pulls_of(repo), apps, now)
+    points = delivery.measure(pulls, apps, now) + delivery.platform(open_pulls_of(repo), apps, now) + delivery.newest_app(pulls, apps)
     if dry_run:
         for name, labels, value in points:
             print(f"{name}{json.dumps(labels)} {value:.0f}")
@@ -364,6 +382,12 @@ def main() -> int:
         send("metrics", otlp(points, time.time_ns()), "rejectedDataPoints")
         print(f"sent {len(points)} points", file=sys.stderr)
     # After the releases: a problem in one of these does not stop them.
+    points = restores(now)
+    if dry_run:
+        for name, labels, value in points:
+            print(f"{name}{json.dumps(labels)} {value:.0f}")
+    elif points:
+        send("metrics", otlp(points, time.time_ns()), "rejectedDataPoints")
     send_pipelines([repo, *(app["repo"] for app in apps.values())], now, dry_run)
     if dry_run:
         def show(number: int, failed: bool, signal: suspects.Signal, suspect: bool) -> None:

@@ -19,17 +19,19 @@ The objectives in [PRODUCT.md](../../PRODUCT.md) say that a key result starts fr
 - **The stalls of 30 days are counted again from the raw series**, as the SLOs do: during a stall Prometheus may not evaluate its rules.
 - **The collector adds up the resources of the API** and keeps the verbs. The histogram has one series for each resource, verb and limit, and grows with every CRD.
 - **The datastore is measured in kine**, not in the client of the API server (`etcd_request_duration_seconds`), which has 18 times more series and measures one step further from the disk.
+- **Nobody writes down hours.** The homelab is a hobby. The upkeep is the number of days, in 30, in which an alert sent an email: how often it asks for attention.
 - **A data set is protected** when the off-site backup worked in the last two days and a restore of it passed in the last 90. Every folder of the NAS and every database counts by itself, so what was never restored shows.
 
 ## Rejected alternatives
 
 - **Reading the targets from the issues of the objectives:** no pull request to change one, but a table in an issue would become a format that breaks in silence.
 - **A text panel in the dashboard:** nothing can compare it with the number.
-- **Reading the drills from Loki:** it keeps 14 days, and the key result looks at 90.
+- **The hours of upkeep, by hand or guessed from the pull requests:** the first is one more chore, and the second is not hours.
 
 ## Consequences
 
-- **The hours of upkeep and the targets are public**, like the repository.
-- **A restore has to be written in the file**, also the weekly one. Forgetting it for 90 days makes the data set count as not protected.
+- **The targets are public**, like the repository.
+- **The restore of a database counts by itself**, from the line that the drill leaves in Loki. The restore of files has to be written in the file, and after 90 days it no longer counts.
+- **Upkeep that no alert asks for is not measured**, such as an update done by hand.
 - **A restart of k3s can count as a stall**, an upgrade included: for who uses the API it is one.
 - **Prometheus keeps 30 days**, so the history is in git and in the issues of the objectives, where the review copies the numbers.

@@ -90,24 +90,44 @@ groups:
       data_set: Database of Immich
       kind: database
       namespace: immich
+  - record: homelab:data_set:restore_tested
+    expr: max(last_over_time(homelab_delivery_restore_passed_timestamp_seconds{app="immich"}[30d]))
+    labels:
+      data_set: Database of Immich
+      kind: database
   - record: homelab:data_set:info
     expr: vector(1)
     labels:
       data_set: Database of Nextcloud
       kind: database
       namespace: nextcloud
+  - record: homelab:data_set:restore_tested
+    expr: max(last_over_time(homelab_delivery_restore_passed_timestamp_seconds{app="nextcloud"}[30d]))
+    labels:
+      data_set: Database of Nextcloud
+      kind: database
   - record: homelab:data_set:info
     expr: vector(1)
     labels:
       data_set: Database of Home Assistant
       kind: database
       namespace: home-assistant
+  - record: homelab:data_set:restore_tested
+    expr: max(last_over_time(homelab_delivery_restore_passed_timestamp_seconds{app="home-assistant"}[30d]))
+    labels:
+      data_set: Database of Home Assistant
+      kind: database
   - record: homelab:data_set:info
     expr: vector(1)
     labels:
       data_set: Database of bernats-finances
       kind: database
       namespace: bernats-finances
+  - record: homelab:data_set:restore_tested
+    expr: max(last_over_time(homelab_delivery_restore_passed_timestamp_seconds{app="bernats-finances"}[30d]))
+    labels:
+      data_set: Database of bernats-finances
+      kind: database
   - record: homelab:data_set:info
     expr: vector(1)
     labels:
@@ -115,7 +135,7 @@ groups:
       kind: database
       namespace: grocery-ops
   - record: homelab:data_set:restore_tested
-    expr: vector(1798070400)
+    expr: max(last_over_time(homelab_delivery_restore_passed_timestamp_seconds{app="grocery-ops"}[30d]) or vector(1798070400))
     labels:
       data_set: Database of grocery-ops
       kind: database
@@ -125,6 +145,11 @@ groups:
       data_set: Database of notes-demo
       kind: database
       namespace: notes-demo
+  - record: homelab:data_set:restore_tested
+    expr: max(last_over_time(homelab_delivery_restore_passed_timestamp_seconds{app="notes-demo"}[30d]))
+    labels:
+      data_set: Database of notes-demo
+      kind: database
   - record: homelab:offsite_backup:recent
     expr: (count(time() - kube_cronjob_status_last_successful_time{namespace="backup"} < 2 * 86400) or vector(0)) > bool 0
   - record: homelab:data_set:protected
@@ -181,7 +206,7 @@ groups:
       key_result: Data sets with an off-site copy and a restore tested in the last 90 days
       objective: '#253'
       unit: data sets
-      target_is: provisional
+      target_is: agreed
       source: automatic
   - record: homelab:key_result:target
     expr: count(homelab:data_set:info)
@@ -205,10 +230,18 @@ groups:
       key_result: Time from an empty repository to production
       objective: '#254'
       unit: days
-      target_is: provisional
-      source: by hand
+      target_is: agreed
+      source: automatic
   - record: homelab:key_result:target
     expr: vector(7)
+    labels:
+      key_result: Time from an empty repository to production
+  - record: homelab:key_result:value
+    expr: max(last_over_time(homelab_delivery_new_app_time_seconds[3h])) / 86400
+    labels:
+      key_result: Time from an empty repository to production
+  - record: homelab:key_result:met
+    expr: homelab:key_result:value{key_result="Time from an empty repository to production"} <= bool homelab:key_result:target{key_result="Time from an empty repository to production"}
     labels:
       key_result: Time from an empty repository to production
   - record: homelab:key_result:info
@@ -238,24 +271,38 @@ groups:
   - record: homelab:key_result:info
     expr: vector(1)
     labels:
-      key_result: Upkeep per month
+      key_result: Days with an alert by email (30 days)
       objective: '#256'
-      unit: hours
+      unit: days
       target_is: provisional
-      source: by hand
+      source: automatic
   - record: homelab:key_result:target
     expr: vector(4)
     labels:
-      key_result: Upkeep per month
+      key_result: Days with an alert by email (30 days)
+  - record: homelab:key_result:value
+    expr: |-
+      (count_over_time(count(last_over_time(GRAFANA_ALERTS{alertstate="firing",severity=~"warning|critical"}[1d]))[30d:1d]) or vector(0))
+      and on() count(last_over_time(GRAFANA_ALERTS{heartbeat="true"}[1h]))
+    labels:
+      key_result: Days with an alert by email (30 days)
+  - record: homelab:key_result:met
+    expr: homelab:key_result:value{key_result="Days with an alert by email (30 days)"} <= bool homelab:key_result:target{key_result="Days with an alert by email (30 days)"}
+    labels:
+      key_result: Days with an alert by email (30 days)
   - record: homelab:key_result:info
     expr: vector(1)
     labels:
       key_result: Update pull requests open for more than 30 days
       objective: '#256'
       unit: pull requests
-      target_is: provisional
+      target_is: agreed
       source: automatic
   - record: homelab:key_result:target
+    expr: vector(0)
+    labels:
+      key_result: Update pull requests open for more than 30 days
+  - record: homelab:key_result:baseline
     expr: vector(0)
     labels:
       key_result: Update pull requests open for more than 30 days
@@ -273,9 +320,21 @@ groups:
       key_result: Household services used every week
       objective: '#255'
       unit: services
-      target_is: provisional
-      source: by hand
+      target_is: agreed
+      source: by hand, 2026-12-28
   - record: homelab:key_result:target
     expr: vector(5)
+    labels:
+      key_result: Household services used every week
+  - record: homelab:key_result:baseline
+    expr: vector(3)
+    labels:
+      key_result: Household services used every week
+  - record: homelab:key_result:value
+    expr: vector(3)
+    labels:
+      key_result: Household services used every week
+  - record: homelab:key_result:met
+    expr: homelab:key_result:value{key_result="Household services used every week"} >= bool homelab:key_result:target{key_result="Household services used every week"}
     labels:
       key_result: Household services used every week

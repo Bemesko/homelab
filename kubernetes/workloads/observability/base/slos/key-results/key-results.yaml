@@ -37,7 +37,6 @@ key_results:
     better: higher
     baseline: 0
     target: count(homelab:data_set:info)
-    provisional: true
     query: sum(homelab:data_set:protected)
   - name: Time from an empty repository to production
     objective: 254
@@ -45,9 +44,8 @@ key_results:
     better: lower
     baseline: null
     target: 7
-    provisional: true
-    value: null
-    measured: null
+    # The last new app: from its repository to its first merge here. Missing until there is one.
+    query: max(last_over_time(homelab_delivery_new_app_time_seconds[3h])) / 86400
   - name: Our own apps on the catalog
     objective: 254
     unit: apps
@@ -55,37 +53,39 @@ key_results:
     baseline: 2
     target: sum(last_over_time(homelab_delivery_apps[3h]))
     query: sum(last_over_time(homelab_delivery_apps{source="catalog"}[3h]))
-  - name: Upkeep per month
+  # Instead of the hours of upkeep, which nobody wants to write down: how often the homelab asks for attention. Days and
+  # not alerts, because one problem fires many. Whole days, in UTC.
+  - name: Days with an alert by email (30 days)
     objective: 256
-    unit: hours
+    unit: days
     better: lower
     baseline: null
     target: 4
     provisional: true
-    value: null
-    measured: null
+    query: |
+      (count_over_time(count(last_over_time(GRAFANA_ALERTS{alertstate="firing",severity=~"warning|critical"}[1d]))[30d:1d]) or vector(0))
+      and on() count(last_over_time(GRAFANA_ALERTS{heartbeat="true"}[1h]))
   - name: Update pull requests open for more than 30 days
     objective: 256
     unit: pull requests
     better: lower
-    baseline: null
+    baseline: 0
     target: 0
-    provisional: true
     query: sum(last_over_time(homelab_delivery_open_updates{age="over_30d"}[3h]))
-  # Of photos, files, notes, passwords and Home Assistant.
+  # Of photos, files, notes, passwords and Home Assistant. In December 2026: the last three.
   - name: Household services used every week
     objective: 255
     unit: services
     better: higher
-    baseline: null
+    baseline: 3
     target: 5
-    provisional: true
-    value: null
-    measured: null
+    value: 3
+    measured: 2026-12-28
 
 # What must have a copy outside the house and come back from it. The off-site backup takes the whole SSD of the NAS
 # (docs/adr/019), where the backups of the databases also are, so its last success counts for all of them.
-# restore_tested: the day of the last restore that passed. `namespace` marks a database, and is where it runs.
+# `namespace` marks a database, and is where it runs. A drill of a database (make restore-drill, docs/adr/035) counts by
+# itself. restore_tested is for the others: the day of the last restore that passed. The latest of the two wins.
 data_sets:
   - {name: Photos and the uploads of Immich, restore_tested: null}
   - {name: Files of Nextcloud, restore_tested: null}
@@ -97,6 +97,5 @@ data_sets:
   - {name: Database of Nextcloud, namespace: nextcloud, restore_tested: null}
   - {name: Database of Home Assistant, namespace: home-assistant, restore_tested: null}
   - {name: Database of bernats-finances, namespace: bernats-finances, restore_tested: null}
-  # Every week, by the control node (docs/adr/035).
   - {name: Database of grocery-ops, namespace: grocery-ops, restore_tested: 2026-12-24}
   - {name: Database of notes-demo, namespace: notes-demo, restore_tested: null}

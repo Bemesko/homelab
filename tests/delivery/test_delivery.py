@@ -211,6 +211,24 @@ class PlatformTest(unittest.TestCase):
         found = {(name, *labels.values()): value for name, labels, value in delivery.platform(waiting, apps, NOW)}
         self.assertEqual(found, {("open_updates", "over_30d"): 1, ("open_updates", "up_to_30d"): 1, ("apps", "catalog"): 2, ("apps", "own_manifests"): 1})
 
+    def test_the_time_of_the_last_new_app(self):
+        def app(created):
+            return {"repo": "a/b", "created": created}
+
+        born = delivery.NEW_APPS_SINCE + 24 * HOUR
+        apps = {"old": app(born - 48 * HOUR), "first": app(born), "last": app(born + HOUR), "waiting": app(born)}
+        file = "kubernetes/apps/catalog/{}.yaml".format
+        pulls = [pull(1, born + 9 * HOUR, files=[file("old")]), pull(2, born + 5 * HOUR, files=[file("first")])]
+        pulls += [pull(3, born + 7 * HOUR, files=[file("last")]), pull(4, born + 99 * HOUR, files=[file("last")])]
+        self.assertEqual(delivery.newest_app(pulls, apps), [("new_app_time", {"app": "last"}, 6 * 3600)])
+        self.assertEqual(delivery.newest_app(pulls, {"old": apps["old"]}), [])
+
+    def test_the_last_drill_that_passed(self):
+        lines = [["1798000000000000000", '"msg": "restore drill passed: app=grocery-ops"'], ["1797000000000000000", "restore drill passed: app=grocery-ops"]]
+        answer = {"data": {"result": [{"stream": {}, "values": lines}]}}
+        with mock.patch.object(collect, "get", return_value=answer), mock.patch.dict("os.environ", LOKI_URL="http://loki"):
+            self.assertEqual(collect.restores(NOW), [("restore_passed_timestamp", {"app": "grocery-ops"}, 1798000000)])
+
     def test_nothing_waits_is_a_zero(self):
         self.assertEqual([value for name, _, value in delivery.platform([], {}, NOW) if name == "open_updates"], [0, 0])
 
