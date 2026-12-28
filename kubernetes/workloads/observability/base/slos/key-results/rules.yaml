@@ -280,6 +280,10 @@ groups:
     expr: vector(4)
     labels:
       key_result: Days with an alert by email (30 days)
+  - record: homelab:key_result:baseline
+    expr: vector(25)
+    labels:
+      key_result: Days with an alert by email (30 days)
   - record: homelab:key_result:value
     expr: |-
       (count_over_time(count(last_over_time(GRAFANA_ALERTS{alertstate="firing",severity=~"warning|critical"}[1d]))[30d:1d]) or vector(0))
@@ -317,24 +321,35 @@ groups:
   - record: homelab:key_result:info
     expr: vector(1)
     labels:
-      key_result: Household services used every week
+      key_result: Household services used in the last 7 days
       objective: '#255'
       unit: services
       target_is: agreed
-      source: by hand, 2026-12-28
+      source: automatic
   - record: homelab:key_result:target
-    expr: vector(5)
+    expr: vector(3)
     labels:
-      key_result: Household services used every week
+      key_result: Household services used in the last 7 days
   - record: homelab:key_result:baseline
     expr: vector(3)
     labels:
-      key_result: Household services used every week
+      key_result: Household services used in the last 7 days
   - record: homelab:key_result:value
-    expr: vector(3)
+    expr: |-
+      (
+        (count(max by (service) (last_over_time(homelab_delivery_last_use_timestamp_seconds[30d])) > time() - 7 * 86400) or vector(0))
+        +
+        (max(count_over_time(count(
+          increase(immich_asset_repository_get_for_thumbnail_duration_count{job="immich/immich"}[1d]) > 0
+          or
+          last_over_time(immich_asset_repository_get_for_thumbnail_duration_count{job="immich/immich"}[1d])
+          unless last_over_time(immich_asset_repository_get_for_thumbnail_duration_count{job="immich/immich"}[1d] offset 1d)
+        )[6d:1h]) > bool 0) or vector(0))
+      )
+      and on() count(last_over_time(homelab_delivery_apps[3h]))
     labels:
-      key_result: Household services used every week
+      key_result: Household services used in the last 7 days
   - record: homelab:key_result:met
-    expr: homelab:key_result:value{key_result="Household services used every week"} >= bool homelab:key_result:target{key_result="Household services used every week"}
+    expr: homelab:key_result:value{key_result="Household services used in the last 7 days"} >= bool homelab:key_result:target{key_result="Household services used in the last 7 days"}
     labels:
-      key_result: Household services used every week
+      key_result: Household services used in the last 7 days

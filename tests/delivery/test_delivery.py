@@ -224,10 +224,18 @@ class PlatformTest(unittest.TestCase):
         self.assertEqual(delivery.newest_app(pulls, {"old": apps["old"]}), [])
 
     def test_the_last_drill_that_passed(self):
-        lines = [["1798000000000000000", '"msg": "restore drill passed: app=grocery-ops"'], ["1797000000000000000", "restore drill passed: app=grocery-ops"]]
+        lines = [["1798000000000000000", """{"MESSAGE":"    msg: 'restore drill passed: app=grocery-ops'","PRIORITY":"6"}"""], ["1797000000000000000", "restore drill passed: app=grocery-ops"]]
         answer = {"data": {"result": [{"stream": {}, "values": lines}]}}
         with mock.patch.object(collect, "get", return_value=answer), mock.patch.dict("os.environ", LOKI_URL="http://loki"):
             self.assertEqual(collect.restores(NOW), [("restore_passed_timestamp", {"app": "grocery-ops"}, 1798000000)])
+
+    def test_the_last_use_says_only_when(self):
+        def answer(_, query, **__):
+            values = [["1798000000000000000", "someone GET /private"]] if "nextcloud" in query else []
+            return {"data": {"result": [{"stream": {}, "values": values}] if values else []}}
+
+        with mock.patch.object(collect, "get", side_effect=answer), mock.patch.dict("os.environ", LOKI_URL="http://loki"):
+            self.assertEqual(collect.last_uses(NOW), [("last_use_timestamp", {"service": "files"}, 1798000000)])
 
     def test_nothing_waits_is_a_zero(self):
         self.assertEqual([value for name, _, value in delivery.platform([], {}, NOW) if name == "open_updates"], [0, 0])
