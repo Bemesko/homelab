@@ -6,7 +6,7 @@ sends what Loki does not have yet, up to 6 days back: a day without a run loses 
 of the last 30 days after which the cluster looked worse, by what Prometheus still has.
 
   collect.py             sends to OTLP_ENDPOINT
-  collect.py --dry-run   prints the metrics, how many runs it would send, and what the cluster showed after each release
+  collect.py --dry-run   prints the metrics, how many runs it would send, and what was bad after each release
 
 Environment: GITHUB_TOKEN (read-only), HOMELAB_REPO (owner/name), OTLP_ENDPOINT (http://host:4318),
 LOKI_URL (http://host:3100; only asked which runs it has), PROMETHEUS_URL (http://host; only asked).
@@ -43,13 +43,18 @@ SECONDS = {"lead_time", "promotion_time", "recovery_time", "suspect"}
 
 # What was bad, minute by minute. The names of the series come from the alerts of the same things (base/alerts).
 # [90s]: a sample comes every 60s, and without a range Prometheus repeats the last one for 5 minutes.
+# Not `root`: it is only as good as the Applications it creates, which are here too.
 BAD = {
-    "application": 'count by (name) (last_over_time(argocd_app_info{health_status="Degraded"}[90s]))',
+    "application": 'count by (name) (last_over_time(argocd_app_info{health_status="Degraded",name!="root"}[90s]))',
     # A paused Application is out of sync because someone wants it so.
-    "sync": 'count by (name) (last_over_time(argocd_app_info{sync_status!="Synced"}[90s])) unless on (name) (max by (name) (homelab_argocd_app_paused) == 1)',
+    "sync": 'count by (name) (last_over_time(argocd_app_info{sync_status!="Synced",name!="root"}[90s])) unless on (name) (max by (name) (homelab_argocd_app_paused) == 1)',
     # The other reasons (ContainerCreating, PodInitializing) are of any pod that starts.
     "pod": 'max by (namespace, pod) (last_over_time(kube_pod_container_status_waiting_reason{reason=~"CrashLoopBackOff|.*Err.*|ImagePullBackOff|InvalidImageName"}[90s])) > 0',
-    "journey": 'max by (sloth_service) (slo:sli_error:ratio_rate5m{tier="journey"} / on(sloth_id) group_left slo:error_budget:ratio) > 14.4',
+    # While the laptop or the NAS does not answer (tier="platform"), the journeys fail with it: no release did that.
+    "journey": """
+        max by (sloth_service) (slo:sli_error:ratio_rate5m{tier="journey"} / on(sloth_id) group_left slo:error_budget:ratio) > 14.4
+        unless on() (max(slo:sli_error:ratio_rate5m{tier="platform"} / on(sloth_id) group_left slo:error_budget:ratio) > 14.4)
+    """,
 }
 APPLICATIONS = "count by (name) (last_over_time(argocd_app_info[30d]))"
 # What a Deployment, a StatefulSet or a Job adds to its name: another at each release.
@@ -270,7 +275,7 @@ def suspected(pulls: list[dict], apps: dict[str, dict], now: datetime, show=lamb
         kinds[release["number"]] = kind
         for signal in suspects.signals(release, bad_around(release["merged"]), known):
             suspect = suspects.is_suspect(signal)
-            show(release["number"], signal, suspect)
+            show(release["number"], release["number"] in broken, signal, suspect)
             if suspect:
                 candidates.append((release, signal))
     # The ones already judged leave only after this: they explain a problem better than their neighbours.
@@ -345,7 +350,12 @@ def main() -> int:
     # After the releases: a problem in one of these does not stop them.
     send_pipelines([repo, *(app["repo"] for app in apps.values())], now, dry_run)
     if dry_run:
-        suspected(pulls, apps, now, show=lambda number, signal, suspect: print(f"#{number} {'SUSPECT' if suspect else 'fine'} {signal}"))
+        def show(number: int, failed: bool, signal: suspects.Signal, suspect: bool) -> None:
+            if signal.relation != suspects.UNRELATED:
+                print(f"#{number} {'failed' if failed else 'worked'} {'SUSPECT' if suspect else 'fine'} {suspects.line(signal)}")
+
+        for _, labels, _ in suspected(pulls, apps, now, show):
+            print(f"listed: #{labels['release']} {labels['what']}")
     else:
         points = suspected(pulls, apps, now)
         if points:

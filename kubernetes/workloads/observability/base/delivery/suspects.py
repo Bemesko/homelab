@@ -13,6 +13,8 @@ AFTER = timedelta(hours=2)
 STEP = timedelta(minutes=1)
 # A container in a crash loop runs for a moment between two waits: it is still the same problem.
 GAP = timedelta(minutes=3)
+# When the node stalls, everything goes bad within this. The syncs of other releases begin at any time.
+AT_ONCE = timedelta(minutes=5)
 # What `make apply` deploys changes the machine at another time, which nobody knows here.
 KINDS = ("app", "dependency", "platform")
 
@@ -22,8 +24,6 @@ RELATIONS = (OWN, DEPENDS, UNRELATED)
 
 OWN_FILE = re.compile(r"kubernetes/(?:apps/templates|apps/catalog|values|workloads/apps|workloads(?!/apps/))/([\w-]+)")
 VERSIONS = "kubernetes/apps/values.yaml"
-# The chart of the root Application, which creates all the others.
-ROOT, ROOT_FILES = "root", "kubernetes/apps/"
 DISMISSED = re.compile(r"^[ \t]*release-ok:[ \t]*\S", re.IGNORECASE | re.MULTILINE)
 
 # The Applications behind each journey whose SLO has another name than its Application (base/slos/specs).
@@ -36,9 +36,11 @@ JOURNEYS = {
     "secrets": {"keepass"},
     "sso": {"tsidp"},
 }
-# A change in one of these can break any other: network, sign-in, databases, deploys.
-SHARED = {"app-sets", "appprojects", "argocd", "cloudnative-pg", "coredns-custom", "external-apps", "reloader", "tailscale-operator", "tsidp"}
-SHARED_FILES = "kubernetes/platform/"
+# A change in one of these can break any other: network, sign-in, databases. Not what only deploys (argocd, reloader): the
+# others go on without it.
+SHARED = {"cloudnative-pg", "coredns-custom", "tailscale-operator", "tsidp"}
+# What the platform gives to the apps of the catalog, which have an Application <name>-platform.
+CATALOG_FILES = "kubernetes/platform/app/"
 # These only break each other, and the journey of the same name.
 OBSERVABILITY = {"grafana", "loki", "observability", "opencost", "otel-agent", "otel-gateway", "prometheus", "tempo"}
 
@@ -53,12 +55,17 @@ class Signal:
     after: timedelta  # from the merge until it was first bad
     lasted: timedelta  # the longest time it was bad without a pause in the two hours
     before: timedelta  # how long it was bad in the hour before the merge
-    together: int  # how many others of the same source, unrelated to the release, were bad at the same time: many when the node stalls
+    together: int  # how many others of the same source, unrelated to the release, went bad at the same moment: many when the node stalls
+
+
+# Less than this is a slow deploy. The same limits as the alerts argocd-app-unhealthy, argocd-app-outofsync and
+# pod-container-waiting; of a journey, about what slo-fast-burn takes to fire.
+LONG = {"application": timedelta(minutes=15), "sync": timedelta(minutes=30), "pod": timedelta(minutes=15), "journey": timedelta(minutes=10)}
 
 
 def is_suspect(signal: Signal) -> bool:
     """Whether this signal alone makes its release a suspect."""
-    if signal.relation == UNRELATED or signal.before or signal.lasted < timedelta(minutes=10):
+    if signal.relation == UNRELATED or signal.before or signal.lasted < LONG[signal.source]:
         return False
     # Almost anything depends on the shared parts: only what broke soon after them.
     if signal.relation == DEPENDS and signal.after > timedelta(minutes=30):
@@ -82,8 +89,6 @@ def changed_by(pull: dict, known: set[str]) -> set[str]:
     if VERSIONS in pull["files"]:
         titled = {words(word) for word in re.findall(r"[\w-]+", pull["title"])}
         changed |= {name for name in known if words(name) in titled}
-    if any(path.startswith(ROOT_FILES) for path in pull["files"]):
-        changed.add(ROOT)
     return changed
 
 
@@ -93,7 +98,9 @@ def relation(pull: dict, source: str, name: str, known: set[str]) -> str:
     names = set(name.split("/")) if source == "pod" else JOURNEYS.get(name, {name}) if source == "journey" else {name}
     if any(is_or_part_of(one, application) for one in names for application in changed):
         return OWN
-    if changed & SHARED or any(path.startswith(SHARED_FILES) for path in pull["files"]):
+    if changed & SHARED:
+        return DEPENDS
+    if any(path.startswith(CATALOG_FILES) for path in pull["files"]) and any(f"{one.removesuffix('-platform')}-platform" in known for one in names):
         return DEPENDS
     if changed & OBSERVABILITY and any(is_or_part_of(one, other) for one in names for other in OBSERVABILITY):
         return DEPENDS
@@ -124,7 +131,7 @@ def signals(pull: dict, bad: dict[tuple[str, str], set[datetime]], known: set[st
             after=min(minutes) - merged,
             lasted=longest(minutes),
             before=len(bad[source, name] - minutes) * STEP,
-            together=sum(1 for other in others if later[other] & minutes),
+            together=sum(1 for other in others if abs(min(later[other]) - min(minutes)) <= AT_ONCE),
         ))  # fmt: skip
     return sorted(found, key=lambda signal: (signal.after, signal.source, signal.name))
 
@@ -147,6 +154,12 @@ def summary(found: list[Signal]) -> str:
     ordered = sorted(found, key=lambda signal: (RELATIONS.index(signal.relation), signal.after))
     names = [f"{signal.name} ({signal.source})" for signal in ordered[:4]]
     return ", ".join(names) + (f" and {len(ordered) - 4} more" if len(ordered) > 4 else "")
+
+
+def line(signal: Signal) -> str:
+    """For --dry-run, in minutes."""
+    after, lasted, before = (int(time.total_seconds() // 60) for time in (signal.after, signal.lasted, signal.before))
+    return f"{signal.source} {signal.name} {signal.relation}: after {after} for {lasted}, before {before}, together {signal.together}"
 
 
 def dismissed(pull: dict) -> bool:
