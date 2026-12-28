@@ -41,6 +41,11 @@ loki:
     reject_old_samples: true
     reject_old_samples_max_age: 168h
     max_query_lookback: 30d
+    # No split by time for log queries: the splits cancelled once a query is answered are
+    # logged as warnings and errors (grafana/loki#26349, grafana/loki#27294). Metric queries
+    # keep splitting. Drop both once a release logs those cancellations at debug.
+    split_queries_by_interval: 0
+    split_instant_metric_queries_by_interval: 24h
   compactor:
     retention_enabled: true
     delete_request_store: filesystem
