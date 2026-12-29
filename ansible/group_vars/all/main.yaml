@@ -77,9 +77,9 @@ claude_code_version: 2.1.352
 claude_code_sha256: 8bc94a846d365351c589c3e249b3c15de0f4fa7b17e32b903ad137d9cfdfa2fa
 # Rootless Docker (static builds) for that user: never the system dockerd.
 # renovate: datasource=github-releases depName=moby/moby extractVersion=^docker-v(?<version>.+)$
-claude_code_docker_version: 29.10.1
-claude_code_docker_sha256: 061642059fa7f2ed9b2f04a327a951cff4249585cf04b2661c2a6539197c9962
-claude_code_docker_rootless_sha256: 11eb5fa9a88e5971e71713aa277dbd916b7d368c6625844cacffa1c42b8df60c
+claude_code_docker_version: 29.10.2
+claude_code_docker_sha256: 6813af07af22b513006ef8c5a06ce9de8e19342274fdd300999ebd11ef5501d9
+claude_code_docker_rootless_sha256: 6d5c1ca19b94d47a7fe07af0156fb1a228728880d2a45baaa013afa39bf2d200
 # renovate: datasource=github-releases depName=docker/buildx
 claude_code_buildx_version: v0.39.1
 claude_code_buildx_sha256: 903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4
