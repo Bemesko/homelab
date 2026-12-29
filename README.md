@@ -120,6 +120,7 @@ A pull request needs `ci-ok`, which waits for `changes`, `lint`, `render`, `chec
 | `homelab-ops-test` | homelab-ops (what runs as root for the claude user, [ADR 040](docs/adr/040-claude-operates-the-homelab.md)) |
 | `homelab-health-test` | homelab-health.py (what the laptop session reads every day, [ADR 040](docs/adr/040-claude-operates-the-homelab.md)) |
 | `delivery-test` | telemetry of the releases (what counts as a release and as a failure, [ADR 041](docs/adr/041-delivery-telemetry.md)) |
+| `ansible-journal-test` | a failed run in the journal of the control node is one the alert finds |
 | `log-levels-test` | levels and filters of the logs in the otel-gateway, in the real collector |
 | `generated-docs` | documentation that comes from the code is up to date (make docs) |
 | `generated-docs-test` | generate-docs.py (what it refuses) |

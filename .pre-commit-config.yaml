@@ -156,6 +156,13 @@ repos:
         pass_filenames: false
         files: ^(kubernetes/workloads/observability/base/delivery/|kubernetes/apps/(values\.yaml|catalog/)|scripts/check-fixes-release\.py|tests/delivery/)
 
+      - id: ansible-journal-test
+        name: a failed run in the journal of the control node is one the alert finds
+        language: system
+        entry: python3 -m unittest discover -s tests/ansible_journal
+        pass_filenames: false
+        files: ^(Makefile|kubernetes/workloads/observability/base/alerts/hosts\.yaml|tests/ansible_journal/)
+
       - id: log-levels-test
         name: levels and filters of the logs in the otel-gateway, in the real collector
         language: system
