@@ -6,7 +6,7 @@ collections:
     version: 1fafe5529a53e5900db9995b5b5ef60fd944d9b7 # 2.5.2
   - name: https://github.com/ansible-collections/kubernetes.core.git
     type: git
-    version: e91b3171ea9bb55f2fc0c3fc7ab06fb571f05ddc # 6.6.0
+    version: 0eb85c918f08bb1fa3419b3681a27944b9a28768 # 6.6.1
   - name: https://github.com/ansible-collections/community.general.git
     type: git
     version: cc761228a823927e5e9e85a6d8b0683aa0269ddd # 14.1.0
