@@ -25,8 +25,8 @@ secrets_file: "{{ playbook_dir }}/secrets/secrets.sops.yaml"
 k3s_version: v1.37.3+k3s1
 k3s_install_script_sha256: ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b
 # renovate: datasource=github-releases depName=helm/helm
-helm_version: v4.3.2
-helm_sha256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+helm_version: v4.3.3
+helm_sha256: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
 # Same image version as the cluster collectors (kubernetes/values/otel-*.yaml)
 # renovate: datasource=github-releases depName=open-telemetry/opentelemetry-collector-releases extractVersion=^v(?<version>.+)$
 otel_host_agent_version: 0.167.0
