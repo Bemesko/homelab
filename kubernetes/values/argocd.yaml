@@ -12,7 +12,7 @@ redis:
     # The same registry as the chart's default, under the name Renovate knows.
     repository: public.ecr.aws/docker/library/redis
     # renovate: image=public.ecr.aws/docker/library/redis
-    tag: 8.6.4-alpine@sha256:2cc044fc5a07c9b701f8f1255a309ae9ad7856e694ac03513bf3648c01e40763
+    tag: 8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
 configs:
   params:
     # TLS terminates at the Tailscale Operator proxy
