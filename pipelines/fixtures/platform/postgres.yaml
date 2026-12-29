@@ -35,7 +35,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: postgres
-          image: postgres:18.1-alpine@sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29
+          image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
           # Without docker-entrypoint.sh: on the k3s of a runner the server hung on its first I/O after starting (in the
           # entrypoint's psql too). initdb runs directly, without fsync, with synchronous I/O (io_method=sync, new in 18)
           # and without huge pages. A throwaway database: superuser `app`, no password, database `postgres`.
