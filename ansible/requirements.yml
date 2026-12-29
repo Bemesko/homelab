@@ -1,10 +1,9 @@
-# From the repositories, by commit, and not from Ansible Galaxy: there a version is only a name, and the registry decides
-# what it contains (docs/adr/021). The comment after each commit is its release, which Renovate moves together with it.
-# The dependencies of a collection are listed too: one that is missing is looked up in Galaxy.
+# From the repositories, by commit, never from Ansible Galaxy (docs/adr/043). The comment after each commit is its release:
+# Renovate moves both together. The dependencies of a collection are listed too, or the install fails.
 collections:
   - name: https://github.com/ansible-collections/community.sops.git
     type: git
-    version: 8762b3e3622adbcebd6dee8c6e20da15c93a27e7 # 2.5.1
+    version: 1fafe5529a53e5900db9995b5b5ef60fd944d9b7 # 2.5.2
   - name: https://github.com/ansible-collections/kubernetes.core.git
     type: git
     version: e91b3171ea9bb55f2fc0c3fc7ab06fb571f05ddc # 6.6.0
