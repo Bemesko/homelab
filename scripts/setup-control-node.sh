@@ -51,9 +51,9 @@ readonly TOFU_SHA256_AMD64="a3abfbe70027d0fe860b3c47d8fb4cdc7c306a74cc7ffaf1761c
 readonly TOFU_SHA256_ARM64="379df860e3b0961bb78d25762a6ef2b670a461cf40df4da9684221b4d9625a8e"
 # k9s: terminal UI for the cluster, mainly for the control node (the Pi's ~/.kube/config already points at it).
 # renovate: datasource=github-releases depName=derailed/k9s
-readonly K9S_VERSION="v0.51.0"
-readonly K9S_SHA256_AMD64="c3752ad51a5a4015a113819c4eeb6e55a4d0e4b8e652494797532f6fc8161dd7"
-readonly K9S_SHA256_ARM64="3ee05c82e5f9198928a4e86133608ba6a2c10a2244d6a7789e820f78319d640c"
+readonly K9S_VERSION="v0.60.0"
+readonly K9S_SHA256_AMD64="5a85507b091a02d5891c90c2265d94f3ceb87b37bd9104f463fb919e7d71c53d"
+readonly K9S_SHA256_ARM64="02f77292730706f30448a7ed30024558505b889a8d04d0a33fbb89ee9a1d3acc"
 
 # Dev/test tools: x86_64 only.
 # renovate: datasource=github-releases depName=yannh/kubeconform
