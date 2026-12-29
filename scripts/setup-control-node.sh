@@ -37,18 +37,18 @@ readonly AGE_VERSION="v1.4.0"
 readonly AGE_SHA256_AMD64="63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"
 readonly AGE_SHA256_ARM64="2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436"
 # renovate: datasource=github-releases depName=helm/helm
-readonly HELM_VERSION="v4.3.2"
-readonly HELM_SHA256_AMD64="d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983"
-readonly HELM_SHA256_ARM64="df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0"
+readonly HELM_VERSION="v4.3.3"
+readonly HELM_SHA256_AMD64="6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656"
+readonly HELM_SHA256_ARM64="4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637"
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 readonly KUBECTL_VERSION="v1.37.3"
 readonly KUBECTL_SHA256_AMD64="9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c"
 readonly KUBECTL_SHA256_ARM64="da160b41491cc5c5e575d78bb665810fb900f70fad666d834094b24ec56d304f"
 # OpenTofu for infra/hetzner (`make tofu-plan/tofu-apply`, ADR 019).
 # renovate: datasource=github-releases depName=opentofu/opentofu
-readonly TOFU_VERSION="v1.13.11"
-readonly TOFU_SHA256_AMD64="a1a6709a90d0e83a8ad8108df9a1aeec7e9d33127670e5a4ccbe244125a79e44"
-readonly TOFU_SHA256_ARM64="f161e2190a1b1c743748bc73acb2a0d9f139e01334d10fbf5213ced0cf7484aa"
+readonly TOFU_VERSION="v1.13.13"
+readonly TOFU_SHA256_AMD64="a3abfbe70027d0fe860b3c47d8fb4cdc7c306a74cc7ffaf1761cd7a99234088f"
+readonly TOFU_SHA256_ARM64="379df860e3b0961bb78d25762a6ef2b670a461cf40df4da9684221b4d9625a8e"
 # k9s: terminal UI for the cluster, mainly for the control node (the Pi's ~/.kube/config already points at it).
 # renovate: datasource=github-releases depName=derailed/k9s
 readonly K9S_VERSION="v0.51.0"
@@ -245,7 +245,8 @@ main() {
   fi
 
   log "Ansible collections"
-  ansible-galaxy collection install -r "${REPO_ROOT}/ansible/requirements.yml" >/dev/null
+  # --offline: only the repositories in the file, never Galaxy. A dependency missing there fails here (docs/adr/043).
+  ansible-galaxy collection install --offline -r "${REPO_ROOT}/ansible/requirements.yml" >/dev/null
 
   if [[ "${MODE}" == "full" ]]; then
     log "done. Next step: pre-commit install"

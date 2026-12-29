@@ -47,3 +47,17 @@ slos:
     alerting:
       page_alert: {disable: true}
       ticket_alert: {disable: true}
+  - name: "nas-tailnet"
+    objective: 99
+    description: "The NAS accepts NFS connections over the tailnet"
+    sli:
+      raw:
+        error_ratio_query: |
+          max(
+            sum by (probe) (increase(probe_failures_total{probe=~"nas-tailnet"}[{{.window}}]))
+            /
+            sum by (probe) (increase(probe_checks_total{probe=~"nas-tailnet"}[{{.window}}]))
+          )
+    alerting:
+      page_alert: {disable: true}
+      ticket_alert: {disable: true}

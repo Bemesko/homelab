@@ -5,7 +5,7 @@ image:
   # The chart does not follow the Nextcloud releases: version pinned here, by digest. Majors are merged by hand
   # (a major cannot be skipped, renovate.json).
   # renovate: image=docker.io/library/nextcloud
-  tag: 35.0.3-apache@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
+  tag: 35.0.4-apache@sha256:8c1f902eaa3790823facb734357a6697d606ef483a19a9db2b4999635085cfe1
 
 replicaCount: 1
 

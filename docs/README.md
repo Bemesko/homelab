@@ -70,6 +70,7 @@ Why things are the way they are, one record (ADR) per decision. The first of eac
 - [020](adr/020-github-rules-as-code.md) GitHub branch rules as code (OpenTofu)
 - [021](adr/021-dependency-updates-renovate.md) Version updates with self-hosted Renovate
 - [037](adr/037-architecture-tests.md) Rules are tests, not prose
+- [043](adr/043-ansible-collections-from-git.md) Ansible collections from their repositories, never from Galaxy
 
 **Claude Code**
 

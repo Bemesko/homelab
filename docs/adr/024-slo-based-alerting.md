@@ -32,7 +32,7 @@ About 60 alert rules watched causes (disk, CPU, restarts, replica mismatch, coll
 | `observability` / `metrics-freshness` | a minute without cluster state metrics | 99% |
 | `data-protection` / `backup-freshness` | a minute with a CNPG base backup older than 26h, a database older than 26h without any, failing WAL archiving, or the restic CronJob without a success in 26h | 99.5% |
 
-Platform (`laptop-lan`, `laptop-tailnet`, `nas-nfs`): 99% as a placeholder, to be revisited after a few weeks of data.
+Platform (`laptop-lan`, `laptop-tailnet`, `nas-nfs`, `nas-tailnet`): 99% as a placeholder, to be revisited after a few weeks of data.
 
 ### Burn-rate alerts
 

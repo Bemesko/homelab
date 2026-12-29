@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-11-24
 - **Topic:** CI, versions and rules
+- **Amended by:** [043](043-ansible-collections-from-git.md) (the Ansible collections come from GitHub, by commit, and not from Galaxy)
 - **Updates:** [007](007-external-apps.md) (who opens the pull request of a new version) and [015](015-ci-flow-and-required-checks.md) (which changes run the `full` e2e)
 - **Issue:** #42 (relates to #19 image promotion and #40 pipeline library)
 
@@ -56,8 +57,6 @@ A new Postgres major is not proposed at all: it needs `pg_upgrade` and a VectorC
 **Open pull requests.** Automerged updates have no limit. The ones that wait for a person are not opened while 5 update pull requests are already open, and are rebased only on conflict: update the branch before merging. With Renovate's default limit of 10, those alone filled it and held back every other update (#270). The `stale-updates` job of the workflow fails on the second Monday run when an update pull request is older than 30 days.
 
 Releases wait 3 days (`minimumReleaseAge`) before they are proposed. Many registries publish no release date, and Renovate would hold those updates forever, so a missing date is accepted (`timestamp-optional`): for those the delay does not apply.
-
-**Ansible collections** come from their GitHub repositories, pinned by commit, not from Ansible Galaxy (amended on 2026-12-28). Galaxy was taken offline on 2026-12-26 after a security incident, and that showed two problems: a pinned version there does not pin the content, and Renovate gives up on the whole repository when a registry answers 5xx, with a green run. `community.general` also brought in a dependency with no version at all. The cost is that a new dependency of a collection has to be added to `ansible/requirements.yml` by hand.
 
 ### Images in Helm values
 
