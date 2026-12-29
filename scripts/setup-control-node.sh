@@ -37,9 +37,9 @@ readonly AGE_VERSION="v1.4.0"
 readonly AGE_SHA256_AMD64="63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"
 readonly AGE_SHA256_ARM64="2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436"
 # renovate: datasource=github-releases depName=helm/helm
-readonly HELM_VERSION="v4.3.2"
-readonly HELM_SHA256_AMD64="d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983"
-readonly HELM_SHA256_ARM64="df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0"
+readonly HELM_VERSION="v4.3.3"
+readonly HELM_SHA256_AMD64="6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656"
+readonly HELM_SHA256_ARM64="4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637"
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 readonly KUBECTL_VERSION="v1.37.3"
 readonly KUBECTL_SHA256_AMD64="9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c"
