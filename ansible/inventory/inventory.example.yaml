@@ -111,6 +111,8 @@ all:
             - {name: nas-nfs, endpoint: "<nas-lan-ip>:2049"}
             - {name: laptop-lan, endpoint: "<laptop-lan-ip>:6443"}
             - {name: laptop-tailnet, endpoint: "<laptop-magicdns-name>:6443"}
+            # The path the apps mount over, unlike nas-nfs: it fails when the NAS leaves the tailnet.
+            - {name: nas-tailnet, endpoint: "<nas-magicdns-name>:2049"}
     # NAS: Ansible only manages Syncthing (ADR 011) and power (ADR 012); the rest is done in the OMV UI.
     nas:
       hosts:
