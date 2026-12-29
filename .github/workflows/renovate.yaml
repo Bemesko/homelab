@@ -62,7 +62,7 @@ jobs:
     timeout-minutes: 30
     environment: github-apps # holds the key of the App, for `main` only (infra/github/actions.tf)
     env:
-      RENOVATE_IMAGE: ghcr.io/renovatebot/renovate:45.6.3@sha256:5fc81aa3ac018cff72be46a3f98f627bc21ab5b7c6aed7b3fe120597d3925aff
+      RENOVATE_IMAGE: ghcr.io/renovatebot/renovate:45.57.0@sha256:bd340e80c21aa82141ee3d6c5514ab161cb373caa92e38dde32cf4268a26a392
     steps:
       # The App token (not GITHUB_TOKEN) is what makes CI run on the pull requests Renovate opens.
       - name: GitHub App token
