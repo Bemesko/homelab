@@ -55,7 +55,8 @@ A session process does not exit when its turn ends ([anthropics/claude-code#1064
 
 - **Capacity 16.** Idle processes measured up to about 190 MB, so 16 of them stay under `MemoryHigh`. Many working at once would not.
 - **`claude-session-cleanup.timer`** (hourly) sends `SIGINT` to the Remote Control sessions that have waited for the owner (`idle` or `waiting`) for `claude_code_session_idle_hours` (72), read from `~/.claude/sessions/<pid>.json`. It goes by time, not by what started the session, so no prompt or skill has to be recognised. A question left unanswered for that long loses its process too.
-- **Not verified:** that `SIGINT` archives the session rather than marking it failed (reported in the issue above), and that a closed session can be resumed. The registry file is internal to Claude Code: if a version changes it, the cleanup closes nothing.
+- **Tried once on a scheduled run:** after `SIGINT` the journal said `Session completed` (`SIGTERM` gives `Session failed`), and the owner could not resume the archived session. Accepted for scheduled runs; not tried on a session the owner started.
+- The registry file is internal to Claude Code: if a version changes it, the cleanup closes nothing.
 
 ## The pre-created session
 
