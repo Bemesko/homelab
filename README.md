@@ -119,6 +119,7 @@ A pull request needs `ci-ok`, which waits for `changes`, `lint`, `render`, `chec
 | `catalog-update-test` | catalog-update.sh (new app, bump, refusals) |
 | `homelab-ops-test` | homelab-ops (what runs as root for the claude user, [ADR 040](docs/adr/040-claude-operates-the-homelab.md)) |
 | `homelab-health-test` | homelab-health.py (what the laptop session reads every day, [ADR 040](docs/adr/040-claude-operates-the-homelab.md)) |
+| `claude-session-cleanup-test` | cleanup of the waiting Claude Code sessions ([ADR 026](docs/adr/026-claude-code-remote-control.md)) |
 | `delivery-test` | telemetry of the releases (what counts as a release and as a failure, [ADR 041](docs/adr/041-delivery-telemetry.md)) |
 | `ansible-journal-test` | a failed run in the journal of the control node is one the alert finds |
 | `log-levels-test` | levels and filters of the logs in the otel-gateway, in the real collector |
