@@ -397,3 +397,74 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [0]}
+
+  # A group of its own: the 24h query reads about 100 MB of logs, too much for every minute.
+  - orgId: 1
+    name: hosts-ethernet
+    folder: Homelab
+    interval: 5m
+    rules:
+      # Own (ADR 017). Incident of 2026-12-30: a bad contact took the laptop from 1 Gbps to 100 and then
+      # 10 Mbps, almost two days before the link went down. Reads the last speed the kernel logged, so it resolves
+      # as soon as the link is back at 1 Gbps. It also resolves 24h after the last negotiation, even if
+      # the link is still slow: a longer window would read too much.
+      - uid: host-ethernet-slow
+        title: Laptop Ethernet below 1 Gbps
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service_name }}: {{ $labels.device }} negotiated {{ $values.A.Value }} Mbps; check the cable and the connectors"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 86400, to: 0}
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                last_over_time({service_name="homelab-host"} |= `"SYSLOG_IDENTIFIER":"kernel"` |= "Link is Up - "
+                | regexp `(?P<device>[a-z0-9]+): Link is Up - (?P<speed>[0-9.]+)(?P<unit>[GM])bps`
+                | label_format mbps=`{{ if eq .unit "G" }}1000{{ else }}{{ .speed }}{{ end }}`
+                | unwrap mbps | __error__="" [24h]) by (service_name, device)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1000]}
+
+      # Own (ADR 017). Same incident: the link dropped 21 times in three days. One or two drops are a
+      # cable being moved or a reboot of the router; more in one hour are a bad contact.
+      - uid: host-ethernet-flapping
+        title: Laptop Ethernet link keeps dropping
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: info}
+        annotations:
+          summary: "{{ $labels.service_name }}: {{ $labels.device }} lost the link {{ $values.A.Value }} times in the last hour; check the cable"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 3600, to: 0}
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum by (service_name, device) (count_over_time({service_name="homelab-host"}
+                |= `"SYSLOG_IDENTIFIER":"kernel"` |= "Link is Down"
+                | regexp `(?P<device>[a-z0-9]+): Link is Down` [1h]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [2]}
