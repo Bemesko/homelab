@@ -414,7 +414,7 @@ groups:
         for: 5m
         noDataState: OK
         execErrState: Error
-        labels: {severity: info}
+        labels: {severity: warning}
         annotations:
           summary: "{{ $labels.service_name }}: {{ $labels.device }} negotiated {{ $values.A.Value }} Mbps; check the cable and the connectors"
         data:
