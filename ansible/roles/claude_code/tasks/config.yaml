@@ -11,10 +11,29 @@
     - {name: docker.service, notify: Restart the rootless Docker}
     - {name: docker-prune.service, notify: Reload the user manager of the claude user}
     - {name: docker-prune.timer, notify: Reload the user manager of the claude user}
+    - {name: claude-session-cleanup.service, notify: Reload the user manager of the claude user}
+    - {name: claude-session-cleanup.timer, notify: Reload the user manager of the claude user}
     - {name: claude-remote-control.service, notify: Restart Claude Remote Control}
   notify:
     - Reload the user manager of the claude user
     - "{{ item.notify }}"
+
+# Root-owned: a session cannot change what the timer runs.
+- name: Create the directory of the scripts
+  ansible.builtin.file:
+    path: /usr/local/lib/claude-code
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the session cleanup
+  ansible.builtin.copy:
+    src: claude-session-cleanup.py
+    dest: /usr/local/lib/claude-code/claude-session-cleanup.py
+    owner: root
+    group: root
+    mode: "0755"
 
 - name: Create the directories of the claude user
   ansible.builtin.file:

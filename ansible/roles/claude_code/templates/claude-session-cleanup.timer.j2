@@ -1,0 +1,11 @@
+# Managed by Ansible (homelab), role claude_code.
+[Unit]
+Description=Hourly cleanup of the waiting Claude Code sessions
+ConditionUser={{ claude_code_user }}
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

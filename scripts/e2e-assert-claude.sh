@@ -163,6 +163,9 @@ user_systemctl() { sudo env "XDG_RUNTIME_DIR=/run/user/${claude_uid}" systemctl 
   exit 1
 }
 user_systemctl is-enabled claude-remote-control.service >/dev/null
+user_systemctl is-enabled claude-session-cleanup.timer >/dev/null
+# Run it once: with no session it must succeed, as the claude user and with the installed script.
+user_systemctl start claude-session-cleanup.service
 # No credentials in CI: the unit is condition-skipped (not failed, not running).
 [[ "$(user_systemctl is-active claude-remote-control.service || true)" == "inactive" ]] || {
   echo "ERROR: claude-remote-control should be inactive without credentials" >&2

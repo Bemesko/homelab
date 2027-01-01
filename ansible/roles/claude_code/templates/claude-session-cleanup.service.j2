@@ -1,0 +1,9 @@
+# Managed by Ansible (homelab), role claude_code.
+[Unit]
+Description=Close the Claude Code sessions that have waited too long
+ConditionUser={{ claude_code_user }}
+
+[Service]
+Type=oneshot
+Environment=HOME=%h
+ExecStart=/usr/bin/python3 -I /usr/local/lib/claude-code/claude-session-cleanup.py --max-idle-hours {{ claude_code_session_idle_hours }}

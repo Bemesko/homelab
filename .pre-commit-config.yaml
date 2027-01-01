@@ -149,6 +149,13 @@ repos:
         pass_filenames: false
         files: ^(scripts/homelab-health\.py|tests/homelab_health/)
 
+      - id: claude-session-cleanup-test
+        name: cleanup of the waiting Claude Code sessions (docs/adr/026)
+        language: system
+        entry: python3 -m unittest discover -s tests/claude_session_cleanup
+        pass_filenames: false
+        files: ^(ansible/roles/claude_code/files/claude-session-cleanup\.py|tests/claude_session_cleanup/)
+
       - id: delivery-test
         name: telemetry of the releases (what counts as a release and as a failure, docs/adr/041)
         language: system
