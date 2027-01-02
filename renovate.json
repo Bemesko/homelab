@@ -141,6 +141,11 @@
       "fetchChangeLogs": "off"
     },
     {
+      "description": "From v3 on this app has no deploy/overlays: it runs only from the catalog (docs/adr/033). Goes away with its entry under `apps:`",
+      "matchDepNames": ["bernats-homelab/bernats-finances-v4"],
+      "allowedVersions": "<3.0.0"
+    },
+    {
       "description": "linuxserver.io tags carry a build number",
       "matchDepNames": ["lscr.io/linuxserver/obsidian"],
       "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ls(?<build>\\d+)$",
