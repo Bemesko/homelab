@@ -6,7 +6,7 @@ name: dispatch-homelab-update
 description: >-
   Asks the homelab to pick up the release just published, instead of waiting for the daily run. With `tag` and
   `digest` (an app of the catalog, docs/adr/033) it starts catalog-update.yaml, which opens the onboarding or the bump
-  pull request; without them (an app still under `apps:`) it starts the Renovate workflow (docs/adr/021). Add it as
+  pull request; without them it starts the Renovate workflow (docs/adr/021). Add it as
   the last step of an app's release job.
 
 inputs:
