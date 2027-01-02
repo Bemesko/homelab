@@ -121,6 +121,8 @@ all:
           nas_syncthing_enabled: true
           # Lid, sleep and battery guard (ADR 012).
           nas_power_enabled: true
+          # No log upload from tailscaled, which blocked on the writes to the USB stick.
+          nas_tailscale_enabled: true
           # Wake-on-LAN (issue #23, ADR 018): the wired MAC and the LAN address the control node pings, which must not
           # change. ThinkPad T400: BIOS (F1) > Config > Network > Wake On LAN. OMV: Network > Interfaces, static IP outside the
           # range of the router and Wake on LAN ticked. Keep its battery in: it does not wake if it lost power while running.

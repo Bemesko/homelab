@@ -1,0 +1,16 @@
+argument_specs:
+  main:
+    short_description: Tailscale on the NAS without log upload, with a rollback (docs/adr/038)
+    options:
+      nas_tailscale_env_file:
+        type: str
+        required: false
+        description: Environment file that the tailscaled unit loads.
+      nas_tailscale_previous_file:
+        type: str
+        required: false
+        description: Copy of that file from before the change, which the rollback restores.
+      nas_tailscale_rollback_seconds:
+        type: int
+        required: false
+        description: Seconds before the transient timer restores the previous file.

@@ -1,0 +1,104 @@
+# tailscaled on the NAS uploads no logs. The system of the NAS is a USB stick that stalls for many seconds on a write,
+# and tailscaled blocked on it while writing its log buffer: the tailnet stopped, and the NFS mounts of the cluster with
+# it (measured on 2027-01-02). Tailscale gives no support for a node with this setting.
+# Restarting tailscaled stalls those NFS mounts for about a minute, long enough for a liveness probe to restart a pod.
+
+# Asks, without writing, whether the line would change. Nothing below the include runs otherwise.
+- name: Check whether the log upload setting would change (nothing is written)
+  ansible.builtin.lineinfile:
+    path: "{{ nas_tailscale_env_file }}"
+    regexp: '^TS_NO_LOGS_NO_SUPPORT='
+    line: TS_NO_LOGS_NO_SUPPORT=true
+  check_mode: true
+  register: nas_tailscale_probe
+
+# Before any change to Tailscale: it must not be the only way in (docs/adr/038).
+- name: Ensure the NAS can be reached over the home network # noqa: no-handler (it has to run before the change)
+  ansible.builtin.include_role:
+    name: lan_guard
+  when: nas_tailscale_probe is changed
+
+- name: Disable the Tailscale log upload with a rollback
+  when: nas_tailscale_probe is changed and not ansible_check_mode
+  block:
+    - name: Keep the current file for the rollback
+      ansible.builtin.copy:
+        src: "{{ nas_tailscale_env_file }}"
+        dest: "{{ nas_tailscale_previous_file }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Stop a rollback timer left over from an earlier run
+      ansible.builtin.systemd_service:
+        name: homelab-nas-tailscale-rollback.timer
+        state: stopped
+      failed_when: false
+
+    - name: Arm the rollback timer
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --unit=homelab-nas-tailscale-rollback
+          - --on-active={{ nas_tailscale_rollback_seconds }}s
+          - --collect
+          - /bin/sh
+          - -c
+          - cp -p {{ nas_tailscale_previous_file }} {{ nas_tailscale_env_file }} && systemctl restart tailscaled
+      changed_when: true
+
+    - name: Set the log upload off
+      ansible.builtin.lineinfile:
+        path: "{{ nas_tailscale_env_file }}"
+        regexp: '^TS_NO_LOGS_NO_SUPPORT='
+        line: TS_NO_LOGS_NO_SUPPORT=true
+
+    - name: Restart tailscaled
+      ansible.builtin.systemd_service:
+        name: tailscaled
+        state: restarted
+
+    - name: Wait for the connection to come back
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+
+    # BackendState stays NoState for a while after the restart.
+    - name: Wait for Tailscale to run again
+      ansible.builtin.command: tailscale status --json
+      register: nas_tailscale_status
+      changed_when: false
+      until: (nas_tailscale_status.stdout | from_json).BackendState == 'Running'
+      retries: 20
+      delay: 3
+
+    - name: Stop the rollback timer (the change is verified)
+      ansible.builtin.systemd_service:
+        name: homelab-nas-tailscale-rollback.timer
+        state: stopped
+  rescue:
+    - name: Restore the previous file
+      ansible.builtin.copy:
+        src: "{{ nas_tailscale_previous_file }}"
+        dest: "{{ nas_tailscale_env_file }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Restart tailscaled with the previous file
+      ansible.builtin.systemd_service:
+        name: tailscaled
+        state: restarted
+
+    - name: Stop the rollback timer
+      ansible.builtin.systemd_service:
+        name: homelab-nas-tailscale-rollback.timer
+        state: stopped
+      failed_when: false
+
+    - name: Report the rolled-back change
+      ansible.builtin.fail:
+        msg: >-
+          Tailscale could not be verified and the change was rolled back. Check
+          journalctl -u tailscaled on the NAS.
