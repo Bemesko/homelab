@@ -412,7 +412,7 @@ groups:
         for: 0s
         noDataState: OK
         execErrState: Error
-        labels: {severity: info}
+        labels: {severity: warning}
         annotations:
           summary: >-
             {{ $labels.service_name }} {{ $labels.host_name }}: a {{ $labels.kind }} has waited {{ $values.A.Value }} days. Laptop
