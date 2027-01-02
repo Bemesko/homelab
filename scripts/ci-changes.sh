@@ -58,10 +58,8 @@ profile_for() {
   esac
 }
 
-# kubernetes/apps/values.yaml holds the chart versions and the external app tags: a change to its data is a
-# deploy (full). Comments and formatting are not (none), and neither is a new version of one of our own apps
-# (`apps.<name>.targetRevision`): their owners decide when to deploy (docs/adr/021). Adding, removing or
-# repointing an app is still full. Any doubt counts as changed.
+# kubernetes/apps/values.yaml holds the chart versions: a change to its data is a deploy (full). Comments and
+# formatting are not (none). Any doubt counts as changed.
 values_profile() {
   local file="kubernetes/apps/values.yaml" base head status=0
   base="$(git show "${BASE_SHA}:${file}" 2>/dev/null || true)"
@@ -73,14 +71,7 @@ import sys
 import yaml
 
 
-def platform_data(text):
-    data = yaml.safe_load(text)
-    for app in (data.get("apps") or {}).values():
-        app.pop("targetRevision", None)
-    return data
-
-
-sys.exit(0 if platform_data(sys.argv[1]) == platform_data(sys.argv[2]) else 10)
+sys.exit(0 if yaml.safe_load(sys.argv[1]) == yaml.safe_load(sys.argv[2]) else 10)
 PY
   if [[ "${status}" -eq 0 ]]; then
     echo none
@@ -89,7 +80,7 @@ PY
   fi
 }
 
-# A file of kubernetes/apps/catalog/ (docs/adr/033) is one app. As for `apps` in values.yaml, a new version of the
+# A file of kubernetes/apps/catalog/ (docs/adr/033) is one app. A new version of the
 # app (`targetRevision` with its `imageDigest`) is not a deploy that needs the e2e: the owner's release decided it.
 # A new file, a deleted file or any other key (host, sso, database) is. Any doubt counts as changed.
 catalog_profile() {

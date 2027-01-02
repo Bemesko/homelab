@@ -13,8 +13,8 @@ name: renovate
 # a public pull request.
 on:
   schedule:
-    # Third-party updates are only proposed on Mondays (renovate/default.json). The daily run is the
-    # safety net for a release of our own apps whose dispatch failed.
+    # Third-party updates are only proposed on Mondays (renovate/default.json). The daily run picks
+    # up a release of the template of our apps. The apps themselves come through catalog-update.yaml.
     - cron: "17 8 * * *" # 05:17 America/Sao_Paulo
     - cron: "17 11 * * 1" # second Monday attempt
   # main requires up-to-date branches: after each merge, the remaining update branches are rebased.
@@ -24,7 +24,7 @@ on:
   # server, so this is how Renovate hears about it.
   issues:
     types: [edited]
-  # Also how a release of one of our apps starts a run (pipelines/actions/dispatch-homelab-update).
+  # By hand, or from a release without a digest (pipelines/actions/dispatch-homelab-update).
   workflow_dispatch:
     inputs:
       dry_run:
@@ -75,23 +75,9 @@ jobs:
           # or no token comes out and the whole run fails.
           repositories: homelab,grocery-ops
 
-      # Same App, installed on the organization for the private app repositories only, with read access.
-      # Without it the run goes on and Renovate just cannot see their new tags.
-      - name: GitHub App token for the private app repositories
-        id: private-apps
-        continue-on-error: true
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        with:
-          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
-          owner: bernats-homelab
-          repositories: bernats-finances-v4
-          permission-contents: read
-
       - name: Renovate
         env:
           RENOVATE_TOKEN: ${{ steps.token.outputs.token }}
-          PRIVATE_APPS_TOKEN: ${{ steps.private-apps.outputs.token }}
           RENOVATE_REPOSITORIES: ${{ github.repository }},Bemesko/grocery-ops
           RENOVATE_ONBOARDING: "false"
           RENOVATE_REQUIRE_CONFIG: required
@@ -104,19 +90,10 @@ jobs:
           if [[ "${DRY_RUN}" == "true" ]]; then
             export RENOVATE_DRY_RUN=full
           fi
-          if [[ -n "${PRIVATE_APPS_TOKEN}" ]]; then
-            # One host rule per private app repository: the token is only used to read its tags.
-            RENOVATE_HOST_RULES="$(jq -nc '[{
-              hostType: "github-tags",
-              matchHost: "https://api.github.com/repos/bernats-homelab/bernats-finances-v4",
-              token: env.PRIVATE_APPS_TOKEN
-            }]')"
-            export RENOVATE_HOST_RULES
-          fi
           docker run --rm \
             --env RENOVATE_TOKEN --env RENOVATE_REPOSITORIES --env RENOVATE_ONBOARDING \
             --env RENOVATE_REQUIRE_CONFIG --env RENOVATE_PLATFORM_COMMIT --env RENOVATE_DRY_RUN \
-            --env RENOVATE_HOST_RULES --env RENOVATE_ALLOWED_COMMANDS --env LOG_LEVEL \
+            --env RENOVATE_ALLOWED_COMMANDS --env LOG_LEVEL \
             "${RENOVATE_IMAGE}"
 
   # A pull request that waits for a person must not be forgotten (docs/adr/021): the failed run is the notice.

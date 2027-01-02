@@ -99,7 +99,7 @@ class RegistryMirrorTest(RuleTest):
 APPS_VALUES = "kubernetes/apps/values.yaml"
 CATALOG_APP = "kubernetes/apps/catalog/demo.yaml"
 BASE = {
-    APPS_VALUES: "apps:\n  demo: {repoURL: a, targetRevision: v1.0.0}\ncharts:\n  loki: {version: 1.0.0}\n",
+    APPS_VALUES: "smokeApp: {repoURL: a, targetRevision: v1.0.0}\ncharts:\n  loki: {version: 1.0.0}\n",
     CATALOG_APP: "repoURL: a\ntargetRevision: v1.0.0\nimageDigest: sha256:a\nhost: demo\n",
     "README.md": "text\n",
     "gone.txt": "text\n",
@@ -180,14 +180,15 @@ class ClassificationTest(unittest.TestCase):
 
     def test_g3_versions_of_our_apps_do_not_deploy_the_platform(self):
         values, app = BASE[APPS_VALUES], BASE[CATALOG_APP]
-        self.assertProfile("none", {APPS_VALUES: values.replace("v1.0.0", "v1.1.0")})
         self.assertProfile("none", {APPS_VALUES: "# comment\n" + values})
         self.assertProfile("none", {CATALOG_APP: app.replace("v1.0.0", "v1.1.0").replace("sha256:a", "sha256:b")})
 
     def test_g3_any_other_change_to_an_app_is_a_deploy(self):
         values, app = BASE[APPS_VALUES], BASE[CATALOG_APP]
         self.assertProfile("full", {APPS_VALUES: values.replace("version: 1.0.0", "version: 1.0.1")})
+        self.assertProfile("full", {APPS_VALUES: values.replace("v1.0.0", "v1.1.0")})
         self.assertProfile("full", {APPS_VALUES: values.replace("repoURL: a", "repoURL: b")})
+        self.assertProfile("full", {APPS_VALUES: values + "apps:\n  demo: {repoURL: a, targetRevision: v1.0.0}\n"})
         self.assertProfile("full", {APPS_VALUES: "not: [valid\n"})
         self.assertProfile("full", {CATALOG_APP: app.replace("host: demo", "host: other")})
         self.assertProfile("full", {CATALOG_APP: None})
