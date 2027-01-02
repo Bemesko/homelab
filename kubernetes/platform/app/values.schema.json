@@ -32,7 +32,7 @@
       ],
       "properties": {
         "repoURL": {
-          "description": "Repository of the app: public, of bernats-homelab or Bemesko",
+          "description": "Repository of the app, of bernats-homelab or Bemesko; a private one only in bernats-homelab",
           "type": "string",
           "pattern": "^https://github\\.com/(bernats-homelab|Bemesko)/[A-Za-z0-9._-]+$"
         },
@@ -95,6 +95,14 @@
             "restoreFrom": {
               "description": "Old cluster whose backup this one starts from; only read when it is created",
               "$ref": "#/definitions/dnsLabel"
+            },
+            "readOnlyRole": {
+              "description": "Name of a second Postgres role that can only read; its URI is the key `uri` of the Secret <app>-postgres-readonly",
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,62}$",
+              "not": {
+                "pattern": "^(app|postgres|streaming_replica|cnpg_.*|pg_.*)$"
+              }
             }
           }
         }

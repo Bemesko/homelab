@@ -58,7 +58,8 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       # The inputs only ever reach a shell as environment variables, never inside the script text.
-      - name: The release is real
+      - name: The inputs name an app repository and a release
+        id: release
         env:
           REPO: ${{ inputs.repo }}
           TAG: ${{ inputs.tag }}
@@ -68,16 +69,37 @@ jobs:
             echo "::error::'${REPO}' at '${TAG}' is not an app repository and a release tag"
             exit 1
           fi
-          info="$(gh api "repos/${REPO}" --jq '[.private, .default_branch] | @tsv')" ||
-            {
-              echo "::error::${REPO} is not a public repository (the apps of the catalog are public)"
-              exit 1
-            }
-          read -r private default_branch <<<"${info}"
-          if [[ "${private}" != "false" ]]; then
-            echo "::error::${REPO} is private: the apps of the catalog are public"
+          # The token of this repository sees the public ones only.
+          private=false
+          [[ "$(gh api "repos/${REPO}" --jq .private || true)" == "false" ]] || private=true
+          if [[ "${private}" == true && "${REPO}" != bernats-homelab/* ]]; then
+            echo "::error::${REPO} is not a public repository: only the organization may have private apps (docs/adr/033)"
             exit 1
           fi
+          {
+            echo "private=${private}"
+            echo "name=${REPO#*/}"
+          } >>"${GITHUB_OUTPUT}"
+
+      # The App is installed on the organization for the private app repositories, with read access (docs/adr/021).
+      - name: GitHub App token to read a private app
+        id: private-app
+        if: steps.release.outputs.private == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          owner: bernats-homelab
+          repositories: ${{ steps.release.outputs.name }}
+          permission-contents: read
+
+      - name: The release is real
+        env:
+          REPO: ${{ inputs.repo }}
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ steps.private-app.outputs.token || github.token }}
+        run: |
+          default_branch="$(gh api "repos/${REPO}" --jq .default_branch)"
           sha="$(gh api "repos/${REPO}/commits/${TAG}" --jq .sha)" ||
             {
               echo "::error::${REPO} has no tag ${TAG}"

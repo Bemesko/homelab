@@ -125,6 +125,32 @@ tests:
             serverName: demo-db
         documentIndex: 0
 
+  - it: readOnlyRole is a role of its own that can only read, with its password in the Secret of app-secrets.sh
+    template: templates/database.yaml
+    set:
+      app.database: {readOnlyRole: reports, restoreFrom: demo-db}
+    asserts:
+      - equal:
+          path: spec.managed.roles
+          value:
+            - name: reports
+              ensure: present
+              login: true
+              connectionLimit: 3
+              inRoles: [pg_read_all_data]
+              passwordSecret:
+                name: demo-postgres-readonly
+        documentIndex: 0
+
+  - it: without readOnlyRole the only role is the owner
+    template: templates/database.yaml
+    set:
+      app.database: {}
+    asserts:
+      - isNull:
+          path: spec.managed
+        documentIndex: 0
+
   - it: the telemetry ConfigMap carries the service name of the contract
     template: templates/telemetry.yaml
     asserts:
