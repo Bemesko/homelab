@@ -6,8 +6,8 @@
 server:
   image:
     # renovate: image=quay.io/prometheus/prometheus
-    tag: v3.16.0
-    digest: sha256:9332054523223e2ddc18d8101799d54a4a8d823b030c53216f063a6c117773cd
+    tag: v3.17.0
+    digest: sha256:6f3b8b7ead4fb2d146b89503b5d244ee51dfa58316badee0fabbbca78c141438
   extraFlags:
     - web.enable-lifecycle
     # OTLP on /api/v1/otlp (otel-gateway) and remote write from the Tempo metrics-generator.
@@ -76,8 +76,8 @@ configmapReload:
       limits: {memory: 128Mi}
     image:
       # renovate: image=quay.io/prometheus-operator/prometheus-config-reloader
-      tag: v0.95.2
-      digest: sha256:cc74ddedad4ab1c49446971f6d51302ad4303d8660a2018af925c7f62c114304
+      tag: v0.96.0
+      digest: sha256:02d6d5a3370df886addab82bc6c117c7b103899964e886d919a12bdd3a775a2d
     containerSecurityContext:
       allowPrivilegeEscalation: false
       readOnlyRootFilesystem: true
@@ -139,8 +139,8 @@ kube-state-metrics:
   prometheusScrape: false
   image:
     # renovate: image=registry.k8s.io/kube-state-metrics/kube-state-metrics
-    tag: v2.20.0
-    sha: sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b
+    tag: v2.21.0
+    sha: sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47
   # kube_pod_labels and kube_namespace_labels: OpenCost aggregates cost by label.
   metricLabelsAllowlist:
     - pods=[*]

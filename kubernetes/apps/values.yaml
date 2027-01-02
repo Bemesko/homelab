@@ -86,27 +86,27 @@ charts:
   prometheus:
     repoURL: https://prometheus-community.github.io/helm-charts
     chart: prometheus
-    version: 31.3.1
+    version: 31.3.4
   loki:
     repoURL: https://grafana-community.github.io/helm-charts
     chart: loki
-    version: 22.6.0
+    version: 22.8.1
   tempo:
     repoURL: https://grafana-community.github.io/helm-charts
     chart: tempo
-    version: 3.2.1
+    version: 3.2.2
   grafana:
     repoURL: https://grafana-community.github.io/helm-charts
     chart: grafana
-    version: 15.5.3
+    version: 15.7.1
   # One chart, two releases: otel-agent (DaemonSet) and otel-gateway (Deployment).
   opentelemetryCollector:
     repoURL: https://open-telemetry.github.io/opentelemetry-helm-charts
     chart: opentelemetry-collector
-    version: 0.184.3
+    version: 0.185.0
   # Cost per namespace, pod and node (docs/adr/013). Reads Prometheus over HTTP; the exporter
   # and UI images already come with digests in the chart itself.
   opencost:
     repoURL: https://opencost.github.io/opencost-helm-chart
     chart: opencost
-    version: 2.5.35
+    version: 2.5.37
