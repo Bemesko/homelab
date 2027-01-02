@@ -26,17 +26,19 @@ workload_dirs() {
   find "${REPO_ROOT}/kubernetes/workloads" -name kustomization.yaml -printf '%h\n' | sort
 }
 
-# check_own_secrets <app> -> every name under `secrets` in its catalog file is a Secret <app>-<name> its directory renders.
+# check_own_secrets <app> -> every name under `secrets` in its catalog file is a Secret <app>-<name> its directory renders,
+# and so is the one of the read-only role.
 # Without it a forgotten file only shows up in the cluster, as an app that starts without its settings.
 check_own_secrets() {
   local app="$1" rendered names name
   names="$(catalog_list "${app}" secrets)"
+  [[ -z "$(catalog_read_only_role "${app}")" ]] || names+="${names:+$'\n'}postgres-readonly"
   [[ -n "${names}" ]] || return 0
   rendered="$("${REPO_ROOT}/scripts/kustomize-build.sh" "${REPO_ROOT}/kubernetes/workloads/apps/${app}")"
   while read -r name; do
     grep -qxF "  name: ${app}-${name}" <<<"${rendered}" ||
       {
-        echo "catalog/${app}.yaml lists the secret '${name}', but kubernetes/workloads/apps/${app} does not render the Secret ${app}-${name}: run scripts/app-secrets.sh ${app} on the control node" >&2
+        echo "catalog/${app}.yaml needs the secret '${name}', but kubernetes/workloads/apps/${app} does not render the Secret ${app}-${name}: run scripts/app-secrets.sh ${app} on the control node" >&2
         exit 1
       }
   done <<<"${names}"
@@ -66,7 +68,7 @@ render_local() {
     --set tailscaleEnabled=false --set backupEnabled=false
   echo "---"
   helm template example "${platform_chart}" -n example -f "${platform_chart}/ci/example.yaml" \
-    --set app.database.restoreFrom=example-db
+    --set app.database.restoreFrom=example-db --set app.database.readOnlyRole=reports
   # Every app of the catalog (docs/adr/033): its file is the `app` value of the platform chart, so the schema of the chart
   # checks the file, and the secrets directory the second source of its Application has to exist.
   local file app

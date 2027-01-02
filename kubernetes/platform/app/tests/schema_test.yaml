@@ -55,6 +55,18 @@ tests:
     asserts:
       - failedTemplate: {}
 
+  - it: the read-only role cannot be the owner of the database
+    set:
+      app.database.readOnlyRole: app
+    asserts:
+      - failedTemplate: {}
+
+  - it: the read-only role cannot be one Postgres reserves
+    set:
+      app.database.readOnlyRole: pg_read_all_data
+    asserts:
+      - failedTemplate: {}
+
   - it: the app's own secrets are a list of names
     set:
       app.secrets: [alexa, push-keys]

@@ -6,7 +6,7 @@ One file per app from another repository: `<name>.yaml`. What the app and the pl
 <!-- generated:catalog-fields -->
 | Field | What it is | Required |
 | --- | --- | --- |
-| `repoURL` | Repository of the app: public, of bernats-homelab or Bemesko | yes |
+| `repoURL` | Repository of the app, of bernats-homelab or Bemesko; a private one only in bernats-homelab | yes |
 | `targetRevision` | Release tag, vX.Y.Z | yes |
 | `imageDigest` | Digest of the image built from that tag | yes |
 | `host` | Name on the tailnet; the default is the name of the file |  |
@@ -17,6 +17,7 @@ One file per app from another repository: `<name>.yaml`. What the app and the pl
 | `database.size` | Size of the volume |  |
 | `database.backupSchedule` | When the daily backup runs (cron with seconds) |  |
 | `database.restoreFrom` | Old cluster whose backup this one starts from; only read when it is created |  |
+| `database.readOnlyRole` | Name of a second Postgres role that can only read; its URI is the key `uri` of the Secret &lt;app>-postgres-readonly |  |
 <!-- /generated -->
 
 ## Add an app
