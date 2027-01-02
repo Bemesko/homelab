@@ -1,0 +1,8 @@
+argument_specs:
+  main:
+    short_description: Logs every day how long a kernel or a reboot has waited on the host (ADR 010)
+    options:
+      pending_updates_on_calendar:
+        description: systemd OnCalendar expression
+        type: str
+        default: "*-*-* 07:30"

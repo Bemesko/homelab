@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Schedule of the report of pending updates (homelab, docs/adr/010)
+
+[Timer]
+# After a boot too, so that the alert resolves without waiting for the next day.
+OnBootSec=15min
+OnCalendar={{ pending_updates_on_calendar }}
+
+[Install]
+WantedBy=timers.target

@@ -398,6 +398,46 @@ groups:
               conditions:
                 - evaluator: {type: gt, params: [0]}
 
+  # A group of its own: the hosts report once a day, so there is nothing to see every minute.
+  - orgId: 1
+    name: hosts-updates
+    folder: Homelab
+    interval: 1h
+    rules:
+      # Own (ADR 010). The role pending_updates logs the days every day, and 15 min after a boot. It logs 0 when
+      # nothing waits, so the last line resolves the alert.
+      - uid: host-update-pending
+        title: Kernel or reboot waiting for more than 30 days
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: info}
+        annotations:
+          summary: >-
+            {{ $labels.service_name }} {{ $labels.host_name }}: a {{ $labels.kind }} has waited {{ $values.A.Value }} days. Laptop
+            and cloud nodes: `make kernel-upgrade`. Raspberry Pi: `make control-node`, then reboot it
+        data:
+          - refId: A
+            relativeTimeRange: {from: 93600, to: 0}
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                last_over_time({service_name=~"homelab-host|control-node|cloud-node"}
+                |= `"SYSLOG_IDENTIFIER":"homelab-pending-updates"`
+                | regexp `update pending: kind=(?P<kind>[a-z]+) days=(?P<days>[0-9]+)`
+                | unwrap days | __error__="" [26h]) by (service_name, host_name, kind)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [30]}
+
   # A group of its own: the 24h query reads about 100 MB of logs, too much for every minute.
   - orgId: 1
     name: hosts-ethernet

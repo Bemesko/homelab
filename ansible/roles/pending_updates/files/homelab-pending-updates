@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Logs how many days a kernel and a reboot have waited on this host (docs/adr/010).
+
+One line per kind on every run, also when nothing waits (days=0): the alert host-update-pending reads the last one.
+"""
+
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+def kernel_packages(listing: str) -> list[str]:
+    """The linux-* packages in the output of `apt list --upgradable`."""
+    return sorted(line.split("/")[0] for line in listing.splitlines() if line.startswith("linux-") and "/" in line)
+
+
+def newer_kernel(running: str, boot: Path) -> str | None:
+    """The newest installed kernel of the flavour that runs (generic, oracle, v8), if it is not the running one."""
+    flavour = running.rsplit("-", 1)[-1]
+    installed = [path.name.removeprefix("vmlinuz-") for path in boot.glob(f"vmlinuz-*-{flavour}")]
+    newest = max(installed, key=lambda name: [int(number) for number in re.findall(r"\d+", name)], default=running)
+    return newest if newest != running else None
+
+
+def days_waiting(since: Path, waiting: bool, now: float) -> int:
+    """Days since the first run that saw it. apt rewrites its own files on every update, so their dates do not say."""
+    if not waiting:
+        since.unlink(missing_ok=True)
+        return 0
+    if not since.exists():
+        since.write_text(f"{int(now)}\n")
+    return max(0, int((now - int(since.read_text())) // 86400))
+
+
+def report(listing: str, running: str, root: Path, state: Path, now: float) -> list[str]:
+    packages = kernel_packages(listing)
+    newer = newer_kernel(running, root / "boot")
+    reboot = newer or ("packages" if (root / "run/reboot-required").exists() else None)
+    # A reboot answers everything that waited for one, so what waits now is counted from this boot on.
+    boot_id = (root / "proc/sys/kernel/random/boot_id").read_text().strip()
+    for old in state.glob("reboot-*"):
+        if old.name != f"reboot-{boot_id}":
+            old.unlink()
+    kernel_days = days_waiting(state / "kernel", bool(packages), now)
+    reboot_days = days_waiting(state / f"reboot-{boot_id}", bool(reboot), now)
+    return [
+        f"update pending: kind=kernel days={kernel_days} what={','.join(packages) or 'none'}",
+        f"update pending: kind=reboot days={reboot_days} what={reboot or 'none'}",
+    ]
+
+
+def main() -> int:
+    listing = subprocess.run(
+        ["apt", "list", "--upgradable"], check=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env={**os.environ, "LC_ALL": "C"}
+    ).stdout
+    state = Path(os.environ["STATE_DIRECTORY"])
+    print("\n".join(report(listing, os.uname().release, Path("/"), state, time.time())))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

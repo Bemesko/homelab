@@ -96,7 +96,7 @@ apply: check-inventory $(if $(shell PATH="$(HOME)/.local/bin:$$PATH" command -v 
 idempotency: check-inventory ## Re-apply and fail if anything changes
 	cd ansible && ../scripts/assert-idempotent.sh site.yaml $(BECOME_FLAGS)
 
-kernel-upgrade: check-inventory ## Upgrade the kernel, reboot the laptop and validate the cluster (ADR 010)
+kernel-upgrade: check-inventory ## Upgrade the kernel of the laptop and the cloud nodes, reboot what waits for it and validate the cluster (ADR 010)
 	cd ansible && $(PLAYBOOK) kernel-upgrade.yaml
 
 # Restore an app's Postgres from its backups next to the original (docs/runbooks/restore-postgres.md). APP is the

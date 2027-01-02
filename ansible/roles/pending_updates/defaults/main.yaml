@@ -1,0 +1,2 @@
+# After apt-daily-upgrade, which is what leaves a reboot waiting.
+pending_updates_on_calendar: "*-*-* 07:30"

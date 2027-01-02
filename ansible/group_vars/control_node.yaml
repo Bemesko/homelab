@@ -10,6 +10,8 @@ otel_host_agent_journald_matches:
   - SYSLOG_IDENTIFIER: homelab-ansible
   # The boot-time Wake-on-LAN sender (ADR 018): its window and results reach Loki.
   - SYSLOG_IDENTIFIER: homelab-wol
+  # How long a kernel or a reboot has waited here (ADR 010).
+  - SYSLOG_IDENTIFIER: homelab-pending-updates
   # What the Claude session of the laptop did here (docs/adr/040).
   - SYSLOG_IDENTIFIER: homelab-ops
 # The Pi has 1 GB of RAM, shared with log2ram.
