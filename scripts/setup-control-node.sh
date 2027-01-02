@@ -71,8 +71,8 @@ readonly SLOTH_VERSION="v0.16.0"
 readonly SLOTH_SHA256="1cecaa50853abbb3669a928612b523df8174d258ea6f2a3c8f048e5fc5af90b2"
 # promtool only; the server image is pinned in kubernetes/values/prometheus.yaml.
 # renovate: datasource=github-releases depName=prometheus/prometheus
-readonly PROMTOOL_VERSION="v3.16.0"
-readonly PROMTOOL_SHA256="68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34"
+readonly PROMTOOL_VERSION="v3.17.0"
+readonly PROMTOOL_SHA256="9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427"
 # renovate: datasource=github-releases depName=helm-unittest/helm-unittest
 readonly HELM_UNITTEST_VERSION="v1.3.0"
 # ---------------------------------------------------------------------------------------------
