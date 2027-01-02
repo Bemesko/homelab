@@ -64,7 +64,10 @@ argument_specs:
         default: homelab
       claude_code_capacity:
         type: int
-        default: 3
+        default: 16
+      claude_code_session_idle_hours:
+        type: int
+        default: 72
       claude_code_permission_mode:
         type: str
         default: auto

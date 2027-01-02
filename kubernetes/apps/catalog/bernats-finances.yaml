@@ -1,0 +1,9 @@
+# Household finances PWA (Nuxt 4) → https://bernats-finances.<your-tailnet>
+repoURL: https://github.com/bernats-homelab/bernats-finances-v4
+targetRevision: v3.0.0
+imageDigest: sha256:9fc215c030c2fbea0f8a79e6ab5b22c77c8742bd592e3dbfb4547229746df934
+database:
+  # Starts from the backup of its old cluster (docs/runbooks/move-app-to-catalog.md). Only read when the cluster is created.
+  restoreFrom: bernats-finances-db
+  # The SQL console of the app runs what is typed as this role.
+  readOnlyRole: leitura

@@ -35,6 +35,19 @@ spec:
           barmanObjectName: {{ $name }}-postgres-backup
           serverName: {{ .Values.app.database.restoreFrom }}
   {{- end }}
+  {{- with dig "database" "readOnlyRole" "" .Values.app }}
+  managed:
+    roles:
+      # Reads every table and writes none. A cluster that starts from a backup already has the role, and the operator
+      # gives it the password of this Secret (scripts/app-secrets.sh).
+      - name: {{ . }}
+        ensure: present
+        login: true
+        connectionLimit: 3
+        inRoles: [pg_read_all_data]
+        passwordSecret:
+          name: {{ $name }}-postgres-readonly
+  {{- end }}
   {{- if .Values.backupEnabled }}
   plugins:
     - name: barman-cloud.cloudnative-pg.io

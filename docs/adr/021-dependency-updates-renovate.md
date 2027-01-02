@@ -54,6 +54,8 @@ The principle: **what passes the CI may be applied to the cluster.** ArgoCD foll
 
 A new Postgres major is not proposed at all: it needs `pg_upgrade` and a VectorChord image built for it.
 
+**One PR for the routine updates** (2026-12-28). The minor, patch and digest updates that merge by themselves and belong to no other group share one pull request. With up-to-date branches required (ADR 020), separate ones merge one at a time, each after a CI run of its own, and every merge starts that run again for all the others. The cost: one broken update holds the whole group until it is fixed or taken out of it.
+
 **Open pull requests.** Automerged updates have no limit. The ones that wait for a person are not opened while 5 update pull requests are already open, and are rebased only on conflict: update the branch before merging. With Renovate's default limit of 10, those alone filled it and held back every other update (#270). The `stale-updates` job of the workflow fails on the second Monday run when an update pull request is older than 30 days.
 
 Releases wait 3 days (`minimumReleaseAge`) before they are proposed. Many registries publish no release date, and Renovate would hold those updates forever, so a missing date is accepted (`timestamp-optional`): for those the delay does not apply.
@@ -91,19 +93,19 @@ helm_sha256: ...
 
 ### Our own apps: their owners deploy
 
-The apps under `apps:` in `kubernetes/apps/values.yaml` are ours, and publishing a release is the decision to deploy it. This changes [ADR 007](007-external-apps.md), where the PR in this repository was the review step.
+Publishing a release of one of our apps is the decision to deploy it. This changes [ADR 007](007-external-apps.md), where the PR in this repository was the review step. Since 2027-01-02 every app is in the catalog ([ADR 033](033-app-platform-contract.md)), so Renovate no longer proposes their versions: the release of the app does.
 
 | | Third-party | Our own apps |
 |---|---|---|
 | Proposed | Mondays, 3 days after the release | as soon as the release is published |
 | Major versions | a human merges | automerged too |
-| e2e on the PR | `full` | none: only `lint` and `render` (the `values.yaml` schema) |
+| e2e on the PR | `full` | none: only `lint` and `render` (the schema of the catalog file) |
 
-- **Only the version is exempt from the e2e.** `scripts/ci-changes.sh` skips it when the only data that changed is `apps.<name>.targetRevision`. Adding, removing or repointing an app runs the `full` profile.
-- **The template too.** A release of `repotpl-k8s-app` (`smokeApp`) is proposed and automerged like our apps', majors included, but its PR runs the `full` e2e: that is where the new version is tested, and nothing is deployed to the cluster.
-- **The release starts the run.** The app's release job ends with the composite action [`pipelines/actions/dispatch-homelab-update`](../../pipelines/README.md), which starts `renovate.yaml` here. Renovate finds the tag, opens the PR and GitHub merges it when `ci-ok` is green. If the dispatch fails, the release still succeeds and the daily run picks it up. Apps of the catalog ([ADR 033](033-app-platform-contract.md)) do not use this: the same action, given the tag and the digest, starts `catalog-update.yaml` instead, and Renovate leaves the catalog alone.
+- **Only the version is exempt from the e2e.** `scripts/ci-changes.sh` skips it when the only data that changed in the catalog file is `targetRevision` and `imageDigest`. Adding, removing or repointing an app runs the `full` profile.
+- **The template is still Renovate's.** A release of `repotpl-k8s-app` (`smokeApp`) is proposed and automerged, majors included, but its PR runs the `full` e2e: that is where the new version is tested, and nothing is deployed to the cluster.
+- **The release opens the pull request.** The app's release job ends with the composite action [`pipelines/actions/dispatch-homelab-update`](../../pipelines/README.md), which gives the tag and the digest to `catalog-update.yaml` here, and GitHub merges the PR when `ci-ok` is green. If the dispatch fails, the release still succeeds, and `catalog-update` has to be started by hand: no daily run picks it up.
 - **The trade-off:** whoever can push to an app repository can deploy it with no one else looking, and a broken release reaches the cluster. The AppProject of the app keeps the damage inside its namespace, the nightly `e2e-full` and the alerts show it, and the revert is a PR (reverting alone is not enough while the broken tag is the newest: publish a fixed release).
-- **Private apps** (`bernats-finances-v4`): the Renovate App is also installed on the organization, for that repository only. The workflow mints a second, read-only token and gives it to Renovate as a `hostRules` entry for that repository's tags. Its release notes are not fetched (`fetchChangeLogs: off`): they would be copied into a public pull request.
+- **Private apps** (`bernats-finances-v4`): the Renovate App is also installed on the organization, for that repository only, with read access. Only `catalog-update.yaml` uses it there, to check that the released tag is real. Renovate itself has no access to that repository.
 
 ### Shared preset
 

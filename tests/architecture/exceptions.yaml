@@ -106,6 +106,8 @@ F2:
     reason: there is still time to free space
   - subject: host-on-battery
     reason: the laptop shuts down when the battery ends
+  - subject: host-ethernet-slow
+    reason: a bad cable or connector does not fix itself, and the link may go down for good
   - subject: control-node-silent
     reason: nothing else notices that the Pi stopped, and it runs the probes of the SLOs
   - subject: control-node-apply-failed

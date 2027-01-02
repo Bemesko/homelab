@@ -14,14 +14,17 @@ Its output reaches Loki: names and counts only, nothing from inside a repository
 """
 
 import argparse
+import http.client
 import json
 import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import defaultdict
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -33,6 +36,10 @@ REST = "https://api.github.com/repos"
 GRAPHQL = "https://api.github.com/graphql"
 HISTORY = timedelta(days=365)
 PAGE = 50
+# Before each new try of a reading of GitHub, in seconds.
+RETRY_WAITS = (2, 8)
+# The answers of GitHub that pass by themselves.
+PASSING = {502, 503, 504}
 # Loki refuses lines older than 7 days (reject_old_samples_max_age).
 RUNS_DAYS = 6
 # Loki refuses a line that is older than the newest of its stream by more than this (half of max_chunk_age).
@@ -143,9 +150,23 @@ def get(url: str, headers: dict | None = None, **parameters) -> dict:
         return json.load(response)
 
 
+def retried(read: Callable[[], dict]) -> dict:
+    """Tries a reading again when the network or GitHub failed for a moment. Never for what sends: it could arrive twice."""
+    for wait in RETRY_WAITS:
+        try:
+            return read()
+        # OSError: timeouts, connections that drop, and urllib's errors. IncompleteRead: an answer cut in the middle.
+        except (OSError, http.client.IncompleteRead) as error:
+            if isinstance(error, urllib.error.HTTPError) and error.code not in PASSING:
+                raise
+            print(f"GitHub: {type(error).__name__}, again in {wait}s", file=sys.stderr)
+            time.sleep(wait)
+    return read()
+
+
 def github(path: str, **parameters) -> dict:
     headers = {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "User-Agent": "homelab-delivery"}
-    return get(f"{REST}/{path}", headers, **parameters)
+    return retried(lambda: get(f"{REST}/{path}", headers, **parameters))
 
 
 def listed(path: str, field: str, **parameters) -> list[dict]:
@@ -161,7 +182,8 @@ def listed(path: str, field: str, **parameters) -> list[dict]:
 def ask(query: str, repo: str, **variables) -> dict:
     owner, name = repo.split("/")
     headers = {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "User-Agent": "homelab-delivery"}
-    answer = post(GRAPHQL, {"query": query, "variables": {"owner": owner, "name": name, **variables}}, headers)
+    body = {"query": query, "variables": {"owner": owner, "name": name, **variables}}
+    answer = retried(lambda: post(GRAPHQL, body, headers))
     # GraphQL answers 200 with the errors inside, and the part of the data that it could read.
     if answer.get("errors") or not (answer.get("data") or {}).get("repository"):
         kinds = {error.get("type", "unknown") for error in answer.get("errors", [])}

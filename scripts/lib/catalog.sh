@@ -28,6 +28,11 @@ catalog_has_sso() { # <app>
   [[ "$(catalog_value "$1" sso true)" != "false" ]]
 }
 
+# The name under `database.readOnlyRole`, in the inline or the block form; nothing when it is not there.
+catalog_read_only_role() { # <app>
+  sed -nE '/^[[:space:]]*#/d; s/^(.*[{,[:space:]])readOnlyRole:[[:space:]]*"?([a-z][a-z0-9_]*).*$/\2/p' "${CATALOG_DIR}/$1.yaml" | head -n 1
+}
+
 # A list of names, one per line; nothing when the key is absent. Only the inline form (`secrets: [a, b]`) is read, for the
 # same reason the rest is grep: any other form is an error here, never an empty list.
 catalog_list() { # <app> <key>

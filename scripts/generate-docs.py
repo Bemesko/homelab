@@ -152,9 +152,7 @@ def inventory() -> tuple[list[dict], list[str]]:
         for application in applications
         if any(manifest["kind"] == "Cluster" for manifest in manifests[application["metadata"]["name"]])
     }
-    declared = yaml.safe_load(arch.read("kubernetes/apps/values.yaml"))["apps"] or {}
-    # An app under `apps` brings its own Postgres, in its own repository.
-    services = [external(name, app, True) for name, app in declared.items()]
+    services = []
     for path in arch.tracked_files():
         if pathlib.PurePath(path).match("kubernetes/apps/catalog/*.yaml"):
             app = yaml.safe_load(arch.read(path))
@@ -163,8 +161,6 @@ def inventory() -> tuple[list[dict], list[str]]:
     exports, platform = nas_volumes(), []
     for application in applications:
         name, namespace = application["metadata"]["name"], application["spec"]["destination"]["namespace"]
-        if name in declared:
-            continue
         settings = [(source.get("helm") or {}).get("valuesObject") for source in arch.sources(application)]
         ingresses = [manifest["spec"] for manifest in manifests[name] if manifest["kind"] == "Ingress"]
         hosts = hosts_of(settings) | hosts_of(ingresses)

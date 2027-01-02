@@ -26,17 +26,19 @@ workload_dirs() {
   find "${REPO_ROOT}/kubernetes/workloads" -name kustomization.yaml -printf '%h\n' | sort
 }
 
-# check_own_secrets <app> -> every name under `secrets` in its catalog file is a Secret <app>-<name> its directory renders.
+# check_own_secrets <app> -> every name under `secrets` in its catalog file is a Secret <app>-<name> its directory renders,
+# and so is the one of the read-only role.
 # Without it a forgotten file only shows up in the cluster, as an app that starts without its settings.
 check_own_secrets() {
   local app="$1" rendered names name
   names="$(catalog_list "${app}" secrets)"
+  [[ -z "$(catalog_read_only_role "${app}")" ]] || names+="${names:+$'\n'}postgres-readonly"
   [[ -n "${names}" ]] || return 0
   rendered="$("${REPO_ROOT}/scripts/kustomize-build.sh" "${REPO_ROOT}/kubernetes/workloads/apps/${app}")"
   while read -r name; do
     grep -qxF "  name: ${app}-${name}" <<<"${rendered}" ||
       {
-        echo "catalog/${app}.yaml lists the secret '${name}', but kubernetes/workloads/apps/${app} does not render the Secret ${app}-${name}: run scripts/app-secrets.sh ${app} on the control node" >&2
+        echo "catalog/${app}.yaml needs the secret '${name}', but kubernetes/workloads/apps/${app} does not render the Secret ${app}-${name}: run scripts/app-secrets.sh ${app} on the control node" >&2
         exit 1
       }
   done <<<"${names}"
@@ -52,11 +54,6 @@ render_local() {
   # anyway so its manifest keeps being validated until it is activated.
   helm template apps "${APPS_CHART}" --set offsiteBackup.enabled=true --show-only templates/backup.yaml
   echo "---"
-  # An external app with other values, to validate the Application template
-  helm template apps "${APPS_CHART}" \
-    --set apps.bernats-finances.repoURL=https://github.com/bernats-homelab/example \
-    --set apps.bernats-finances.targetRevision=v1.0.0 \
-    --show-only templates/external-apps.yaml
   # The platform chart (docs/adr/033): an example app with everything on, in CI form (no tailnet, no backup), and
   # restored from the backup of an older cluster.
   local platform_chart="${REPO_ROOT}/kubernetes/platform/app"
@@ -66,7 +63,7 @@ render_local() {
     --set tailscaleEnabled=false --set backupEnabled=false
   echo "---"
   helm template example "${platform_chart}" -n example -f "${platform_chart}/ci/example.yaml" \
-    --set app.database.restoreFrom=example-db
+    --set app.database.restoreFrom=example-db --set app.database.readOnlyRole=reports
   # Every app of the catalog (docs/adr/033): its file is the `app` value of the platform chart, so the schema of the chart
   # checks the file, and the secrets directory the second source of its Application has to exist.
   local file app

@@ -9,6 +9,8 @@
 #     (Secret <app>-postgres-s3), and the same key for the user cnpg-<app> in kubernetes/workloads/rustfs/cnpg-users.sops.yaml,
 #     so the two never need to be copied by hand. A key that user already has is kept: an app that moves here from its
 #     own Postgres still needs it for the old backups (docs/runbooks/move-app-to-catalog.md);
+#   - read-only role (`database.readOnlyRole`): its password and its URI, in
+#     kubernetes/workloads/apps/<app>/postgres-readonly.sops.yaml (Secret <app>-postgres-readonly);
 #   - the app's own secrets (`secrets: [name]`): kubernetes/workloads/apps/<app>/<name>.sops.yaml (Secret <app>-<name>). Only
 #     you know the values, so you write and encrypt the file; the script checks it and adds it to the generator.
 # Nothing is shown. Re-running keeps what exists and only refreshes what is derived (the proxy configuration); --rotate
@@ -151,6 +153,38 @@ if catalog_has_key "${app}" database; then
   # The user cnpg-<namespace> only reaches s3://cnpg/<namespace>/ (kubernetes/workloads/rustfs); the namespace is the app.
   sops_put "${RUSTFS_USERS_FILE}" "cnpg-${app}" "${s3_key}"
   generators+=(backup-s3.sops.yaml)
+fi
+
+# --- Read-only role of the database ---------------------------------------------------------------------------------
+read_only_role="$(catalog_read_only_role "${app}")"
+if [[ -n "${read_only_role}" ]]; then
+  ro_file="${secrets_dir}/postgres-readonly.sops.yaml"
+  if [[ ! -f "${ro_file}" ]]; then
+    # CloudNativePG reads `username` and `password`, and the label makes it read them again when they change.
+    cat >"${ro_file}" <<YAML
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ${app}-postgres-readonly
+  labels:
+    cnpg.io/reload: "true"
+type: kubernetes.io/basic-auth
+stringData:
+  username: unset
+  password: unset
+  uri: unset
+YAML
+    sops encrypt --in-place "${ro_file}"
+  fi
+  ro_password="$(sops_get "${ro_file}" password)"
+  if [[ "${rotate}" == true || "${ro_password}" == "unset" ]]; then
+    ro_password="$(openssl rand -hex 24)"
+    sops_put "${ro_file}" password "${ro_password}"
+  fi
+  sops_put "${ro_file}" username "${read_only_role}"
+  # The same host and database as the `uri` CloudNativePG writes for the owner.
+  sops_put "${ro_file}" uri "postgresql://${read_only_role}:${ro_password}@${app}-postgres-rw.${app}:5432/app"
+  generators+=(postgres-readonly.sops.yaml)
 fi
 
 for own in "${own_secrets[@]}"; do

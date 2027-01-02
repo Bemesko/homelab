@@ -1,9 +1,11 @@
 """The numbers about the releases (docs/adr/041). The pull requests are real ones of this repository, shortened."""
 
 import re
+import http.client
 import pathlib
 import sys
 import unittest
+import urllib.error
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
@@ -179,7 +181,7 @@ class CollectTest(unittest.TestCase):
         values = pathlib.Path(__file__).parents[2] / VALUES
         catalog = {path.name: path.read_text() for path in (values.parent / "catalog").iterdir()}
         apps = collect.apps_in(values.read_text(), catalog)
-        self.assertEqual(set(apps), {path.removesuffix(".yaml") for path in catalog if path.endswith(".yaml")} | {"bernats-finances"})
+        self.assertEqual(set(apps), {path.removesuffix(".yaml") for path in catalog if path.endswith(".yaml")})
         self.assertEqual(apps["bernats-finances"], "bernats-homelab/bernats-finances-v4")
         self.assertEqual(collect.apps_in("apps: {}\n\nsmokeApp:\n  a:\n    repoURL: https://github.com/a/b\n", {}), {})
 
@@ -203,6 +205,51 @@ class CollectTest(unittest.TestCase):
         metrics = collect.otlp(points, 5)["resourceMetrics"][0]["scopeMetrics"][0]["metrics"]
         self.assertEqual([(metric["name"], metric.get("unit")) for metric in metrics], [("homelab.delivery.releases", None), ("homelab.delivery.lead_time", "s")])
         self.assertEqual(metrics[0]["gauge"]["dataPoints"][1]["asDouble"], 0)
+
+
+class RetryTest(unittest.TestCase):
+    def read(self, *outcomes):
+        """What came out, how many tries it took and how long it waited."""
+        call = mock.Mock(side_effect=outcomes)
+        with mock.patch.object(collect.time, "sleep") as sleep, mock.patch.object(collect.sys, "stderr"):
+            try:
+                found = collect.retried(call)
+            except (OSError, http.client.IncompleteRead) as error:
+                found = error
+        return found, call.call_count, [args[0] for args, _ in sleep.call_args_list]
+
+    def error(self, code):
+        error = urllib.error.HTTPError("https://api.github.com", code, "x", None, None)
+        self.addCleanup(error.close)
+        return error
+
+    def test_what_passes_is_tried_again(self):
+        passing = [self.error(502), self.error(503), self.error(504), TimeoutError(), ConnectionResetError()]
+        passing += [urllib.error.URLError(TimeoutError()), http.client.IncompleteRead(b"")]
+        for error in passing:
+            self.assertEqual(self.read(error, {"a": 1}), ({"a": 1}, 2, [2]), error)
+
+    def test_gives_up_after_the_third_try(self):
+        last = self.error(504)
+        self.assertEqual(self.read(self.error(504), self.error(504), last), (last, 3, [2, 8]))
+
+    def test_an_answer_that_will_not_change_is_not_asked_again(self):
+        for code in (401, 403, 404, 500):
+            error = self.error(code)
+            self.assertEqual(self.read(error), (error, 1, []), code)
+
+    def test_both_apis_of_github_are_tried_again(self):
+        with mock.patch.object(collect.time, "sleep"), mock.patch.object(collect.sys, "stderr"), mock.patch.dict("os.environ", GITHUB_TOKEN="x"):
+            with mock.patch.object(collect, "post", side_effect=[TimeoutError(), {"data": {"repository": {"a": 1}}}]):
+                self.assertEqual(collect.ask("query", "a/b"), {"a": 1})
+            with mock.patch.object(collect, "get", side_effect=[TimeoutError(), {"a": 2}]):
+                self.assertEqual(collect.github("a/b"), {"a": 2})
+
+    def test_what_sends_is_tried_once(self):
+        with mock.patch.object(collect, "post", side_effect=TimeoutError()) as post, mock.patch.dict("os.environ", OTLP_ENDPOINT="http://otel"):
+            with self.assertRaises(TimeoutError):
+                collect.send("logs", {}, "rejectedLogRecords")
+        self.assertEqual(post.call_count, 1)
 
 
 class PlatformTest(unittest.TestCase):
