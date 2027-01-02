@@ -54,6 +54,8 @@ The principle: **what passes the CI may be applied to the cluster.** ArgoCD foll
 
 A new Postgres major is not proposed at all: it needs `pg_upgrade` and a VectorChord image built for it.
 
+**One PR for the routine updates** (2026-12-28). The minor, patch and digest updates that merge by themselves and belong to no other group share one pull request. With up-to-date branches required (ADR 020), separate ones merge one at a time, each after a CI run of its own, and every merge starts that run again for all the others. The cost: one broken update holds the whole group until it is fixed or taken out of it.
+
 **Open pull requests.** Automerged updates have no limit. The ones that wait for a person are not opened while 5 update pull requests are already open, and are rebased only on conflict: update the branch before merging. With Renovate's default limit of 10, those alone filled it and held back every other update (#270). The `stale-updates` job of the workflow fails on the second Monday run when an update pull request is older than 30 days.
 
 Releases wait 3 days (`minimumReleaseAge`) before they are proposed. Many registries publish no release date, and Renovate would hold those updates forever, so a missing date is accepted (`timestamp-optional`): for those the delay does not apply.
