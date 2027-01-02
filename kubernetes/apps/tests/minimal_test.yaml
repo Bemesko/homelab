@@ -5,7 +5,6 @@ templates:
   - templates/barman-cloud-plugin.yaml
   - templates/cert-manager.yaml
   - templates/cloudnative-pg.yaml
-  - templates/external-apps.yaml
   - templates/grafana.yaml
   - templates/home-assistant-database.yaml
   - templates/home-assistant.yaml

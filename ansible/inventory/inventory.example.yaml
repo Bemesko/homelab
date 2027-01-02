@@ -97,8 +97,7 @@ all:
             # KeePassXC in the browser (ADR 034): same shape as the vaults above.
             - {name: keepass, url: "https://keepass.<your-tailnet>/oauth2/auth", status_class: 4xx}
             - {name: keepass-pod, url: "https://<laptop-lan-ip>:30003/", status_class: 4xx, insecure_skip_verify: true}
-            # The apps of the catalog (grocery-ops, notes-demo...) are not here: their probes come from the catalog (ADR 033).
-            - {name: bernats-finances, url: "https://bernats-finances.<your-tailnet>/api/categorias"}
+            # The apps of the catalog (bernats-finances, grocery-ops, notes-demo...) are not here: their probes come from the catalog (ADR 033).
             - {name: grafana, url: "https://grafana.<your-tailnet>/api/health"}
             # The login page reads the app configuration from the database, so it only answers 200 while Nextcloud
             # and its database are up. status.php would not do: it only reads config.php and never touches the database.
@@ -111,6 +110,8 @@ all:
             - {name: nas-nfs, endpoint: "<nas-lan-ip>:2049"}
             - {name: laptop-lan, endpoint: "<laptop-lan-ip>:6443"}
             - {name: laptop-tailnet, endpoint: "<laptop-magicdns-name>:6443"}
+            # The path the apps mount over, unlike nas-nfs: it fails when the NAS leaves the tailnet.
+            - {name: nas-tailnet, endpoint: "<nas-magicdns-name>:2049"}
     # NAS: Ansible only manages Syncthing (ADR 011) and power (ADR 012); the rest is done in the OMV UI.
     nas:
       hosts:

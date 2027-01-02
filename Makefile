@@ -21,6 +21,8 @@ INVENTORY := ansible/inventory/local.yaml
 # On the control node (Raspberry Pi) every run is also written to the journal as `homelab-ansible`
 # (the host collector ships it to Loki) and traced by the Ansible OpenTelemetry callback through
 # the collector on localhost. Elsewhere none of this applies. Issue #32.
+# The journal gets the text without the colors: with an escape character in it, journald's JSON has the line as a list of
+# bytes, and the alert on `failed=N` finds nothing.
 JOURNAL :=
 ifeq ($(shell uname -m),aarch64)
 export ANSIBLE_CALLBACKS_ENABLED := community.general.opentelemetry
@@ -29,7 +31,7 @@ export OTEL_SERVICE_NAME := homelab-ansible
 export OTEL_EXPORTER_OTLP_ENDPOINT := http://127.0.0.1:4317
 export OTEL_EXPORTER_OTLP_PROTOCOL := grpc
 export OTEL_EXPORTER_OTLP_TIMEOUT := 3000
-JOURNAL := 2>&1 | tee >(systemd-cat -t homelab-ansible)
+JOURNAL := 2>&1 | tee >(sed -u 's/\x1b\[[0-9;]*m//g' | systemd-cat -t homelab-ansible)
 endif
 
 # Base for `make test-changed` (the branch is compared against it).

@@ -1,7 +1,7 @@
 # Shopping list PWA (Nuxt 4) → https://grocery-ops.<your-tailnet>
 repoURL: https://github.com/Bemesko/grocery-ops
-targetRevision: v1.1.1
-imageDigest: sha256:007e650f1478fe71afa981b5d8a1953b0f26d69afe57918028a414da58b53eca
+targetRevision: v1.1.3
+imageDigest: sha256:a6acfc5434f7fb8c74d3056eea2dae3f9ff00849e74e282959f783659f337041
 # Starts from the backup of its old cluster (docs/runbooks/move-app-to-catalog.md). Only read when the cluster is created.
 database: {restoreFrom: grocery-ops-db}
 # The Home Assistant token of the Alexa list.

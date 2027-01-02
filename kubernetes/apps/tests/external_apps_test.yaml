@@ -1,129 +1,10 @@
 suite: external-apps
 templates:
-  - templates/external-apps.yaml
   - templates/appprojects.yaml
   - templates/app-sets.yaml
 tests:
-  # `set` merges with values.yaml: `<app>: null` removes the real apps in isolated tests.
-  - it: no apps and no smoke produce no Application
-    template: templates/external-apps.yaml
-    set:
-      apps.bernats-finances: null
-    asserts:
-      - hasDocuments:
-          count: 0
-
-  - it: bernats-finances (org repo, private via the GitHub App) comes from values.yaml pinned to a tag
-    template: templates/external-apps.yaml
-    asserts:
-      - hasDocuments:
-          count: 1
-      - equal:
-          path: metadata.name
-          value: bernats-finances
-      - equal:
-          path: spec.source.repoURL
-          value: https://github.com/bernats-homelab/bernats-finances-v4
-      - matchRegex:
-          path: spec.source.targetRevision
-          pattern: ^v[0-9]+\.[0-9]+\.[0-9]+$
-      - equal:
-          path: spec.destination.namespace
-          value: bernats-finances
-      - equal:
-          path: spec.project
-          value: bernats-finances
-
-  - it: each apps entry becomes an Application in its own AppProject, pinned to the tag
-    template: templates/external-apps.yaml
-    set:
-      apps:
-        bernats-finances:
-          repoURL: https://github.com/bernats-homelab/one
-          targetRevision: v1.2.3
-    asserts:
-      - hasDocuments:
-          count: 1
-      - isKind:
-          of: Application
-      - equal:
-          path: spec.project
-          value: bernats-finances
-      - equal:
-          path: metadata.namespace
-          value: argocd
-      - equal:
-          path: spec.syncPolicy.automated.prune
-          value: true
-      - equal:
-          path: spec.syncPolicy.automated.selfHeal
-          value: true
-      - contains:
-          path: metadata.finalizers
-          content: resources-finalizer.argocd.argoproj.io
-      - equal:
-          path: metadata.name
-          value: bernats-finances
-      - equal:
-          path: spec.source.targetRevision
-          value: v1.2.3
-      - equal:
-          path: spec.source.path
-          value: deploy/overlays/tailscale
-      - equal:
-          path: spec.destination.namespace
-          value: bernats-finances
-      - equal:
-          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
-          value: "2"
-
-  - it: an apps entry can choose its namespace and sync wave
-    template: templates/external-apps.yaml
-    set:
-      apps:
-        bernats-finances:
-          repoURL: https://github.com/bernats-homelab/two
-          targetRevision: v0.1.0
-          namespace: two-ns
-          syncWave: "4"
-    asserts:
-      - equal:
-          path: spec.source.repoURL
-          value: https://github.com/bernats-homelab/two
-      - equal:
-          path: spec.destination.namespace
-          value: two-ns
-      - equal:
-          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
-          value: "4"
-
-  - it: without Tailscale (CI) external apps use deploy/base
-    template: templates/external-apps.yaml
-    set:
-      tailscaleOperator.enabled: false
-      apps:
-        bernats-finances:
-          repoURL: https://github.com/bernats-homelab/one
-          targetRevision: v1.2.3
-    asserts:
-      - equal:
-          path: spec.source.path
-          value: deploy/base
-
-  - it: the smoke app (CI) is not an `apps` entry any more, it goes through the catalog (app-sets.yaml)
-    template: templates/external-apps.yaml
-    set:
-      smokeApp.enabled: true
-      tailscaleOperator.enabled: false
-      apps.bernats-finances: null
-    asserts:
-      - hasDocuments:
-          count: 0
-
   - it: the AppProject of an app only accepts its own repo and its own namespace (D4 of docs/adr/037)
     template: templates/appprojects.yaml
-    set:
-      apps.bernats-finances.namespace: money
     documentSelector:
       path: metadata.name
       value: bernats-finances
@@ -146,25 +27,15 @@ tests:
           path: spec.destinations
           value:
             - server: https://kubernetes.default.svc
-              namespace: money
+              namespace: bernats-finances
       - equal:
           path: spec.clusterResourceWhitelist
           value:
             - group: ""
               kind: Namespace
-              name: money
+              name: bernats-finances
 
-  - it: an app of the catalog has its AppProject too
-    template: templates/appprojects.yaml
-    documentSelector:
-      path: metadata.name
-      value: grocery-ops
-    asserts:
-      - equal:
-          path: spec.destinations[0].namespace
-          value: grocery-ops
-
-  - it: so does the smoke app (CI)
+  - it: the smoke app (CI) has its AppProject too
     template: templates/appprojects.yaml
     set:
       smokeApp.enabled: true
@@ -176,20 +47,12 @@ tests:
           path: spec.sourceRepos
           value: [https://github.com/bernats-homelab/repotpl-k8s-app]
 
-  - it: an app cannot take a namespace of the platform (D5 of docs/adr/037)
+  - it: an app under `apps` is refused, it goes in the catalog (D1 of docs/adr/037)
     template: templates/app-sets.yaml
-    set:
-      apps.bernats-finances.namespace: nextcloud
-    asserts:
-      - failedTemplate:
-          errorPattern: the name "nextcloud" belongs to the platform
-
-  - it: a new app is refused under `apps`, it goes in the catalog (D1 of docs/adr/037)
-    template: templates/external-apps.yaml
     set:
       apps.new-app:
         repoURL: https://github.com/bernats-homelab/new-app
         targetRevision: v1.0.0
     asserts:
       - failedTemplate:
-          errorPattern: new-app
+          errorPattern: apps

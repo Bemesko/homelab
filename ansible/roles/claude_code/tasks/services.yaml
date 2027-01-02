@@ -9,7 +9,7 @@
     name: "{{ item }}"
     scope: global
     enabled: true
-  loop: [docker.service, docker-prune.timer, claude-remote-control.service]
+  loop: [docker.service, docker-prune.timer, claude-session-cleanup.timer, claude-remote-control.service]
   when: not ansible_check_mode
 
 - name: Wait for the user manager
@@ -38,7 +38,7 @@
   environment:
     XDG_RUNTIME_DIR: "/run/user/{{ claude_code_uid }}"
   register: claude_code_active
-  loop: [docker.service, docker-prune.timer, claude-remote-control.service]
+  loop: [docker.service, docker-prune.timer, claude-session-cleanup.timer, claude-remote-control.service]
   changed_when: false
   failed_when: false
   check_mode: false

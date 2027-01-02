@@ -149,12 +149,33 @@ repos:
         pass_filenames: false
         files: ^(scripts/homelab-health\.py|tests/homelab_health/)
 
+      - id: claude-session-cleanup-test
+        name: cleanup of the waiting Claude Code sessions (docs/adr/026)
+        language: system
+        entry: python3 -m unittest discover -s tests/claude_session_cleanup
+        pass_filenames: false
+        files: ^(ansible/roles/claude_code/files/claude-session-cleanup\.py|tests/claude_session_cleanup/)
+
       - id: delivery-test
         name: telemetry of the releases (what counts as a release and as a failure, docs/adr/041)
         language: system
         entry: python3 -m unittest discover -s tests/delivery
         pass_filenames: false
         files: ^(kubernetes/workloads/observability/base/delivery/|kubernetes/apps/(values\.yaml|catalog/)|scripts/check-fixes-release\.py|tests/delivery/)
+
+      - id: ansible-journal-test
+        name: a failed run in the journal of the control node is one the alert finds
+        language: system
+        entry: python3 -m unittest discover -s tests/ansible_journal
+        pass_filenames: false
+        files: ^(Makefile|kubernetes/workloads/observability/base/alerts/hosts\.yaml|tests/ansible_journal/)
+
+      - id: log-levels-test
+        name: levels and filters of the logs in the otel-gateway, in the real collector
+        language: system
+        entry: python3 -m unittest discover -s tests/log_levels
+        pass_filenames: false
+        files: ^(kubernetes/values/otel-gateway\.yaml|tests/log_levels/)
 
       - id: generated-docs
         name: documentation that comes from the code is up to date (make docs)

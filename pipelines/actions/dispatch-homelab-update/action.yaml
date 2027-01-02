@@ -6,7 +6,7 @@ name: dispatch-homelab-update
 description: >-
   Asks the homelab to pick up the release just published, instead of waiting for the daily run. With `tag` and
   `digest` (an app of the catalog, docs/adr/033) it starts catalog-update.yaml, which opens the onboarding or the bump
-  pull request; without them (an app still under `apps:`) it starts the Renovate workflow (docs/adr/021). Add it as
+  pull request; without them it starts the Renovate workflow (docs/adr/021). Add it as
   the last step of an app's release job.
 
 inputs:
@@ -44,7 +44,7 @@ runs:
       if: inputs.client-id != ''
       # The release is already published at this point: a failure here must not turn the job red.
       continue-on-error: true
-      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
       with:
         client-id: ${{ inputs.client-id }}
         private-key: ${{ inputs.private-key }}

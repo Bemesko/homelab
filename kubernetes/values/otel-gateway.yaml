@@ -86,6 +86,97 @@ config:
             resource.attributes["service.name"] == "grafana" and
             IsMatch(log.body, "^logger=search-manifest-watcher t=\\S+ level=warn ") and
             IsMatch(log.body, "msg=\"manifest watcher(: source listed zero manifests| poll cycle: zero manifests, keeping previous set)\"")
+    # The probes of the SLOs and of the kubelet, 9 in 10 of the access log lines. Only the answer each one expects is
+    # dropped: a probe that fails still gets through.
+    filter/probes:
+      error_mode: ignore
+      logs:
+        log_record:
+          - >-
+            resource.attributes["k8s.container.name"] == "nextcloud" and
+            IsMatch(log.body, "\"GET /(status\\.php|login) HTTP/[0-9.]+\" 200 .*\"(kube-probe|Go-http-client)/[0-9.]+\"$")
+          - >-
+            resource.attributes["k8s.container.name"] == "oauth2-proxy" and
+            IsMatch(log.body, " GET \\S+ \"(/oauth2/auth\" HTTP/\\S+ \"Go-http-client/[0-9.]+\" 401|/readyz\" HTTP/\\S+ \"Go-http-client/[0-9.]+\" 200) ")
+    # The level of the logs that do not say it in a way Loki understands. Loki trusts severity_number and only without it
+    # guesses from the words of the line, so never set a level for every line without one: it would hide the errors Loki
+    # finds by itself. cache["text"] is what the program wrote, when nothing else gives its level.
+    # Tested by tests/log_levels.
+    transform/log_level:
+      error_mode: ignore
+      log_statements:
+        # journald. Priority 6 is also what systemd gives to anything a service prints, errors of k3s included.
+        - set(log.severity_number, SEVERITY_NUMBER_FATAL) where IsMap(log.body) and log.body["PRIORITY"] == "0"
+        - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMap(log.body) and IsMatch(log.body["PRIORITY"], "^[1-3]$")
+        - set(log.severity_number, SEVERITY_NUMBER_WARN) where IsMap(log.body) and log.body["PRIORITY"] == "4"
+        - set(log.severity_number, SEVERITY_NUMBER_INFO) where IsMap(log.body) and log.body["PRIORITY"] == "5"
+        # Thousands a day, and it only says that the kernel did not print some lines of the audit.
+        - >-
+          set(log.severity_number, SEVERITY_NUMBER_INFO)
+          where IsMap(log.body) and IsMatch(log.body["MESSAGE"], "^kauditd_printk_skb: \\d+ callbacks suppressed$")
+        - set(log.severity_number, SEVERITY_NUMBER_DEBUG) where IsMap(log.body) and log.body["PRIORITY"] == "7"
+        - set(log.cache["text"], log.body["MESSAGE"]) where IsMap(log.body) and log.body["PRIORITY"] == "6"
+        # Kubernetes events.
+        - set(log.severity_number, SEVERITY_NUMBER_WARN) where log.attributes["event.domain"] == "k8s" and log.body["object"]["type"] == "Warning"
+        - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.attributes["event.domain"] == "k8s" and log.body["object"]["type"] == "Normal"
+        # rsync of the NAS, classified there (hosts/nas/otel-collector). Its complaints start with "rsync: ".
+        - >-
+          set(log.severity_number, SEVERITY_NUMBER_ERROR) where resource.attributes["service.name"] == "nas-rsync"
+          and (log.attributes["rsync_event"] == "error" or IsMatch(log.body, "^\\S+ \\S+ \\[\\d+\\] rsync: "))
+        - set(log.severity_number, SEVERITY_NUMBER_WARN) where log.attributes["rsync_event"] == "warning"
+        - >-
+          set(log.severity_number, SEVERITY_NUMBER_INFO)
+          where resource.attributes["service.name"] == "nas-rsync"
+          and (IsMatch(log.attributes["rsync_event"], "^(start|transfer|attrs|delete|stats|summary)$")
+          or IsMatch(log.body, "^\\S+ \\S+ \\[\\d+\\] cd[+]+ "))
+        - set(log.cache["text"], log.body) where IsString(log.body) and log.severity_number == SEVERITY_NUMBER_UNSPECIFIED
+        # klog (Kubernetes components): I1228 21:46:22.819804
+        - set(log.severity_number, SEVERITY_NUMBER_INFO) where IsMatch(log.cache["text"], "^I\\d{4} \\d\\d:\\d\\d:")
+        - set(log.severity_number, SEVERITY_NUMBER_WARN) where IsMatch(log.cache["text"], "^W\\d{4} \\d\\d:\\d\\d:")
+        - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.cache["text"], "^E\\d{4} \\d\\d:\\d\\d:")
+        - set(log.severity_number, SEVERITY_NUMBER_FATAL) where IsMatch(log.cache["text"], "^F\\d{4} \\d\\d:\\d\\d:")
+        # Valkey: 7:M 28 Dec 2026 21:46:23.157 * message (. debug, - verbose, * notice, # warning)
+        - set(log.severity_number, SEVERITY_NUMBER_DEBUG) where IsMatch(log.cache["text"], "^\\d+:[XCSM] \\d+ \\w+ \\d{4} [\\d:.]+ [.-] ")
+        - set(log.severity_number, SEVERITY_NUMBER_INFO) where IsMatch(log.cache["text"], "^\\d+:[XCSM] \\d+ \\w+ \\d{4} [\\d:.]+ \\* ")
+        - set(log.severity_number, SEVERITY_NUMBER_WARN) where IsMatch(log.cache["text"], "^\\d+:[XCSM] \\d+ \\w+ \\d{4} [\\d:.]+ [#] ")
+        # NestJS (Immich): LOG is its info. The lines have colors.
+        - set(log.severity_number, SEVERITY_NUMBER_INFO) where IsMatch(log.cache["text"], "^\\S*\\[Nest\\] \\d+ .*? [AP]M \\S*\\s+LOG\\b")
+        # zerolog on a console (OpenCost, Traefik), with or without colors: 2026-12-28T21:10:53Z WRN message
+        - set(log.severity_number, SEVERITY_NUMBER_DEBUG) where IsMatch(log.cache["text"], "^\\S*\\d{4}-\\d\\d-\\d\\dT\\S+ (\\S*m)?(TRC|DBG)\\b")
+        - set(log.severity_number, SEVERITY_NUMBER_INFO) where IsMatch(log.cache["text"], "^\\S*\\d{4}-\\d\\d-\\d\\dT\\S+ (\\S*m)?INF\\b")
+        - set(log.severity_number, SEVERITY_NUMBER_WARN) where IsMatch(log.cache["text"], "^\\S*\\d{4}-\\d\\d-\\d\\dT\\S+ (\\S*m)?WRN\\b")
+        - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.cache["text"], "^\\S*\\d{4}-\\d\\d-\\d\\dT\\S+ (\\S*m)?ERR\\b")
+        # Apache error log: [date] [module:level]
+        - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.cache["text"], "^\\[[^\\]]+\\] \\[\\w*:(emerg|alert|crit|error)\\] ")
+        - set(log.severity_number, SEVERITY_NUMBER_WARN) where IsMatch(log.cache["text"], "^\\[[^\\]]+\\] \\[\\w*:warn\\] ")
+        - set(log.severity_number, SEVERITY_NUMBER_INFO) where IsMatch(log.cache["text"], "^\\[[^\\]]+\\] \\[\\w*:(notice|info)\\] ")
+        # Access logs, by the status: the combined format of Apache and nginx, then the one of oauth2-proxy, where a 401
+        # of /oauth2/auth only says that nobody is signed in.
+        - >-
+          merge_maps(log.cache, ExtractPatterns(log.cache["text"],
+          "^\\S+ \\S+ .*?\\[[^\\]]+\\] \"[^\"]*\" (?P<status>[1-5]\\d\\d) (\\d+|-)( |$)"), "upsert")
+          where IsString(log.cache["text"])
+        - >-
+          merge_maps(log.cache, ExtractPatterns(log.cache["text"],
+          " HTTP/\\S+ \".*\" (?P<status>[1-5]\\d\\d) \\d+ \\d+\\.\\d+$"), "upsert")
+          where IsString(log.cache["text"]) and resource.attributes["k8s.container.name"] == "oauth2-proxy"
+        - set(log.severity_number, SEVERITY_NUMBER_INFO) where IsMatch(log.cache["status"], "^[1-3]")
+        - set(log.severity_number, SEVERITY_NUMBER_WARN) where IsMatch(log.cache["status"], "^4")
+        - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.cache["status"], "^5")
+        - >-
+          set(log.severity_number, SEVERITY_NUMBER_INFO)
+          where log.cache["status"] == "401" and IsMatch(log.cache["text"], " \"/oauth2/auth\" HTTP/")
+        # What is left of the programs that never write a level, unless the line has a word Loki takes for one.
+        - >-
+          set(log.cache["plain"], true)
+          where log.severity_number == SEVERITY_NUMBER_UNSPECIFIED and log.cache["text"] != nil
+          and (IsMap(log.body) or IsMatch(resource.attributes["k8s.container.name"],
+          "^(collect|nextcloud|nextcloud-cron|oauth2-proxy|tailscale)$"))
+          and not IsMatch(log.cache["text"], "(?i)\\b(trace|trc|debug|dbg|info|inf|warn|wrn|warning|err|error|critical|fatal)\\b")
+        - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.cache["plain"] == true
+        - >-
+          set(log.severity_number, SEVERITY_NUMBER_WARN)
+          where log.cache["plain"] == true and IsMatch(log.cache["text"], "(?i)\\b(fail(ed|ure)?|timed out|i/o timeout|could not|unable to|panic)\\b")
     # Loki stores the OTLP ObservedTimestamp as the observed_timestamp structured metadata,
     # unique per line. Unaggregated metric queries group by structured metadata too, so
     # count_over_time({k8s_namespace_name="argocd"}[10m]) returned one series per line and
@@ -126,7 +217,15 @@ config:
     pipelines:
       logs:
         receivers: [otlp]
-        processors: [memory_limiter, filter/tempo_idle, filter/grafana_manifests, resource, transform/drop_observed_time, batch]
+        processors:
+          - memory_limiter
+          - filter/tempo_idle
+          - filter/grafana_manifests
+          - filter/probes
+          - resource
+          - transform/log_level
+          - transform/drop_observed_time
+          - batch
         exporters: [otlphttp/loki]
       metrics:
         receivers: [otlp]

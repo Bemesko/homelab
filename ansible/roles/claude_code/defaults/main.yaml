@@ -15,7 +15,9 @@ claude_code_shared_dir: /srv/claude-shared
 
 # Remote Control
 claude_code_session_name: homelab
-claude_code_capacity: 3
+claude_code_capacity: 16
+# A session that has waited this long for the owner is closed, to free its slot (docs/adr/026).
+claude_code_session_idle_hours: 72
 claude_code_permission_mode: auto
 # Commands the sessions ask the owner about, also in the `auto` mode (docs/adr/040): the ways to
 # merge, the restart of k3s and the reboot of a machine.

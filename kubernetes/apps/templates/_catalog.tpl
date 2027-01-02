@@ -11,13 +11,10 @@ the chart only reads the repo of each app (apps.external): ArgoCD (the Applicati
 {{- end -}}
 
 {{/*
-Every app from another repo, as JSON {name: {repoURL, namespace}}: `apps`, the catalog and, in CI, the smoke app.
+Every app from another repo, as JSON {name: {repoURL, namespace}}: the catalog and, in CI, the smoke app.
 */}}
 {{- define "apps.external" -}}
 {{- $apps := dict -}}
-{{- range $name, $app := .Values.apps -}}
-{{- $_ := set $apps $name (dict "repoURL" $app.repoURL "namespace" ($app.namespace | default $name)) -}}
-{{- end -}}
 {{- range $path, $_ := .Files.Glob "catalog/*.yaml" -}}
 {{- $name := trimSuffix ".yaml" (base $path) -}}
 {{- $_ := set $apps $name (dict "repoURL" ($.Files.Get $path | fromYaml).repoURL "namespace" $name) -}}
@@ -29,9 +26,9 @@ Every app from another repo, as JSON {name: {repoURL, namespace}}: `apps`, the c
 {{- end -}}
 
 {{/*
-Fails the render when a catalog name would give an Application the name of another one: an app still in `apps:`
-(docs/adr/007) or the `<name>-platform` / `<name>-sso` of another app. Also when any app takes the name or the
-namespace of the platform (reserved-names.yaml): its AppProject would open that namespace to the app's repo.
+Fails the render when a catalog name would give an Application the name of another one: the smoke app of the CI or the
+`<name>-platform` / `<name>-sso` of another app. Also when any app takes the name or the namespace of the platform
+(reserved-names.yaml): its AppProject would open that namespace to the app's repo.
 */}}
 {{- define "apps.checkCatalog" -}}
 {{- $reserved := .Files.Get "reserved-names.yaml" | fromYamlArray -}}
@@ -43,9 +40,6 @@ namespace of the platform (reserved-names.yaml): its AppProject would open that 
 {{- end -}}
 {{- end -}}
 {{- range $name := (include "apps.catalogNames" . | fromJsonArray) -}}
-{{- if hasKey $.Values.apps $name -}}
-{{- fail (printf "catalog/%s.yaml: %q is also under `apps` in values.yaml; an app is in one place" $name $name) -}}
-{{- end -}}
 {{- if and $.Values.smokeApp.enabled (eq $name "app-template") -}}
 {{- fail "catalog/app-template.yaml: the name belongs to the smoke app of the CI (smokeApp in values.yaml)" -}}
 {{- end -}}

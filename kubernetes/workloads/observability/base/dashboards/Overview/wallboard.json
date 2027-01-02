@@ -3298,7 +3298,19 @@
           "refId": "C",
           "instant": false,
           "range": true,
-          "legendFormat": "NAS (NFS)",
+          "legendFormat": "NAS · LAN",
+          "interval": "15m"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(max_over_time(slo:sli_error:ratio_rate5m{tier=\"platform\", sloth_slo=\"nas-tailnet\"}[$__interval]))",
+          "refId": "D",
+          "instant": false,
+          "range": true,
+          "legendFormat": "NAS · tailnet",
           "interval": "15m"
         }
       ],

@@ -43,16 +43,6 @@
     },
     {
       "customType": "regex",
-      "description": "External apps still under `apps:` (indented four spaces; smokeApp, with a digest, has its own manager below), pinned by git tag",
-      "managerFilePatterns": ["/^kubernetes/apps/values\\.yaml$/"],
-      "matchStrings": [
-        "\\n {4}repoURL: https://github\\.com/(?<depName>\\S+)\\n {4}targetRevision: (?<currentValue>v\\d+\\.\\d+\\.\\d+)"
-      ],
-      "datasourceTemplate": "github-tags",
-      "depTypeTemplate": "homelab-app"
-    },
-    {
-      "customType": "regex",
       "description": "The smoke app of the e2e (smokeApp in values.yaml): the release tag and the digest of its image, in the same pull request. The apps of the catalog are not here: their release opens the pull request (docs/adr/033), because Renovate cannot read a private image",
       "managerFilePatterns": ["/^kubernetes/apps/values\\.yaml$/"],
       "matchStrings": [
@@ -125,7 +115,7 @@
       "enabled": false
     },
     {
-      "description": "Our own apps and their template (the e2e smoke app): the owner's release is the decision to deploy, so it goes in at once, whatever the version jump",
+      "description": "The template of our apps (the e2e smoke app): its release goes in at once, whatever the version jump, and the e2e of the pull request tests it",
       "matchDepTypes": ["homelab-app"],
       "schedule": ["at any time"],
       "minimumReleaseAge": null,
@@ -134,11 +124,6 @@
       "prPriority": 10,
       "prConcurrentLimit": 0,
       "branchConcurrentLimit": 0
-    },
-    {
-      "description": "Private repository: its release notes must not be copied into pull requests of this public one",
-      "matchDepNames": ["bernats-homelab/bernats-finances-v4"],
-      "fetchChangeLogs": "off"
     },
     {
       "description": "linuxserver.io tags carry a build number",
