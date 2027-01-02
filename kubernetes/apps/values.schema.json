@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["repoURL", "targetRevision", "minimal", "tailscaleOperator", "nasStorage", "offsiteBackup", "apps", "smokeApp", "charts"],
+  "required": ["repoURL", "targetRevision", "minimal", "tailscaleOperator", "nasStorage", "offsiteBackup", "smokeApp", "charts"],
   "definitions": {
     "chart": {
       "type": "object",
@@ -16,18 +16,7 @@
     },
     "dnsLabel": { "type": "string", "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" },
     "appRepoURL": { "type": "string", "pattern": "^https://github\\.com/(bernats-homelab|Bemesko)/[A-Za-z0-9._-]+$" },
-    "appRevision": { "type": "string", "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$" },
-    "app": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["repoURL", "targetRevision"],
-      "properties": {
-        "repoURL": { "$ref": "#/definitions/appRepoURL" },
-        "targetRevision": { "$ref": "#/definitions/appRevision" },
-        "namespace": { "$ref": "#/definitions/dnsLabel" },
-        "syncWave": { "type": "string", "pattern": "^-?[0-9]+$" }
-      }
-    }
+    "appRevision": { "type": "string", "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$" }
   },
   "properties": {
     "global": { "type": "object" },
@@ -51,19 +40,6 @@
       "additionalProperties": false,
       "required": ["enabled"],
       "properties": { "enabled": { "type": "boolean" } }
-    },
-    "apps": {
-      "type": "object",
-      "propertyNames": {
-        "$comment": "Closed: a new app is a file in kubernetes/apps/catalog/ (docs/adr/033). This one moves there in #197.",
-        "enum": ["bernats-finances"]
-      },
-      "additionalProperties": { "$ref": "#/definitions/app" }
-    },
-    "ssoApps": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": { "$ref": "#/definitions/dnsLabel" }
     },
     "tailnetDomain": { "type": "string", "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$" },
     "smokeApp": {

@@ -26,26 +26,7 @@ nasStorage:
 offsiteBackup:
   enabled: false
 
-# Apps from other repos (the bernats-homelab org or the personal Bemesko account, public only),
-# created from bernats-homelab/repotpl-k8s-app. Each entry becomes an Application
-# in an AppProject of its own that syncs the repo's deploy/ at the tag pinned here. Adding an app is
-# a PR; for a new version, Renovate opens and automerges the PR changing targetRevision after the
-# release (docs/adr/021).
-#   <name>:                  # name of the Application and, by default, of the namespace
-#     repoURL: https://github.com/<owner>/<repo>
-#     targetRevision: vX.Y.Z
-#     namespace: <ns>        # optional
-#     syncWave: "2"          # optional
-apps:
-  # Household finances PWA (Nuxt 4 + Postgres by CloudNativePG) → https://bernats-finances.<your-tailnet>
-  bernats-finances:
-    repoURL: https://github.com/bernats-homelab/bernats-finances-v4
-    targetRevision: v2.19.0
-
-# Apps above whose tailnet Ingress sits behind the Tailscale sign-in (docs/adr/031): each name needs an entry in `apps`
-# and a directory `kubernetes/workloads/<name>-sso`; the app's repo points its Ingress at the Service `<name>-sso`.
-# Empty since grocery-ops moved to the catalog, which has its own sign-in.
-ssoApps: []
+# The apps from other repos are not here: each one is a file in kubernetes/apps/catalog/ (docs/adr/033).
 
 # The template itself as an app of the catalog (docs/adr/033), enabled only in CI (Ansible external_apps_smoke_enabled):
 # the e2e proves the whole path of a catalog app (the AppProject, its Application, and the Postgres cluster of the
