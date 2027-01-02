@@ -17,6 +17,8 @@
       tags: [logs]
     - role: os_updates
       tags: [os_updates]
+    - role: pending_updates
+      tags: [os_updates]
     - role: power
       tags: [power]
     - role: host_network
@@ -70,6 +72,8 @@
     - role: log_limits
       tags: [logs]
     - role: os_updates
+      tags: [os_updates]
+    - role: pending_updates
       tags: [os_updates]
     - role: tailscale_check
       when: tailscale_enabled | bool

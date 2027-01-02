@@ -73,7 +73,7 @@ The versions are in [`kubernetes/apps/values.yaml`](kubernetes/apps/values.yaml)
 | `make plan` | Dry run (--check --diff) against the laptop |
 | `make apply` | Apply to the laptop (runs lint first when pre-commit is installed) |
 | `make idempotency` | Re-apply and fail if anything changes |
-| `make kernel-upgrade` | Upgrade the kernel, reboot the laptop and validate the cluster ([ADR 010](docs/adr/010-notebook-os-updates.md)) |
+| `make kernel-upgrade` | Upgrade the kernel of the laptop and the cloud nodes, reboot what waits for it and validate the cluster ([ADR 010](docs/adr/010-notebook-os-updates.md)) |
 | `make restore` | Restore APP's database into &lt;APP>-restore and keep it (TARGET_TIME=... for a point in time) |
 | `make restore-drill` | Rehearse a point-in-time restore of APP: verify, report RPO/RTO, clean up (writes marker rows) |
 | `make restore-clean` | Delete the database restored from APP |
@@ -118,6 +118,7 @@ A pull request needs `ci-ok`, which waits for `changes`, `lint`, `render`, `chec
 | `key-results-test` | recording rules of the key results (what is a stall, what is protected, [ADR 042](docs/adr/042-key-results.md)) |
 | `catalog-update-test` | catalog-update.sh (new app, bump, refusals) |
 | `homelab-ops-test` | homelab-ops (what runs as root for the claude user, [ADR 040](docs/adr/040-claude-operates-the-homelab.md)) |
+| `pending-updates-test` | homelab-pending-updates (since when a kernel or a reboot waits, [ADR 010](docs/adr/010-notebook-os-updates.md)) |
 | `homelab-health-test` | homelab-health.py (what the laptop session reads every day, [ADR 040](docs/adr/040-claude-operates-the-homelab.md)) |
 | `claude-session-cleanup-test` | cleanup of the waiting Claude Code sessions ([ADR 026](docs/adr/026-claude-code-remote-control.md)) |
 | `delivery-test` | telemetry of the releases (what counts as a release and as a failure, [ADR 041](docs/adr/041-delivery-telemetry.md)) |

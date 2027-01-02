@@ -1,0 +1,28 @@
+- name: Install the report of pending updates
+  ansible.builtin.copy:
+    src: homelab-pending-updates
+    dest: /usr/local/sbin/homelab-pending-updates
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the units of the report
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [homelab-pending-updates.service, homelab-pending-updates.timer]
+  notify: Restart the timer of the pending updates
+
+- name: Apply the units before enabling the timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the timer of the report
+  ansible.builtin.systemd_service:
+    name: homelab-pending-updates.timer
+    enabled: true
+    state: started
+  # In check mode on a new host the units do not exist.
+  when: not ansible_check_mode

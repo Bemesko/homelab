@@ -1,11 +1,15 @@
-# Controlled kernel upgrade of the laptop (ADR 010). unattended-upgrades does not
-# touch linux-* (os_updates role); this playbook installs the new kernel, reboots
-# and only removes the old kernel after validating the cluster. Usage: make kernel-upgrade.
+# Controlled kernel upgrade of the cluster nodes (ADR 010). unattended-upgrades does not
+# touch linux-* (os_updates role); this playbook installs the new kernel, reboots (also when only
+# another package waits for it) and only removes the old kernel after validating the cluster.
+# Usage: make kernel-upgrade.
 - name: Upgrade the kernel and validate the cluster
-  hosts: k3s_server
+  # The laptop first, one at a time: a node that fails its validation stops the run before the next one.
+  hosts: k3s_server:k3s_agent
+  serial: 1
   become: true
   gather_facts: false
   vars:
+    kernel_upgrade_server: "{{ groups['k3s_server'][0] }}"
     kernel_upgrade_kubectl: /usr/local/bin/k3s kubectl
   tasks:
     - name: List the kernel packages with an update
@@ -30,18 +34,26 @@
       ansible.builtin.shell: |
         set -o pipefail
         uname -r
-        find /boot -maxdepth 1 -name 'vmlinuz-*-generic' -printf '%f\n' | sed 's/^vmlinuz-//' | sort -V | tail -1
+        # Only the flavour that runs: generic on the laptop, the one of the provider in the cloud.
+        find /boot -maxdepth 1 -name "vmlinuz-*-$(uname -r | sed 's/.*-//')" -printf '%f\n' | sed 's/^vmlinuz-//' | sort -V | tail -1
       args:
         executable: /bin/bash
       register: kernel_upgrade_versions
       changed_when: false
       check_mode: false
 
-    - name: Reboot into the new kernel
+    - name: Check whether another package waits for a reboot
+      ansible.builtin.stat:
+        path: /run/reboot-required
+      register: kernel_upgrade_reboot_required
+
+    - name: Reboot into the newest kernel
       ansible.builtin.reboot:
         msg: "make kernel-upgrade: rebooting into kernel {{ kernel_upgrade_versions.stdout_lines[1] }}"
         reboot_timeout: 900
-      when: kernel_upgrade_versions.stdout_lines[0] != kernel_upgrade_versions.stdout_lines[1]
+      when: >-
+        kernel_upgrade_versions.stdout_lines[0] != kernel_upgrade_versions.stdout_lines[1]
+        or kernel_upgrade_reboot_required.stat.exists
 
     - name: Check the kernel after the boot
       ansible.builtin.command: uname -r
@@ -51,11 +63,13 @@
       failed_when: kernel_upgrade_running.stdout != kernel_upgrade_versions.stdout_lines[1]
 
     - name: Wait for the node to be Ready
+      delegate_to: "{{ kernel_upgrade_server }}"
       ansible.builtin.command: "{{ kernel_upgrade_kubectl }} wait --for=condition=Ready node --all --timeout=600s"
       changed_when: false
       check_mode: false
 
     - name: Wait for every Application to be Synced and Healthy
+      delegate_to: "{{ kernel_upgrade_server }}"
       ansible.builtin.shell: |
         set -o pipefail
         {{ kernel_upgrade_kubectl }} -n argocd get applications \
@@ -71,6 +85,7 @@
       delay: 15
 
     - name: Wait for the Postgres clusters (CNPG) to be ready
+      delegate_to: "{{ kernel_upgrade_server }}"
       ansible.builtin.command: >-
         {{ kernel_upgrade_kubectl }} wait clusters.postgresql.cnpg.io --all -A
         --for=condition=Ready --timeout=600s

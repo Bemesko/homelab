@@ -142,6 +142,13 @@ repos:
         pass_filenames: false
         files: ^(ansible/roles/homelab_ops/|tests/homelab_ops/)
 
+      - id: pending-updates-test
+        name: homelab-pending-updates (since when a kernel or a reboot waits, docs/adr/010)
+        language: system
+        entry: python3 -m unittest discover -s tests/pending_updates
+        pass_filenames: false
+        files: ^(ansible/roles/pending_updates/|tests/pending_updates/)
+
       - id: homelab-health-test
         name: homelab-health.py (what the laptop session reads every day, docs/adr/040)
         language: system

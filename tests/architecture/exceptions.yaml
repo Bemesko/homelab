@@ -108,6 +108,8 @@ F2:
     reason: the laptop shuts down when the battery ends
   - subject: host-ethernet-slow
     reason: a bad cable or connector does not fix itself, and the link may go down for good
+  - subject: host-update-pending
+    reason: a security fix of the kernel waits for someone to reboot, and no SLO sees it (approved by the owner on 2027-01-02)
   - subject: control-node-silent
     reason: nothing else notices that the Pi stopped, and it runs the probes of the SLOs
   - subject: control-node-apply-failed

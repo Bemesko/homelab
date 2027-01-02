@@ -13,6 +13,8 @@
   roles:
     - role: control_node_base
       tags: [base]
+    - role: pending_updates
+      tags: [base]
     - role: control_node_tailscale
       when: tailscale_enabled | bool
       tags: [tailscale]

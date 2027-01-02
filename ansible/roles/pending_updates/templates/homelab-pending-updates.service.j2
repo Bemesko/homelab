@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Log how long a kernel or a reboot has waited (homelab, docs/adr/010)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/homelab-pending-updates
+SyslogIdentifier=homelab-pending-updates
+StateDirectory=homelab-pending-updates
+Nice=19
+IOSchedulingClass=idle
