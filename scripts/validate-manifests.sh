@@ -10,7 +10,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly REPO_ROOT
 # Same minor as the k3s pinned in ansible/group_vars/all/main.yaml
 # renovate: datasource=github-releases depName=kubernetes/kubernetes extractVersion=^v(?<version>.+)$
-readonly KUBERNETES_VERSION="1.37.3"
+readonly KUBERNETES_VERSION="1.38.0"
 readonly CACHE_DIR="${REPO_ROOT}/.cache/kubeconform"
 # One address per resource: the API groups that Kubernetes serves itself, or the catalog for the custom resources.
 # With "default" plus the catalog, every custom resource was first looked up in the wrong place, and kubeconform
