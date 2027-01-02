@@ -132,12 +132,13 @@ Why things are the way they are, one record (ADR) per decision. The first of eac
 | [`k3s`](../ansible/roles/k3s) | Installs and configures k3s (the server on the notebook, agents on the cloud nodes) | always |
 | [`otel_host_agent`](../ansible/roles/otel_host_agent) | OpenTelemetry Collector on the host (journald + host metrics) sending OTLP to the cluster gateway | `otel_host_agent_enabled` |
 
-**NAS Syncthing, power, log limits and homelab-ops** (`ansible/site.yaml`, on `nas`)
+**NAS Syncthing, power, log limits, Tailscale and homelab-ops** (`ansible/site.yaml`, on `nas`)
 
 | Role, in order | What it does | Runs when |
 | --- | --- | --- |
 | [`log_limits`](../ansible/roles/log_limits) | Hard size limits of the systemd journal and of the log files ([ADR 039](adr/039-size-limits-on-disk.md)) | always |
 | [`power`](../ansible/roles/power) | Laptop as a server ([ADR 012](adr/012-power-management.md)) — never suspends, and shuts down on low battery | `nas_power_enabled` |
+| [`nas_tailscale`](../ansible/roles/nas_tailscale) | Tailscale on the NAS without log upload, with a rollback ([ADR 038](adr/038-second-way-in-and-nas.md)) | `nas_tailscale_enabled` |
 | [`nas_syncthing`](../ansible/roles/nas_syncthing) | Syncthing on the NAS (an exception to "Ansible does not change the NAS"; [ADR 011](adr/011-syncthing-nas-ansible.md)) | `nas_syncthing_enabled` |
 | [`homelab_ops`](../ansible/roles/homelab_ops) | A fixed list of root operations for a user without root ([ADR 040](adr/040-claude-operates-the-homelab.md)) | `homelab_ops_public_key_file is file` |
 

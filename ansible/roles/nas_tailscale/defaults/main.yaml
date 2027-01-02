@@ -1,0 +1,7 @@
+# Defaults file the tailscaled unit of the apt package loads.
+nas_tailscale_env_file: /etc/default/tailscaled
+# Copy of the file as it was before the last change, which the rollback restores.
+nas_tailscale_previous_file: "{{ nas_tailscale_env_file }}.homelab-previous"
+
+# Seconds before the transient timer restores the previous file.
+nas_tailscale_rollback_seconds: 300

@@ -80,9 +80,9 @@
       when: otel_host_agent_enabled | bool
       tags: [otel]
 
-# What Ansible manages on the NAS: Syncthing (ADR 011), power (ADR 012), the log limits (ADR 039) and homelab-ops (ADR 040). It never writes what
-# openmediavault owns (ADR 038). Without a `nas` group (CI), it does not run.
-- name: NAS Syncthing, power, log limits and homelab-ops
+# What Ansible manages on the NAS: Syncthing (ADR 011), power (ADR 012), the log limits (ADR 039), homelab-ops (ADR 040) and the log
+# upload of Tailscale. It never writes what openmediavault owns (ADR 038). Without a `nas` group (CI), it does not run.
+- name: NAS Syncthing, power, log limits, Tailscale and homelab-ops
   hosts: nas
   become: false
   gather_facts: true
@@ -92,6 +92,9 @@
     - role: power
       when: nas_power_enabled | bool
       tags: [nas, power]
+    - role: nas_tailscale
+      when: nas_tailscale_enabled | bool
+      tags: [nas, tailscale]
     - role: nas_syncthing
       when: nas_syncthing_enabled | bool
       tags: [nas, syncthing]
