@@ -181,7 +181,7 @@ class CollectTest(unittest.TestCase):
         values = pathlib.Path(__file__).parents[2] / VALUES
         catalog = {path.name: path.read_text() for path in (values.parent / "catalog").iterdir()}
         apps = collect.apps_in(values.read_text(), catalog)
-        self.assertEqual(set(apps), {path.removesuffix(".yaml") for path in catalog if path.endswith(".yaml")} | {"bernats-finances"})
+        self.assertEqual(set(apps), {path.removesuffix(".yaml") for path in catalog if path.endswith(".yaml")})
         self.assertEqual(apps["bernats-finances"], "bernats-homelab/bernats-finances-v4")
         self.assertEqual(collect.apps_in("apps: {}\n\nsmokeApp:\n  a:\n    repoURL: https://github.com/a/b\n", {}), {})
 

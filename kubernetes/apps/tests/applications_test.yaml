@@ -24,7 +24,6 @@ templates:
   - templates/opencost.yaml
   - templates/tsidp.yaml
   - templates/argocd-sso.yaml
-  - templates/app-sso.yaml
   - templates/reloader.yaml
   - templates/coredns-custom.yaml
   - templates/cert-manager.yaml
@@ -35,9 +34,6 @@ set:
   offsiteBackup.enabled: true
 tests:
   - it: every Application has automated sync with prune and selfHeal
-    set:
-      # No app is under `ssoApps` any more: without one, templates/app-sso.yaml renders nothing.
-      ssoApps: [bernats-finances]
     asserts:
       - isKind:
           of: Application
@@ -198,34 +194,6 @@ tests:
 
   - it: the ArgoCD client Secret is not rendered in CI (Tailscale off)
     template: templates/argocd-sso.yaml
-    set:
-      tailscaleOperator.enabled: false
-    asserts:
-      - hasDocuments:
-          count: 0
-
-  - it: the Tailscale sign-in of an app from another repo (docs/adr/031) is an Application of its own in the app's namespace, after the app
-    template: templates/app-sso.yaml
-    set:
-      ssoApps: [bernats-finances]
-    asserts:
-      - hasDocuments:
-          count: 1
-      - equal:
-          path: metadata.name
-          value: bernats-finances-sso
-      - equal:
-          path: spec.source.path
-          value: kubernetes/workloads/bernats-finances-sso
-      - equal:
-          path: spec.destination.namespace
-          value: bernats-finances
-      - equal:
-          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
-          value: "3"
-
-  - it: the app sign-in proxies are not rendered in CI (Tailscale off)
-    template: templates/app-sso.yaml
     set:
       tailscaleOperator.enabled: false
     asserts:

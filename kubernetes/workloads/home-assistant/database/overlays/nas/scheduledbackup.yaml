@@ -1,5 +1,5 @@
-# Daily base backup at 02:20 UTC, staggered from the other clusters (immich 02:00,
-# bernats-finances 03:00); the NAS replica rsync runs at 03:00 NAS-local (06:00 UTC). No `immediate`: it fires
+# Daily base backup at 02:20 UTC, staggered from the other clusters (immich 02:00;
+# the apps of the catalog between 02:00 and 04:59); the NAS replica rsync runs at 03:00 NAS-local (06:00 UTC). No `immediate`: it fires
 # while the Postgres pod still restarts to get the plugin sidecar and fails with "requested
 # plugin is not available". WAL is archived from the start anyway.
 apiVersion: postgresql.cnpg.io/v1

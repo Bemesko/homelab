@@ -1,8 +1,13 @@
 """Rules about the apps from other repositories: D4 (they reach only their own namespace), D5 (the names of the platform)."""
 
+import pathlib
+import shutil
+import subprocess
+import tempfile
+
 import yaml
 
-from arch import RuleTest, Violation, applications, helm_apps, read, sources
+from arch import ROOT, RuleTest, Violation, applications, helm_apps, read, sources
 
 SYSTEM_NAMESPACES = {"default", "kube-system", "kube-public", "kube-node-lease"}
 OUTSIDE_THE_CHART = {"root", "claude-access"}  # the root Application and a namespace, both from Ansible
@@ -93,6 +98,14 @@ class IsolationTest(RuleTest):
             unreserved(names | SYSTEM_NAMESPACES | OUTSIDE_THE_CHART, reserved),
             "add the name to kubernetes/apps/reserved-names.yaml, so that the chart refuses an app with it",
         )
+
+    def test_d5_the_chart_refuses_an_app_with_such_a_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            chart = pathlib.Path(shutil.copytree(ROOT / "kubernetes/apps", pathlib.Path(directory) / "apps"))
+            shutil.copy(chart / "catalog/grocery-ops.yaml", chart / "catalog/nextcloud.yaml")
+            result = subprocess.run(["helm", "template", "apps", str(chart)], capture_output=True, text=True, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('the name "nextcloud" belongs to the platform', result.stderr)
 
     def test_d5_bad_case(self):
         self.assertBreaks(unreserved({"grafana", "new"}, ["grafana", "old"]), "new")
